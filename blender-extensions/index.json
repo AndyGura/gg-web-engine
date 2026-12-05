@@ -7,6 +7,29 @@
       "id": "gg_web_engine_exporter",
       "name": "GG Web Engine Exporter",
       "tagline": "Export scenes to .glb + .meta format for gg-web-engine",
+      "version": "1.0.0",
+      "type": "add-on",
+      "maintainer": "AndyGura",
+      "license": [
+        "SPDX:Apache-2.0"
+      ],
+      "blender_version_min": "4.2.0",
+      "website": "https://github.com/AndyGura/gg-web-engine",
+      "permissions": {
+        "files": "Writes exported .glb and .meta files to your chosen path"
+      },
+      "tags": [
+        "Import-Export"
+      ],
+      "archive_url": "./gg_web_engine_exporter-1.0.0.zip",
+      "archive_size": 5502,
+      "archive_hash": "sha256:351fbd52bc6e64e4ad369a42b66bf3520ba708755b8b40540162852f15dc69f2"
+    },
+    {
+      "schema_version": "1.0.0",
+      "id": "gg_web_engine_exporter",
+      "name": "GG Web Engine Exporter",
+      "tagline": "Export scenes to .glb + .meta format for gg-web-engine",
       "version": "1.1.0",
       "type": "add-on",
       "maintainer": "AndyGura",
@@ -23,7 +46,7 @@
       ],
       "archive_url": "./gg_web_engine_exporter-1.1.0.zip",
       "archive_size": 7920,
-      "archive_hash": "sha256:219f42ab581a3e2a2f9fec29411bdce70b5d0678258cc88edeb7c1cfd1bb2313"
+      "archive_hash": "sha256:5a204fb050a4a1ee3490af2bcc957daf3d3684ebd5e8ca9b99b02b409daf7283"
     },
     {
       "schema_version": "1.0.0",
@@ -47,29 +70,6 @@
       "archive_url": "./gg_web_engine_exporter-1.0.1.zip",
       "archive_size": 6399,
       "archive_hash": "sha256:dc925d07e05d73bc9f30bd27493ceefc522b36ce17e0120343f3bca00ac716ce"
-    },
-    {
-      "schema_version": "1.0.0",
-      "id": "gg_web_engine_exporter",
-      "name": "GG Web Engine Exporter",
-      "tagline": "Export scenes to .glb + .meta format for gg-web-engine",
-      "version": "1.0.0",
-      "type": "add-on",
-      "maintainer": "AndyGura",
-      "license": [
-        "SPDX:Apache-2.0"
-      ],
-      "blender_version_min": "4.2.0",
-      "website": "https://github.com/AndyGura/gg-web-engine",
-      "permissions": {
-        "files": "Writes exported .glb and .meta files to your chosen path"
-      },
-      "tags": [
-        "Import-Export"
-      ],
-      "archive_url": "./gg_web_engine_exporter-1.0.0.zip",
-      "archive_size": 5502,
-      "archive_hash": "sha256:351fbd52bc6e64e4ad369a42b66bf3520ba708755b8b40540162852f15dc69f2"
     }
   ]
 }
