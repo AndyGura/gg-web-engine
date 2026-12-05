@@ -1,9 +1,11 @@
 import {
   CachingStrategy,
+  DEFAULT_FETCH_STALL_TIMEOUT,
   Gg3dWorld,
   GroupEntity,
   IEntity,
   isAbortError,
+  isTransientLoadError,
   LevelJson,
   LoadProgress,
   LoadTaskOptions,
@@ -245,6 +247,32 @@ describe('asset loading through Gg3dLoader', () => {
       expect(isAbortError(await promise)).toBe(true);
       expect(world.loader.assetCache.size).toBe(0);
       expect(visualLoader.loadFromGgGlb).not.toHaveBeenCalled();
+    });
+
+    it('gives up a download stalled for fetchStallTimeout with a retryable TimeoutError, and caches nothing', async () => {
+      jest.useFakeTimers();
+      try {
+        expect(world.loader.fetchStallTimeout).toBe(DEFAULT_FETCH_STALL_TIMEOUT);
+        world.loader.fetchStallTimeout = 2000;
+        fetch.hold();
+        const promise = world.loader.loadGgGlb('assets/radio').catch(e => e);
+        for (let i = 0; i < 10; i++) {
+          await Promise.resolve();
+        }
+        jest.advanceTimersByTime(2000);
+        const error = await promise;
+        expect(error.name).toBe('TimeoutError');
+        expect(isTransientLoadError(error)).toBe(true);
+        expect(world.loader.assetCache.size).toBe(0);
+        expect(visualLoader.loadFromGgGlb).not.toHaveBeenCalled();
+
+        // the connection is back: the same file loads
+        fetch.release();
+        const loaded = await world.loader.loadGgGlb('assets/radio');
+        expect(loaded.entities).toHaveLength(1);
+      } finally {
+        jest.useRealTimers();
+      }
     });
   });
 

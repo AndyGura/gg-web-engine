@@ -459,6 +459,9 @@ export abstract class GgWorld<
     }
     this.worldClock.paused$.subscribe(this.paused$);
     this.worldClock.paused$.subscribe(paused => this.audioScene?.setPaused?.(paused));
+    // nothing of the world is heard before its first tick: sources started while the world loads
+    // (autoplay loops of spawned entities) would play at once, before anything is in place
+    this.audioScene?.holdUntilUpdate?.();
     GgWorld._documentWorlds.push(this);
     GgWorld.worldCreated$.next(this);
   }

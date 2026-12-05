@@ -17,7 +17,9 @@ export interface IAudioSourceComponentFactory<D, R, ATypeDoc extends AudioTypeDo
    * Fetch + decode a clip from a URL into whatever native representation this adapter's
    * `createSource` expects (e.g. a decoded Web Audio `AudioBuffer`). Adapters are expected to
    * cache the resolved value per URL, so calling this repeatedly for the same clip doesn't
-   * re-fetch/re-decode every time.
+   * re-fetch/re-decode every time - but never a load that failed: the next call for that URL has
+   * to fetch again, or one moment without a connection breaks the clip for good. A non-2xx answer
+   * rejects rather than being decoded.
    */
   loadClip(url: string): Promise<ATypeDoc['clip']>;
 

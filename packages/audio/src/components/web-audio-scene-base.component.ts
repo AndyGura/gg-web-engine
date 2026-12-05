@@ -1,6 +1,7 @@
 import {
   AudioReverbSettings,
   AudioVoiceCounts,
+  fetchWithProgress,
   IPositionable,
   resolveAudioReverbSettings,
   ResolvedAudioReverbSettings,
@@ -230,12 +231,25 @@ export abstract class WebAudioSceneComponentBase<D, R> {
   }
 
   /**
-   * @internal Whether this scene holds its sources (paused while other scenes play on its context):
+   * @internal Whether this scene holds its sources (paused while other scenes play on its context,
+   * or held until its next `update()`, `holdUntilUpdate`):
    * no buffer source plays, a `play()` waits for `setPaused(false)`, and gain automation that would
    * be timed on the clock is left for then.
    */
   public get holdsSources(): boolean {
     return this.pausedAt !== null;
+  }
+
+  /**
+   * @internal Whether nothing of this scene is heard right now: it is paused or held (`setPaused`,
+   * `holdUntilUpdate`), or its context is not running (held back by the browser until a gesture,
+   * suspended by the app, interrupted, closed). Its sources and its listener then jump their
+   * spatial params (`setParamNow`) instead of ramping them: there is nothing to smooth, and on a
+   * context whose clock stands still a ramp would only start when the context does - every source
+   * and the listener gliding in from where they stood when the clock stopped.
+   */
+  public get sourcesSilent(): boolean {
+    return this.pausedAt !== null || this.suspendedForPause || this.context.state !== 'running';
   }
 
   /** @internal Whether `dispose()` has run - a source of a disposed scene no longer plays. */
@@ -699,7 +713,44 @@ export abstract class WebAudioSceneComponentBase<D, R> {
     return incomingAudible;
   }
 
+  /** Whether the scene is paused (`setPaused`) or held (`holdUntilUpdate`), as applied. */
   private paused: boolean = false;
+  /** What `setPaused` asked for last - applied when a hold (`holdUntilUpdate`) ends. */
+  private pauseRequested: boolean = false;
+  /** Whether the scene holds its sources until its next `update()` - see `holdUntilUpdate`. */
+  private heldUntilUpdate: boolean = false;
+
+  /**
+   * See `IAudioSceneComponent.holdUntilUpdate` (`GgWorld` calls it on its scene when the world is
+   * created). The scene holds its sources as a scene paused on a shared context does (see
+   * `setPaused`), whether or not it owns its context and shares it: the context is never suspended
+   * for it, so a user gesture during the hold still unlocks it, and nothing has to resume it
+   * outside a gesture when the world starts. While held, every position/rotation written to a
+   * source jumps (`setParamNow`) - nothing plays into it - and so does the first one after the
+   * hold, so a source starts where its target stood at the end of the first tick, not on a ramp
+   * from where it was created. The hold ends first thing in the next `update()`, which then applies
+   * the last `setPaused` call made meanwhile.
+   */
+  public holdUntilUpdate(): void {
+    if (this.heldUntilUpdate || this.disposed) {
+      return;
+    }
+    this.heldUntilUpdate = true;
+    if (!this.paused) {
+      this.paused = true;
+      this.disarmVoiceUpkeep();
+      this.holdSources();
+    }
+  }
+
+  /** Ends a hold (`holdUntilUpdate`) - called first thing in both subclasses' `update()`. */
+  protected endUpdateHold(): void {
+    if (!this.heldUntilUpdate) {
+      return;
+    }
+    this.heldUntilUpdate = false;
+    this.applyPaused(this.pauseRequested);
+  }
 
   /**
    * A scene owning its context and alone on it suspends the whole `AudioContext` while paused:
@@ -716,9 +767,17 @@ export abstract class WebAudioSceneComponentBase<D, R> {
    * context; virtual one-shots don't run out meanwhile. A scene paused alone that another scene
    * joins (`WebAudioSceneOptions.context`) switches to this and resumes the context for it.
    *
-   * Either way the self-driven voice bookkeeping stops meanwhile too.
+   * Either way the self-driven voice bookkeeping stops meanwhile too. While the scene is held
+   * (`holdUntilUpdate`) the call is only remembered, and applied when the hold ends.
    */
   public setPaused(paused: boolean): void {
+    this.pauseRequested = paused;
+    if (!this.heldUntilUpdate) {
+      this.applyPaused(paused);
+    }
+  }
+
+  private applyPaused(paused: boolean): void {
     if (this.paused === paused || this.disposed) {
       return;
     }
@@ -786,13 +845,24 @@ export abstract class WebAudioSceneComponentBase<D, R> {
     return this.context.decodeAudioData(data);
   }
 
+  /**
+   * Fetches and decodes an audio file, once per url: later calls get the same clip. Fetched with
+   * core's `fetchWithProgress`, so a non-2xx answer rejects with an `HttpStatusError` (never an
+   * attempt to decode an error page) and a download that stalls with a `TimeoutError`. A load that
+   * failed - no connection, a bad answer, a file that doesn't decode - is not kept: the next call
+   * for the url fetches again.
+   */
   public async loadClip(url: string): Promise<AudioBuffer> {
     let promise = this.clipCache.get(url);
     if (!promise) {
-      promise = fetch(url)
-        .then(response => response.arrayBuffer())
-        .then(buffer => this.context.decodeAudioData(buffer));
-      this.clipCache.set(url, promise);
+      const loading = fetchWithProgress(url).then(buffer => this.context.decodeAudioData(buffer));
+      this.clipCache.set(url, loading);
+      loading.catch(() => {
+        if (this.clipCache.get(url) === loading) {
+          this.clipCache.delete(url);
+        }
+      });
+      promise = loading;
     }
     return promise;
   }

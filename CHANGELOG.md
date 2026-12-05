@@ -48,6 +48,23 @@ where one exists.
   and its WebAssembly compiled with the first such file, so an app that never loads one pays
   nothing, and it decodes in web workers (`lazyMeshoptDecoder.useWorkers(0)` keeps it on the main
   thread). `lazyMeshoptDecoder` is the same decoder for a `GLTFLoader` of the app's own.
+- core: `isTransientLoadError(error)` tells a load that failed for want of a working connection or
+  server (a fetch `TypeError` whose message starts with Chrome's "Failed to fetch", Safari's "Load
+  failed", Firefox's "NetworkError when attempting to fetch resource." and the like, a
+  `NetworkError`/`TimeoutError`, an HTTP 408, 429 or 5xx answer; the `cause` chain included) from
+  one that failed because of what was loaded. A non-2xx answer to `fetchWithProgress` (and so to
+  every loader method) rejects with the new `HttpStatusError` (`url`, `status`, `statusText`; same
+  message as before).
+- core: `fetchWithProgress` takes a `stallTimeout` (fourth argument, milliseconds;
+  `DEFAULT_FETCH_STALL_TIMEOUT`, 30000, when omitted; `0` waits forever), and
+  `world.loader.fetchStallTimeout` sets it for every download of a loader. See "Changed".
+- core: `MapGraph3dEntity` options `retryNetworkFailures` (default `true`), `retryDelay` (default
+  1000 ms) and `maxRetryDelay` (default 30000 ms), also in the `"MapGraph"` level class's `config`.
+- core: `MapGraph3dEntity.chunkLoadFailed$` reports every failed chunk load (`node`, `error`, and
+  `retryIn`: the delay of the retry planned for it, `null` when there is none), and
+  `retryingChunks` lists the chunks in range that are missing for want of a connection - for an app
+  that tells the player about a lost connection, or holds something back while the ground under it
+  is missing.
 
 ### Changed
 
@@ -57,9 +74,62 @@ where one exists.
   `poseCameraFor(mainCamera, camera)` takes the camera to place. With three.js,
   `ThreeRendererComponent.backdropCamera(backdrop)` returns a renderer's camera for a backdrop
   (where to set its render layers). Apps that never touched `backdrop.camera` need no change.
+- core, audio: nothing of a world's audio scene is heard before the world's first tick. A
+  `GgWorld` holds its `audioScene` from its creation (the new optional
+  `IAudioSceneComponent.holdUntilUpdate`), and the scene's first `update()` ends the hold. Sources
+  started while a level loads (`autoplay` loops of spawned cars) used to play at once, during the
+  load; they now start at the first tick, from their beginning, where their targets are by then.
+  `setPaused` calls during the hold are remembered and applied when it ends. The audio adapter
+  holds its sources for it without suspending the context (owned or shared), so a gesture during
+  the load still unlocks it. A scene no world drives (an app's menu scene) is never held. An app
+  playing sound through a world's scene before `world.start()` (music on a loading screen) hears it
+  from the first tick: play it on a scene of its own instead. Such a sound's `fadeTo` promise and
+  `ended$` don't settle before the first tick either, so code that awaits one of them before
+  starting the world waits forever.
+- core: a download that stalls is given up. When no response, or no further bytes of a body,
+  arrive for 30 s, `fetchWithProgress` and every loader method cancel the request and reject with a
+  `TimeoutError`, which `isTransientLoadError` accepts - so a `MapGraph3dEntity` chunk is retried
+  as after any other connection failure. A connection that stalled without failing (a phone
+  leaving coverage) used to leave the load pending for good. A slow download that keeps delivering
+  bytes is never cut off. `world.loader.fetchStallTimeout` changes the time; `0` waits forever, as
+  before.
+- audio: `loadClip` (the scene's and its factory's) fetches through core's `fetchWithProgress`. A
+  non-2xx answer rejects with an `HttpStatusError` instead of whatever decoding the error page
+  threw, and a stalled download with a `TimeoutError`.
 
 ### Fixed
 
+- audio: a positional source no longer glides into place from where its node stood. Its first
+  position (3D: and orientation; 2D: pan and distance gain, also when it is first positioned after
+  `play()`) is written at once instead of ramped, and so is every write while nothing of its scene
+  is heard - paused, held, or its `AudioContext` not running - and the first one after; later moves
+  ramp as before. A source created at the origin (where the listener often is too) and moved to
+  its target on the next ticks used to be heard at the listener for the first ~200 ms - with many
+  cars spawned at once, every one of their loops at full volume as a race started.
+- audio: while a scene's `AudioContext` is not running (held back by the browser until a gesture,
+  interrupted), its 3D listener cuts to its target on every sync instead of easing, as its sources
+  do. The context's clock stands still then, and a ramp scheduled on it only starts once the
+  context does - from wherever the listener stood at the world's first tick, for a world that ran
+  behind a "tap to start" screen.
+- audio: `loadClip` no longer keeps a load that failed. Once a clip's fetch had failed (no
+  connection), every later `loadClip` of that url - a `MusicPlayer` track, a clip a retried
+  `MapGraph3dEntity` chunk loads - rejected with the same error until the page was reloaded.
+- core: a `MapGraph3dEntity` chunk whose load fails on the network (`isTransientLoadError`: the
+  GLB, its `.meta`, a texture, a fetch of `prepareChunk`'s own) is no longer an unhandled promise
+  rejection - one per chunk, reported as "TypeError: Failed to fetch" by an app's error handler
+  whenever a player's connection dropped. It is a `console.warn` (once per chunk, until it loads),
+  and the chunk is loaded again after 1 s, 2 s, 4 s ... up to 30 s for as long as it stays within
+  `loadDepth`, at once on the window's `online` event; leaving the load window or the world stops
+  its retries, and a connection failure arriving after the map graph left the world is dropped.
+  Any other failure (a file that doesn't parse, a throwing `prepareChunk`) still reaches the app as
+  a rejection. A first batch with a chunk that failed on the network completes
+  `initialLoadComplete$` without it instead of never completing; the chunk loads in the background.
+- core: `MapGraph3dEntity.initialLoadComplete$` turned `true` when chunks queued after the first
+  batch (the cursor moved on while it was downloading) finished loading before it. Only the first
+  batch completes it.
+- core: a `MapGraph3dEntity` chunk still loading when the nearest node changed (`inertia` 0) was
+  unloaded as soon as it finished, even though it was still within `loadDepth`, and stayed unloaded
+  until the nearest node changed again.
 - three: a `ThreeComposerRendererComponent` removed from a world and added again kept its old world
   pass next to the new one, which drew the world twice and wiped out the backdrops and the sky; it
   now takes its world pass out on removal.

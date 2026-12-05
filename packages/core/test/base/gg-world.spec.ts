@@ -853,6 +853,21 @@ describe('GgWorld', () => {
       return new MockWorldWithAudio();
     }
 
+    it('holds its audio scene from creation (holdUntilUpdate), before any setPaused', () => {
+      const audioScene = makeFakeAudioScene();
+      const calls: string[] = [];
+      audioScene.holdUntilUpdate = jest.fn(() => calls.push('hold'));
+      audioScene.setPaused = jest.fn((paused: boolean) => calls.push(`paused ${paused}`));
+      const audioWorld = worldWithAudioScene(audioScene);
+      expect(audioScene.holdUntilUpdate).toHaveBeenCalledTimes(1);
+      audioWorld.pauseWorld();
+      expect(calls[0]).toBe('hold');
+    });
+
+    it('works with an audio scene without holdUntilUpdate', () => {
+      expect(() => worldWithAudioScene(makeFakeAudioScene())).not.toThrow();
+    });
+
     it('does nothing when the world has no audioScene', () => {
       // MockWorld (the default `world` from the outer beforeEach) has no audioScene at all
       const renderer = new TestRendererEntity(makeFakeRenderer());

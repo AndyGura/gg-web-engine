@@ -4,7 +4,6 @@ import { Entity3d } from './entities/entity-3d';
 import {
   AssetProgress,
   AssetRef,
-  fetchWithProgress,
   GroupEntity,
   linkSignals,
   LoadProgressGroup,
@@ -260,8 +259,8 @@ export class Gg3dLoader<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTypeDocR
     signal: AbortSignal | undefined,
   ): Promise<[ArrayBuffer, GgMeta]> {
     const [glb, metaData] = await Promise.all([
-      fetchWithProgress(`${path}.glb`, item.file(), signal),
-      fetchWithProgress(`${path}.meta`, item.file(), signal),
+      this.fetchFile(`${path}.glb`, item.file(), signal),
+      this.fetchFile(`${path}.meta`, item.file(), signal),
     ]);
     const meta: GgMeta = JSON.parse(new TextDecoder().decode(metaData));
     if (meta.formatVersion !== undefined && meta.formatVersion > GG_META_SUPPORTED_FORMAT_VERSION) {

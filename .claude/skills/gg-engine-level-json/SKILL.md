@@ -1005,7 +1005,10 @@ built through a level JSON and for one built directly (`new GgCarEntity(...)`) a
     "loadDepth": 3,
     "inertia": 1,
     "maxNodesLoadingPerTick": 1,
-    "loadRateLimit": 1
+    "loadRateLimit": 1,
+    "retryNetworkFailures": true,
+    "retryDelay": 1000,
+    "maxRetryDelay": 30000
   }
 }
 ```
@@ -1015,8 +1018,10 @@ built through a level JSON and for one built directly (`new GgCarEntity(...)`) a
 `closed`-into-a-loop) path via `graph: { nodes: [...], closed? }` (`nodes`/`grid` entries are
 `MapGraphNodeType` - `path`, `position`, optional `rotation`, optional `loadOptions` defaulting to
 `{}`), or a rectangular grid via `graph: { type: "grid", grid: [[...], [...]] }`. `loadDepth`/
-`inertia`/`maxNodesLoadingPerTick` map straight onto `Gg3dMapGraphEntityOptions` (see
-`MapGraph3dEntity`'s own doc comments for what each controls); `loadRateLimit` sets
+`inertia`/`maxNodesLoadingPerTick`/`retryNetworkFailures`/`retryDelay`/`maxRetryDelay` map straight
+onto `Gg3dMapGraphEntityOptions` (the last three: a chunk that failed to download for want of a
+connection is retried after `retryDelay` ms, doubling up to `maxRetryDelay`, while it stays within
+`loadDepth`; see `MapGraph3dEntity`'s own doc comments for what each controls); `loadRateLimit` sets
 `MapGraph3dEntity.loadRateLimit` after construction. Missing `graph`, an empty `graph.nodes`, or an
 empty `graph.grid` throws.
 

@@ -1,11 +1,13 @@
 import {
   Entity3d,
   Gg3dWorld,
+  HttpStatusError,
   IEntity,
   IPositionable3d,
   LoadResultWithProps,
   MapGraph,
   MapGraph3dEntity,
+  MapGraphChunkLoadFailure,
   MapGraphNodeType,
 } from '../../../src';
 
@@ -405,5 +407,472 @@ describe('MapGraph3dEntity', () => {
     expect(loadedPaths).not.toContain('n5');
     expect(loadedPaths).toEqual(expect.arrayContaining(['n0', 'n1']));
     expect([...mapGraphEntity.loaded.keys()].map(n => n.path).sort()).toEqual(['n0', 'n1']);
+  });
+  it('keeps a chunk that finished loading after the nearest node moved, when it is still in range', async () => {
+    // a line of nodes; loadDepth 1 loads the nearest one and its neighbours
+    const nodes: MapGraphNodeType[] = [0, 1, 2].map(i => ({
+      path: `n${i}`,
+      position: { x: i * 1000, y: 0, z: 0 },
+      loadOptions: {},
+    }));
+    let finishN1!: (v: unknown) => void;
+    jest
+      .spyOn(world.loader, 'loadGgGlb')
+      .mockImplementation((path: string): any =>
+        path === 'n1'
+          ? new Promise(resolve => (finishN1 = resolve))
+          : Promise.resolve({ entities: [], meta: { dummies: [] } }),
+      );
+    const mapGraphEntity = new MapGraph3dEntity(MapGraph.fromMapArray(nodes), {
+      loadDepth: 1,
+      inertia: 0,
+      maxNodesLoadingPerTick: 10,
+    });
+    mapGraphEntity.loadRateLimit = 0;
+    world.addEntity(mapGraphEntity);
+    await flushMicrotasks();
+
+    // n1 still loading while the nearest node moves to it: n1 stays in range
+    mapGraphEntity.loaderCursor$.next(nodes[1].position);
+    step();
+    step();
+    await flushMicrotasks();
+    finishN1({ entities: [], meta: { dummies: [] } });
+    await flushMicrotasks();
+    step();
+    step();
+
+    expect([...mapGraphEntity.loaded.keys()].map(n => n.path).sort()).toEqual(['n0', 'n1', 'n2']);
+  });
+
+  it('does not complete the initial load when chunks queued by a cursor move finish before the first batch', async () => {
+    const nodeA: MapGraphNodeType = { path: 'a', position: { x: 0, y: 0, z: 0 }, loadOptions: {} };
+    const nodeB: MapGraphNodeType = { path: 'b', position: { x: 1000, y: 0, z: 0 }, loadOptions: {} };
+    let finishA!: (v: unknown) => void;
+    jest
+      .spyOn(world.loader, 'loadGgGlb')
+      .mockImplementation((path: string): any =>
+        path === 'a'
+          ? new Promise(resolve => (finishA = resolve))
+          : Promise.resolve({ entities: [], meta: { dummies: [] } }),
+      );
+    const mapGraphEntity = new MapGraph3dEntity(MapGraph.fromMapArray([nodeA, nodeB]), {
+      loadDepth: 0,
+      inertia: 1,
+      maxNodesLoadingPerTick: 10,
+    });
+    mapGraphEntity.loadRateLimit = 0;
+    const complete = jest.fn();
+    mapGraphEntity.initialLoadComplete$.subscribe(complete);
+    world.addEntity(mapGraphEntity);
+    await flushMicrotasks();
+
+    // the first batch ("a") is still downloading when the cursor moves on and "b" loads
+    mapGraphEntity.loaderCursor$.next(nodeB.position);
+    step();
+    step();
+    await flushMicrotasks();
+    expect(mapGraphEntity.loaded.has(nodeB)).toBe(true);
+    expect(complete).toHaveBeenLastCalledWith(false);
+
+    finishA({ entities: [], meta: { dummies: [] } });
+    await flushMicrotasks();
+    expect(complete).toHaveBeenLastCalledWith(true);
+  });
+
+  describe('network failures', () => {
+    const nodeA: MapGraphNodeType = { path: 'a', position: { x: 0, y: 0, z: 0 }, loadOptions: {} };
+    const nodeB: MapGraphNodeType = { path: 'b', position: { x: 1000, y: 0, z: 0 }, loadOptions: {} };
+    const loaded = () => Promise.resolve({ entities: [], meta: { dummies: [] } });
+    const offline = () => Promise.reject(new TypeError('Failed to fetch'));
+
+    let warn: jest.SpyInstance;
+    let catchSpy: jest.SpyInstance;
+    /**
+     * The rejections the map graph passes on (`.catch(ignoreAbort)` rethrowing), which would reach
+     * the app's unhandled rejection handler: captured here (which handles them) to be asserted on.
+     */
+    let unhandled: unknown[];
+    /** How the loader answers each path, in turn: the last answer repeats. */
+    let answers: Record<string, (() => Promise<unknown>)[]>;
+    let calls: string[];
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      unhandled = [];
+      const originalCatch = Promise.prototype.catch;
+      catchSpy = jest.spyOn(Promise.prototype, 'catch').mockImplementation(function (
+        this: Promise<unknown>,
+        onRejected?: ((reason: any) => unknown) | null,
+      ) {
+        const result = originalCatch.call(this, onRejected);
+        originalCatch.call(result, (reason: unknown) => unhandled.push(reason));
+        return result;
+      });
+      answers = {};
+      calls = [];
+      jest.spyOn(world.loader, 'loadGgGlb').mockImplementation((path: string): any => {
+        calls.push(path);
+        const queue = answers[path] ?? [loaded];
+        return (queue.length > 1 ? queue.shift()! : queue[0])();
+      });
+    });
+
+    afterEach(() => {
+      catchSpy.mockRestore();
+      jest.useRealTimers();
+      warn.mockRestore();
+    });
+
+    const spawn = async (options: Partial<ConstructorParameters<typeof MapGraph3dEntity>[1]> = {}) => {
+      const mapGraphEntity = new MapGraph3dEntity(MapGraph.fromMapArray([nodeA, nodeB]), {
+        loadDepth: 0,
+        inertia: 0,
+        maxNodesLoadingPerTick: 10,
+        ...options,
+      });
+      mapGraphEntity.loadRateLimit = 0;
+      world.addEntity(mapGraphEntity);
+      await flushMicrotasks();
+      return mapGraphEntity;
+    };
+
+    /** Runs the timers due in `ms`, then the tick that loads what they queued. */
+    const wait = async (ms: number) => {
+      jest.advanceTimersByTime(ms);
+      step();
+      await flushMicrotasks();
+    };
+
+    const settleRejections = () => flushMicrotasks();
+
+    it('warns once, rejects nothing, and loads the chunk on a later retry, waiting longer each time', async () => {
+      answers.a = [offline, offline, offline, loaded];
+      const mapGraphEntity = await spawn();
+      const chunkLoaded = jest.fn();
+      mapGraphEntity.chunkLoaded$.subscribe(chunkLoaded);
+      await settleRejections();
+
+      expect(mapGraphEntity.loaded.has(nodeA)).toBe(false);
+      expect(unhandled).toEqual([]);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toContain('"a"');
+      expect(warn.mock.calls[0][1]).toBeInstanceOf(TypeError);
+      expect(calls).toEqual(['a']);
+
+      // 1 s, then 2 s, then 4 s
+      await wait(999);
+      expect(calls).toEqual(['a']);
+      await wait(1);
+      expect(calls).toEqual(['a', 'a']);
+      await wait(1999);
+      expect(calls).toEqual(['a', 'a']);
+      await wait(1);
+      expect(calls).toEqual(['a', 'a', 'a']);
+      await wait(3999);
+      expect(calls).toEqual(['a', 'a', 'a']);
+      await wait(1);
+      expect(calls).toEqual(['a', 'a', 'a', 'a']);
+
+      expect(mapGraphEntity.loaded.has(nodeA)).toBe(true);
+      expect(chunkLoaded).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledTimes(1);
+      await settleRejections();
+      expect(unhandled).toEqual([]);
+    });
+
+    it('caps the delay between retries at maxRetryDelay', async () => {
+      answers.a = [offline];
+      await spawn({ retryDelay: 1000, maxRetryDelay: 3000 });
+      await wait(1000);
+      await wait(2000);
+      expect(calls).toHaveLength(3);
+      await wait(2999);
+      expect(calls).toHaveLength(3);
+      await wait(1);
+      expect(calls).toHaveLength(4);
+      await wait(3000);
+      expect(calls).toHaveLength(5);
+    });
+
+    it('retries a chunk whose server answers with a 5xx status, not one that answers 404', async () => {
+      answers.a = [() => Promise.reject(new HttpStatusError('a.glb', 503, 'Service Unavailable')), loaded];
+      const mapGraphEntity = await spawn();
+      await wait(1000);
+      expect(mapGraphEntity.loaded.has(nodeA)).toBe(true);
+      await settleRejections();
+      expect(unhandled).toEqual([]);
+
+      answers.b = [() => Promise.reject(new HttpStatusError('b.glb', 404, 'Not Found'))];
+      mapGraphEntity.loaderCursor$.next(nodeB.position);
+      step();
+      step();
+      await flushMicrotasks();
+      await settleRejections();
+      expect(unhandled).toHaveLength(1);
+      expect((unhandled[0] as HttpStatusError).status).toBe(404);
+    });
+
+    it('passes any other failure on to the app, without retrying', async () => {
+      answers.a = [() => Promise.reject(new Error('broken glb'))];
+      const mapGraphEntity = await spawn();
+      await settleRejections();
+
+      expect(unhandled).toHaveLength(1);
+      expect((unhandled[0] as Error).message).toBe('broken glb');
+      expect(warn).not.toHaveBeenCalled();
+      await wait(60000);
+      expect(calls).toEqual(['a']);
+      expect(mapGraphEntity.loaded.has(nodeA)).toBe(false);
+    });
+
+    it('stops retrying a chunk that left the load window, and loads it at once when it comes back', async () => {
+      answers.a = [offline, loaded];
+      const mapGraphEntity = await spawn();
+
+      mapGraphEntity.loaderCursor$.next(nodeB.position);
+      step();
+      step();
+      await flushMicrotasks();
+      expect(mapGraphEntity.loaded.has(nodeB)).toBe(true);
+      await wait(60000);
+      expect(calls).toEqual(['a', 'b']);
+
+      mapGraphEntity.loaderCursor$.next(nodeA.position);
+      step();
+      step();
+      await flushMicrotasks();
+      expect(calls).toEqual(['a', 'b', 'a']);
+      expect(mapGraphEntity.loaded.has(nodeA)).toBe(true);
+    });
+
+    it('stops retrying when the map graph leaves the world', async () => {
+      answers.a = [offline, loaded];
+      const timersBefore = jest.getTimerCount();
+      const mapGraphEntity = await spawn();
+      expect(jest.getTimerCount()).toBe(timersBefore + 1);
+
+      world.removeEntity(mapGraphEntity, true);
+      expect(jest.getTimerCount()).toBe(timersBefore);
+      await wait(60000);
+      expect(calls).toEqual(['a']);
+    });
+
+    it('retries at once when the browser goes back online', async () => {
+      answers.a = [offline, loaded];
+      const mapGraphEntity = await spawn();
+      expect(calls).toEqual(['a']);
+
+      window.dispatchEvent(new Event('online'));
+      step();
+      await flushMicrotasks();
+
+      expect(calls).toEqual(['a', 'a']);
+      expect(mapGraphEntity.loaded.has(nodeA)).toBe(true);
+      // the retry the timer had planned is gone
+      await wait(60000);
+      expect(calls).toEqual(['a', 'a']);
+    });
+
+    it('does not listen to the online event once removed from the world', async () => {
+      answers.a = [offline];
+      const mapGraphEntity = await spawn();
+      world.removeEntity(mapGraphEntity, true);
+
+      window.dispatchEvent(new Event('online'));
+      step();
+      await flushMicrotasks();
+
+      expect(calls).toEqual(['a']);
+    });
+
+    it('completes the initial load without the chunk that failed on the network', async () => {
+      answers.a = [offline, loaded];
+      const mapGraphEntity = new MapGraph3dEntity(MapGraph.fromMapArray([nodeA, nodeB]), { loadDepth: 1 });
+      mapGraphEntity.loadRateLimit = 0;
+      const complete = jest.fn();
+      mapGraphEntity.initialLoadComplete$.subscribe(complete);
+      world.addEntity(mapGraphEntity);
+      await flushMicrotasks();
+
+      expect(complete).toHaveBeenLastCalledWith(true);
+      expect(mapGraphEntity.loaded.has(nodeA)).toBe(false);
+      expect(mapGraphEntity.loaded.has(nodeB)).toBe(true);
+
+      await wait(1000);
+      expect(mapGraphEntity.loaded.has(nodeA)).toBe(true);
+    });
+
+    it('completes the initial load once its whole first batch has settled, not when a retry does', async () => {
+      let finishB!: (v: unknown) => void;
+      answers.a = [offline];
+      answers.b = [() => new Promise(resolve => (finishB = resolve))];
+      const mapGraphEntity = new MapGraph3dEntity(MapGraph.fromMapArray([nodeA, nodeB]), { loadDepth: 1 });
+      mapGraphEntity.loadRateLimit = 0;
+      const complete = jest.fn();
+      mapGraphEntity.initialLoadComplete$.subscribe(complete);
+      world.addEntity(mapGraphEntity);
+      await flushMicrotasks();
+      expect(complete).toHaveBeenLastCalledWith(false);
+
+      // "a" is retried, and fails again, while "b" is still downloading
+      await wait(1000);
+      expect(calls).toEqual(['a', 'b', 'a']);
+      expect(mapGraphEntity.loaded.size).toBe(0);
+      expect(complete).toHaveBeenLastCalledWith(false);
+
+      finishB({ entities: [], meta: { dummies: [] } });
+      await flushMicrotasks();
+      expect(mapGraphEntity.loaded.has(nodeB)).toBe(true);
+      expect(complete).toHaveBeenLastCalledWith(true);
+    });
+
+    it('completes the initial load although the retry of a failed chunk waits for a tick of a world that is not running', async () => {
+      let finishB!: (v: unknown) => void;
+      answers.a = [offline];
+      answers.b = [() => new Promise(resolve => (finishB = resolve))];
+      const mapGraphEntity = new MapGraph3dEntity(MapGraph.fromMapArray([nodeA, nodeB]), { loadDepth: 1 });
+      mapGraphEntity.loadRateLimit = 0;
+      const complete = jest.fn();
+      mapGraphEntity.initialLoadComplete$.subscribe(complete);
+      world.addEntity(mapGraphEntity);
+      await flushMicrotasks();
+
+      // the retry timer fires, but no tick loads what it queued: the app is still waiting to start the world
+      jest.advanceTimersByTime(1000);
+      finishB({ entities: [], meta: { dummies: [] } });
+      await flushMicrotasks();
+      expect(calls).toEqual(['a', 'b']);
+      expect(complete).toHaveBeenLastCalledWith(true);
+    });
+
+    it('passes nothing on when a load fails on the network after the map graph left the world', async () => {
+      let failA!: (error: unknown) => void;
+      answers.a = [() => new Promise((_, reject) => (failA = reject))];
+      const timersBefore = jest.getTimerCount();
+      const mapGraphEntity = await spawn();
+      world.removeEntity(mapGraphEntity, true);
+
+      // a load that does not stop on the signal (a fetch of prepareChunk's own, say)
+      const failed = jest.fn();
+      mapGraphEntity.chunkLoadFailed$.subscribe(failed);
+      failA(new TypeError('Failed to fetch'));
+      await flushMicrotasks();
+      await settleRejections();
+
+      expect(unhandled).toEqual([]);
+      expect(warn).not.toHaveBeenCalled();
+      expect(failed).not.toHaveBeenCalled();
+      expect(jest.getTimerCount()).toBe(timersBefore);
+    });
+
+    describe('chunkLoadFailed$ and retryingChunks', () => {
+      const build = (options: Partial<ConstructorParameters<typeof MapGraph3dEntity>[1]> = {}) => {
+        const mapGraphEntity = new MapGraph3dEntity(MapGraph.fromMapArray([nodeA, nodeB]), {
+          loadDepth: 0,
+          inertia: 0,
+          maxNodesLoadingPerTick: 10,
+          ...options,
+        });
+        mapGraphEntity.loadRateLimit = 0;
+        const failures: MapGraphChunkLoadFailure[] = [];
+        mapGraphEntity.chunkLoadFailed$.subscribe(failure => failures.push(failure));
+        return { mapGraphEntity, failures };
+      };
+
+      it('reports each failed load with the retry it plans, and lists the chunk as retrying until it loads', async () => {
+        answers.a = [offline, offline, loaded];
+        const { mapGraphEntity, failures } = build();
+        expect(mapGraphEntity.retryingChunks).toEqual([]);
+        world.addEntity(mapGraphEntity);
+        await flushMicrotasks();
+
+        expect(failures).toEqual([{ node: nodeA, error: expect.any(TypeError), retryIn: 1000 }]);
+        expect(mapGraphEntity.retryingChunks).toEqual([nodeA]);
+
+        await wait(1000);
+        expect(failures).toHaveLength(2);
+        expect(failures[1]).toEqual({ node: nodeA, error: expect.any(TypeError), retryIn: 2000 });
+        expect(mapGraphEntity.retryingChunks).toEqual([nodeA]);
+
+        await wait(2000);
+        expect(mapGraphEntity.loaded.has(nodeA)).toBe(true);
+        expect(mapGraphEntity.retryingChunks).toEqual([]);
+        expect(failures).toHaveLength(2);
+      });
+
+      it('reports a network failure with retries off as not retried', async () => {
+        answers.a = [offline];
+        const { mapGraphEntity, failures } = build({ retryNetworkFailures: false });
+        world.addEntity(mapGraphEntity);
+        await flushMicrotasks();
+
+        expect(failures).toEqual([{ node: nodeA, error: expect.any(TypeError), retryIn: null }]);
+        expect(mapGraphEntity.retryingChunks).toEqual([]);
+      });
+
+      it('reports any other failure as not retried, and still passes it on to the app', async () => {
+        const broken = new Error('broken glb');
+        answers.a = [() => Promise.reject(broken)];
+        const { mapGraphEntity, failures } = build();
+        world.addEntity(mapGraphEntity);
+        await flushMicrotasks();
+        await settleRejections();
+
+        expect(failures).toEqual([{ node: nodeA, error: broken, retryIn: null }]);
+        expect(mapGraphEntity.retryingChunks).toEqual([]);
+        expect(unhandled).toEqual([broken]);
+      });
+
+      it('no longer lists a chunk that left the load window, or any once the map graph left the world', async () => {
+        answers.a = [offline];
+        answers.b = [offline];
+        const { mapGraphEntity } = build();
+        world.addEntity(mapGraphEntity);
+        await flushMicrotasks();
+        expect(mapGraphEntity.retryingChunks).toEqual([nodeA]);
+
+        mapGraphEntity.loaderCursor$.next(nodeB.position);
+        step();
+        step();
+        await flushMicrotasks();
+        expect(mapGraphEntity.retryingChunks).toEqual([nodeB]);
+
+        world.removeEntity(mapGraphEntity);
+        expect(mapGraphEntity.retryingChunks).toEqual([]);
+      });
+
+      it('reports nothing for a load cancelled by the map graph leaving the world', async () => {
+        let failA!: (error: unknown) => void;
+        answers.a = [() => new Promise((_, reject) => (failA = reject))];
+        const { mapGraphEntity, failures } = build();
+        world.addEntity(mapGraphEntity);
+        await flushMicrotasks();
+        world.removeEntity(mapGraphEntity, true);
+        const aborted = new Error('aborted');
+        aborted.name = 'AbortError';
+        failA(aborted);
+        await flushMicrotasks();
+        await settleRejections();
+
+        expect(failures).toEqual([]);
+        expect(unhandled).toEqual([]);
+      });
+    });
+
+    it('with retryNetworkFailures off, warns and leaves the chunk until the nearest node changes', async () => {
+      answers.a = [offline, loaded];
+      const timersBefore = jest.getTimerCount();
+      const mapGraphEntity = await spawn({ retryNetworkFailures: false });
+      await settleRejections();
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(unhandled).toEqual([]);
+      expect(jest.getTimerCount()).toBe(timersBefore);
+      await wait(60000);
+      expect(calls).toEqual(['a']);
+      expect(mapGraphEntity.loaded.has(nodeA)).toBe(false);
+    });
   });
 });

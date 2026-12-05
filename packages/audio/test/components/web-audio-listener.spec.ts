@@ -255,6 +255,34 @@ describe('listener orientation (WebAudioScene3dComponent)', () => {
       expect(l.positionX.setValueAtTime).toHaveBeenLastCalledWith(-5, context.currentTime);
       expect(l.forwardX.setValueAtTime).toHaveBeenCalledTimes(2);
     });
+
+    it('cuts to the listener on every sync while the context is not running, and eases again once it runs', () => {
+      // a world running behind a "tap to start" screen: the context clock stands still
+      context.state = 'suspended';
+      const listener = positionable(Qtrn.O);
+      scene.setActiveListener(listener, 'body');
+      scene.update(0, 16);
+      const l = paramListener();
+      l.positionX.setValueAtTime.mockClear();
+      l.forwardX.setValueAtTime.mockClear();
+
+      Object.assign(listener, { rotation: Qtrn.fromAngle(Pnt3.Z, 0.2), position: { x: 100, y: 0, z: 0 } });
+      scene.update(0, 16);
+      expect(l.positionX.setTargetAtTime).not.toHaveBeenCalled();
+      expect(l.forwardX.setTargetAtTime).not.toHaveBeenCalled();
+      expect(l.positionX.setValueAtTime).toHaveBeenLastCalledWith(100, 0);
+      expect(l.forwardX.setValueAtTime).toHaveBeenCalledTimes(1);
+      // what is heard the moment the context starts: the listener where it is, not on its way there
+      expect(l.positionX.valueAt(0)).toBe(100);
+
+      context.state = 'running';
+      context.currentTime += TICK;
+      Object.assign(listener, { position: { x: 101, y: 0, z: 0 } });
+      scene.update(0, 16);
+      expect(l.positionX.setTargetAtTime).toHaveBeenLastCalledWith(101, context.currentTime, expect.any(Number));
+      expect(l.positionX.setValueAtTime).toHaveBeenCalledTimes(1);
+      expect(l.positionX.valueAt(context.currentTime)).toBeCloseTo(100);
+    });
   });
 
   describe('legacy listener (no AudioParams)', () => {
@@ -314,6 +342,16 @@ describe('listener orientation (WebAudioScene3dComponent)', () => {
       Object.assign(listener, { rotation: Qtrn.fromAngle(Pnt3.Z, Math.PI) });
       scene.update(0, 16);
       expectPoint(lastOrientation().forward, Pnt3.nY);
+    });
+
+    it('follows the listener at once while the context is not running', () => {
+      context.state = 'suspended';
+      const listener = positionable(Qtrn.O);
+      scene.setActiveListener(listener);
+      scene.update(0, 16);
+      Object.assign(listener, { position: { x: 10, y: 0, z: 0 } });
+      scene.update(0, 16);
+      expect(legacy.setPosition).toHaveBeenLastCalledWith(10, 0, 0);
     });
   });
 });

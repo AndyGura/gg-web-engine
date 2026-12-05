@@ -678,6 +678,49 @@ its own `AssetScope` that `adopt`s the chunk's scope, released on the entity's `
 it the chunk's unload frees geometry the entity still draws. App content attached with
 `attachToChunk` is not tracked (`loadedWith`), so moving it never pins a chunk's assets.
 
+Network failures are handled inside the tick loop, not in `loadChunk`: the loop loads each chunk
+through `loadOrRetry` (a closure in `onSpawned`), which resolves on a failure
+`isTransientLoadError` accepts (`base/assets/load-error.ts`; a download `fetchWithProgress` gave up
+as stalled is one) and rethrows everything else to the loop's `.catch(ignoreAbort)` - an unhandled
+rejection, i.e. the app's error handler, which is where a broken file or a throwing `prepareChunk`
+goes. A chunk that failed on the network is warned about once per failure streak and, with
+`retryNetworkFailures` (default on), gets an entry in `chunkRetries` (an instance map, so the
+`retryingChunks` getter can list its keys) with a `setTimeout` (`retryDelay` doubling per failure
+up to `maxRetryDelay`; wall clock, not the world clock: the network doesn't pause with the world)
+whose firing pushes it onto `loadList` - it then loads on the next tick of the entity, so a paused
+world retries once it runs. While its timer runs, the scan leaves the node out of
+`haveToBeLoaded`, or moving about offline would refetch every failed chunk at each nearest-node
+change. The retry plan follows `lastWanted` (the `loadDepth` set of the last scan, not the inertia
+band): a scan dropping the node, the timer firing for a node no longer in it, or a failure of a
+node no longer in it drops its entry. The window's `online` event (listened to only where `window`
+exists) fires every pending timer at once. `stopChunkRetries`, set per spawn, clears the timers,
+the map and the listener in `onRemoved`.
+
+`loadOrRetry` is also where `chunkLoadFailed$` is fed: every rejection but an abort, while the
+entity is in the world (`!signal.aborted`), with `retryIn` set to the delay `onNetworkFailure`
+planned or `null`. A connection failure that arrives after the entity left the world (a load that
+doesn't stop on the signal, typically a fetch of `prepareChunk`'s own) is dropped there - no
+warning, no event, no rejection: nobody waits for that chunk. Any other failure still rejects then.
+
+`initialLoadComplete$` is completed by the first batch alone: `initialBatchStarted` (per spawn)
+marks the first `Promise.all` the tick dispatches, and only that one's `.then` sets the flag.
+Every batch dispatched while the flag is still `false` takes the same unthrottled branch - a retry
+of a failed chunk a second later, chunks queued by a cursor move - and any of them can settle while
+the first batch is still downloading, so none of them may complete it. Don't replace this with
+"nothing loading and nothing queued": a retry whose timer fired sits in `loadList` until the next
+tick, and an app that awaits the flag before `world.start()` never ticks. A first batch with a
+network failure in it resolves its `Promise.all`, so the flag is set without that chunk instead of
+never - a deliberate choice: an app waiting on it would otherwise hang until the connection
+returns; `retryingChunks` tells such an app what is still missing.
+
+In the scan, `canBeLoaded` is a copy of `haveToBeLoaded` when `inertia` is 0, never the same set:
+`haveToBeLoaded` loses the loaded and loading nodes afterwards, and `queueIfNowStale` checks a
+chunk that finished loading against `canBeLoaded`. Tests drive the retries with jest fake timers
+and capture the rejections the loop passes on by wrapping `Promise.prototype.catch` (jest's own
+unhandled-rejection detection fails the test and can't be listened to through the sandbox's
+`process`; `chunkLoadFailed$` is no substitute, it says nothing about what was rethrown) - see
+`map-graph-3d.entity.spec.ts`'s "network failures".
+
 The `"MapGraph"` level class preloads the chunks the entity loads first (`initialChunks`, at the
 cursor's starting position) through `Gg3dLoader.preloadInitialChunks`, so they are part of the
 level's progress and signal. They are held by a scope of their own that is released once
@@ -804,10 +847,38 @@ writer that tick.
 Everything a world loads from a URL goes through its loader (`LevelLoader` and its 2D/3D
 subclasses), built from four pieces in `base/assets/`:
 
-- `fetchWithProgress(url, onBytes?, signal?)`: the only place core fetches. Reads the body as a
-  stream when a byte callback is given, takes the total from `Content-Length` (ignored for a
-  response with `Content-Encoding`, whose header counts compressed bytes while the stream yields
-  decoded ones), rejects with an `AbortError`.
+- `fetchWithProgress(url, onBytes?, signal?, stallTimeout?)`: the only place core fetches. Reads
+  the body as a stream (whenever it can be: for the byte callback and for the stall watch), takes
+  the total from `Content-Length` (ignored for a response with `Content-Encoding`, whose header
+  counts compressed bytes while the stream yields decoded ones), rejects with an `AbortError` when
+  aborted and an `HttpStatusError` (`url`, `status`) on a non-2xx answer. A loader method never
+  calls it directly but through `LevelLoader.fetchFile(url, onBytes, signal)`, which passes the
+  loader's public `fetchStallTimeout`.
+  - **Stall timeout** (`DEFAULT_FETCH_STALL_TIMEOUT`, 30 s; `0` off): a connection that stalls
+    without failing never settles a `fetch`, so a watch (`watchForStall`) restarts a timer when the
+    request is made, when the response arrives and after every piece of the body; when it fires,
+    the request is cancelled and the load rejects with a `TimeoutError`. It counts silence, never
+    total time: a slow download that keeps delivering is not cut off. The request is made with the
+    watch's own signal (aborted by the stall, and with the caller's), and every awaited step is
+    raced against the stall and the caller's abort (`watch.race`), so a `fetch` or body read that
+    ignores its signal rejects too. The step is rejected before the signal is aborted: a fetch
+    honoring the signal would otherwise settle the step with its own `AbortError` first. A body
+    that can't be read as a stream is not watched (nothing tells slow from stalled there):
+    `watch.rest()` ends the wait but keeps the request's signal following the caller's, where
+    `stop()` (in the `finally`) also detaches it. A timer that fires more than `OVERDUE_TIMER_MS`
+    late measured a page that was not running (a phone in a pocket, a frozen background tab), not
+    a silent connection, and what arrived meanwhile may not have been read yet - it restarts the
+    wait once instead of failing a load the moment the player comes back. Specs use jest fake
+    timers (`jest.setSystemTime` ahead of `advanceTimersByTime` makes a timer overdue);
+    `fetch.hold()` of the fetch mock parks body reads, and a fetch that never answers is a promise
+    that only rejects on its signal's abort.
+  - `isTransientLoadError` (`load-error.ts`, same folder) classifies a failure as worth retrying:
+    a fetch `TypeError` whose message *starts with* one of the browsers' network messages (anchored:
+    `x.onNetworkError is not a function` is a `TypeError` too, and treating a programming error as
+    a connection failure hides it behind endless retries), a `NetworkError`/`TimeoutError` (the
+    stall above), an `HttpStatusError` of 408, 429 or 5xx, looked for along the `cause` chain;
+    never an abort or a 404. Code that retries loads (the map graph does) asks it, never matches
+    messages itself.
 - `AssetProgress` (one asset: any number of files, then a decode step with a fixed
   `DECODE_PROGRESS_SHARE` of the asset) and `LoadProgressGroup` (combines nested loads: each
   `group.sub()` is a `LoadTaskOptions` to hand to one nested loader call, carrying signal and scope
@@ -836,7 +907,8 @@ subclasses), built from four pieces in `base/assets/`:
 
 A new loader method follows the existing ones (`loadTexture`, `loadClip`): split
 `{ onProgress, signal, scope }` off the options, call `this.acquireAsset(key, url, options, async
-(item, loadSignal) => ...)`, fetch with `fetchWithProgress(url, item.file(), loadSignal)` - the
+(item, loadSignal) => ...)`, fetch with `this.fetchFile(url, item.file(), loadSignal)` (never
+`fetchWithProgress` directly, which would skip the loader's `fetchStallTimeout`) - the
 signal the callback is given, never `options.signal`, which doesn't abort when the world is
 disposed - decode through the adapter, return `{ value, dispose }`. When the key holds more than
 the url (a model's or texture's options), fetch with `this.fetchShared(url, item, loadSignal)`
@@ -886,9 +958,10 @@ Pitfalls met here:
   a generator may ignore the signal, and only the `catch` removes the level and releases its scope.
 - **Mock `fetch` with `test/mocks/fetch.mock.ts`**, not an ad hoc object: a response needs
   `headers.get`, a `body.getReader()` or an `arrayBuffer()`, and has to honor `init.signal`.
-  `fetch.hold()`/`release()` park every body read for abort tests. A loader always passes a
-  signal (the world's lifetime at least), so assert with `toHaveBeenCalledWith(url, { signal:
-  expect.anything() })`, or match on `fetch.mock.calls[i][0]`.
+  `fetch.hold()`/`release()` park every body read for abort and stall tests. Every fetch is made
+  with a signal (the stall watch's own, which also follows the caller's and the world's lifetime),
+  so assert with `toHaveBeenCalledWith(url, { signal: expect.anything() })`, or match on
+  `fetch.mock.calls[i][0]`.
 
 ## Screens (`base/screens/`)
 
@@ -2498,6 +2571,11 @@ Caveats:
   the root, then build/test each adapter), so any core interface change should be validated the
   same way locally: run `npm install` at the repo root, then `npm run build && npm test` inside
   each affected `packages/<adapter>` (or all of them, for an interface-level change).
+- An adapter's jest suite runs core from source (`moduleNameMapper`), but ts-jest type-checks the
+  adapter's specs against core's built `dist/*.d.ts`. A core export added in the same change
+  therefore fails the adapter's spec with `TS2305: Module '"@gg-web-engine/core"' has no exported
+  member ...` although core's own tests pass: rebuild core first (`npx tsc -b` at the root, or
+  `npm run build -w packages/core`).
 - `switch_example_to_local_gg.sh` always resets the example's `package.json`/`tsconfig.json` to
   their committed state before patching (so re-running it is safe); undo it with
   `etc/restore_example_from_local_gg.sh examples/<example-dir>` to go back to the published

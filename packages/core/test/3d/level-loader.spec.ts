@@ -869,6 +869,9 @@ describe('Gg3dLevelLoader', () => {
               inertia: 1,
               maxNodesLoadingPerTick: 3,
               loadRateLimit: 5,
+              retryNetworkFailures: false,
+              retryDelay: 500,
+              maxRetryDelay: 8000,
             },
           },
         ],
@@ -885,6 +888,14 @@ describe('Gg3dLevelLoader', () => {
         loadOptions: {},
       });
       expect(mapGraph.loadRateLimit).toBe(5);
+      expect((mapGraph as any).options).toMatchObject({
+        loadDepth: 2,
+        inertia: 1,
+        maxNodesLoadingPerTick: 3,
+        retryNetworkFailures: false,
+        retryDelay: 500,
+        maxRetryDelay: 8000,
+      });
     });
 
     it('should load a level with a MapGraph built from a square grid', async () => {

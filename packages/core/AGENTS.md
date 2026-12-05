@@ -684,7 +684,12 @@ following; a path fixed in space is written in global coordinates and mapped wit
   a bus's own volume, `getEffectiveBusVolume` (Web Audio scenes) the product with its parents'.
   Console: `audio_bus_parent BUS [PARENT|master]`. Each world's audio scene has its own
   volumes, buses and budget (even on a shared context): apply the app's audio settings to each new
-  world's scene when creating it.
+  world's scene when creating it. A world's scene is silent until the world's first tick: sources
+  started while the level loads (a spawned car's `autoplay` loops) begin then, already where their
+  entities are, and a pause asked for meanwhile applies from then on. Loading-screen music goes on
+  the menu scene, not the world's - and never `await` a `fadeTo` or an `ended$` of a sound on a
+  world's scene before `world.start()`: neither settles before the first tick, so the start would
+  wait forever.
   **Fades**: `source.fadeTo(volume, ms)` is a timed fade on the audio clock (it pauses with the
   world; `volume` reads the target at once); it resolves `true` when done, `false` when a `volume`
   write, another `fadeTo` or `dispose()` took over - so `if (await s.fadeTo(0, 500)) s.stop();`
@@ -825,6 +830,13 @@ const result = await world.loader.loadGgGlb('assets/city', {
   ```
 
   Dispose the entities made from an asset before releasing its scope, not after.
+- **A load that fails rejects, and is not cached**: the next call for the same asset fetches again.
+  `isTransientLoadError(error)` (core) tells a failure worth retrying - no connection, a download
+  that stalled, an HTTP 408/429/5xx answer - from one that isn't (a 404, a file that doesn't parse);
+  a non-2xx answer rejects with an `HttpStatusError` (`url`, `status`). A download is given up as
+  stalled, with a `TimeoutError`, when no response or no further bytes arrive for 30 s; a slow one
+  that keeps delivering is never cut off. `world.loader.fetchStallTimeout` (ms) changes that, `0`
+  waits forever. `audioScene.factory.loadClip(url)` (`@gg-web-engine/audio`) behaves the same.
 
 Another world has its own cache: two worlds showing the same model each fetch and decode it (the
 browser's HTTP cache normally spares the second download).
@@ -1340,6 +1352,21 @@ on any named entity, including the player.
   that never loads again, or a second copy. Override `prepareChunk(node, loaded, entities, signal)`
   instead: it is awaited before the chunk joins the world, may change the loaded entities, and the
   entities it returns are added with the chunk and disposed when it unloads.
+- Treating a `MapGraph3dEntity` chunk that failed to download as lost. A load that failed on the
+  network (`isTransientLoadError`: no connection, a stalled download, an HTTP 408/429/5xx answer -
+  the GLB, its `.meta`, a texture or a fetch in `prepareChunk`) is a `console.warn` and is retried
+  with a growing delay (1 s doubling to 30 s: options `retryDelay`/`maxRetryDelay`, off with
+  `retryNetworkFailures: false`) while the chunk stays within `loadDepth`, at once on the window's
+  `online` event; `chunkLoaded$` fires when it finally loads. Any other failure (a broken file,
+  `prepareChunk` throwing) still reaches the app's unhandled rejection handler. Use
+  `isTransientLoadError` too when the app retries loads of its own.
+- Taking `MapGraph3dEntity.initialLoadComplete$` for "the ground is there". It turns `true` once
+  the first batch of chunks has settled, and a chunk of it that failed on the network counts as
+  settled (the flag never waits for a connection): offline at spawn, it turns `true` with nothing
+  loaded. Before dropping a player or a car onto the map, check `mapGraph.retryingChunks` (the
+  chunks in range still missing for want of a connection) or `mapGraph.loaded`, and subscribe to
+  `chunkLoadFailed$` (`{ node, error, retryIn }`, `retryIn` the delay of the planned retry or
+  `null`) to tell the player the connection is gone; `chunkLoaded$` reports each chunk arriving.
 - Writing `<...>`-style argument placeholders (`<name>`, `<x>`) into a console command's `doc`
   string or thrown `Error` message. The console panel renders both via raw `innerHTML`
   (`gg-console.ui.ts`), so `<name>` parses as an (unknown, self-closing) HTML tag and its text is

@@ -31,6 +31,7 @@ export class WebAudioScene2dComponent
   }
 
   public update(_elapsed: number, _delta: number): void {
+    this.endUpdateHold();
     const listener = this.activeListener;
     if (listener) {
       for (const source of this.livingSources) {

@@ -1,3 +1,4 @@
+import { isTransientLoadError } from '@gg-web-engine/core';
 import { WebAudioSceneComponentBase } from '../../src/components/web-audio-scene-base.component';
 
 class FakeGainNode {
@@ -291,5 +292,66 @@ describe('WebAudioSceneComponentBase pause and decoding', () => {
     expect(clip).toEqual({ decodedBytes: 12 });
     expect(contextOf(scene).decodeAudioData).toHaveBeenCalledTimes(1);
     scene.dispose();
+  });
+
+  describe('loadClip', () => {
+    let originalFetch: unknown;
+    let scene: TestScene;
+    const answer = (bytes: number, status: number = 200) => ({
+      ok: status >= 200 && status < 300,
+      status,
+      statusText: status === 200 ? 'OK' : 'Service Unavailable',
+      arrayBuffer: async () => new ArrayBuffer(bytes),
+    });
+    const serve = (fetch: jest.Mock) => ((global as any).fetch = fetch);
+
+    beforeEach(() => {
+      originalFetch = (global as any).fetch;
+      scene = new TestScene();
+    });
+
+    afterEach(() => {
+      scene.dispose();
+      (global as any).fetch = originalFetch;
+    });
+
+    it('fetches and decodes a clip once per url', async () => {
+      const fetch = serve(jest.fn(async () => answer(12)));
+      const [first, second] = await Promise.all([scene.loadClip('a.mp3'), scene.loadClip('a.mp3')]);
+      expect(first).toEqual({ decodedBytes: 12 });
+      expect(second).toBe(first);
+      expect(await scene.loadClip('a.mp3')).toBe(first);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(fetch.mock.calls[0][0]).toBe('a.mp3');
+    });
+
+    it('does not keep a load that failed: the next call for the url fetches again', async () => {
+      const fetch = serve(
+        jest.fn().mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue(answer(12)),
+      );
+      await expect(scene.loadClip('a.mp3')).rejects.toThrow('Failed to fetch');
+      await expect(scene.loadClip('a.mp3')).resolves.toEqual({ decodedBytes: 12 });
+      expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('rejects a non-2xx answer with its status instead of decoding the error page, and asks again next time', async () => {
+      const fetch = serve(jest.fn().mockResolvedValueOnce(answer(300, 503)).mockResolvedValue(answer(12)));
+      const error = await scene.loadClip('a.mp3').catch(e => e);
+      expect(error.name).toBe('HttpStatusError');
+      expect(error.status).toBe(503);
+      expect(isTransientLoadError(error)).toBe(true);
+      expect(contextOf(scene).decodeAudioData).not.toHaveBeenCalled();
+
+      await expect(scene.loadClip('a.mp3')).resolves.toEqual({ decodedBytes: 12 });
+      expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not keep a clip that failed to decode either', async () => {
+      const fetch = serve(jest.fn(async () => answer(12)));
+      contextOf(scene).decodeAudioData.mockRejectedValueOnce(new Error('Unable to decode audio data'));
+      await expect(scene.loadClip('a.mp3')).rejects.toThrow('Unable to decode audio data');
+      await expect(scene.loadClip('a.mp3')).resolves.toEqual({ decodedBytes: 12 });
+      expect(fetch).toHaveBeenCalledTimes(2);
+    });
   });
 });

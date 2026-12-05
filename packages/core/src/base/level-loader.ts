@@ -10,7 +10,7 @@ import { IPositionable } from './interfaces/i-positionable';
 import { isSerializableEntity } from './interfaces/i-serializable-entity';
 import { AssetCache, AssetScope } from './assets/asset-cache';
 import { AssetRef } from './assets/asset-ref';
-import { fetchWithProgress } from './assets/fetch-with-progress';
+import { DEFAULT_FETCH_STALL_TIMEOUT, fetchWithProgress } from './assets/fetch-with-progress';
 import { AssetProgress, linkSignals, LoadProgressGroup, LoadTaskOptions, throwIfAborted } from './assets/load-progress';
 
 /**
@@ -295,6 +295,23 @@ export abstract class LevelLoader<D, R, TypeDoc extends GgWorldTypeDocRepo<D, R>
   public readonly assetCache: AssetCache = new AssetCache();
 
   /**
+   * How long, in milliseconds, a download of this loader may go without a response or new bytes
+   * before it is given up as stalled and rejects with a `TimeoutError` - a failure
+   * `isTransientLoadError` takes for one worth retrying (`MapGraph3dEntity` does). A download that
+   * keeps delivering is never cut off, however slow. `0` waits forever. See `fetchWithProgress`.
+   */
+  public fetchStallTimeout: number = DEFAULT_FETCH_STALL_TIMEOUT;
+
+  /** `fetchWithProgress` with this loader's `fetchStallTimeout`: how every loader method fetches. */
+  protected fetchFile(
+    url: string,
+    onBytes: ((loaded: number, total: number | null, done: boolean) => void) | undefined,
+    signal: AbortSignal | undefined,
+  ): Promise<ArrayBuffer> {
+    return fetchWithProgress(url, onBytes, signal, this.fetchStallTimeout);
+  }
+
+  /**
    * Constructor
    * @param world - The world instance
    */
@@ -341,7 +358,7 @@ export abstract class LevelLoader<D, R, TypeDoc extends GgWorldTypeDocRepo<D, R>
       if (!audioScene.factory.decodeClip) {
         return { value: await audioScene.factory.loadClip(url) };
       }
-      const data = await fetchWithProgress(url, item.file(), signal);
+      const data = await this.fetchFile(url, item.file(), signal);
       return { value: await audioScene.factory.decodeClip(data) };
     });
   }
@@ -403,7 +420,7 @@ export abstract class LevelLoader<D, R, TypeDoc extends GgWorldTypeDocRepo<D, R>
         reading,
         async loadSignal => {
           downloadedHere = true;
-          return { value: await fetchWithProgress(url, report, loadSignal) };
+          return { value: await this.fetchFile(url, report, loadSignal) };
         },
         signal,
       );
@@ -1093,7 +1110,7 @@ export abstract class LevelLoader<D, R, TypeDoc extends GgWorldTypeDocRepo<D, R>
     const signal = linkSignals(options.signal, this.assetCache.lifetimeSignal);
     let data: ArrayBuffer;
     try {
-      data = await fetchWithProgress(url, item.file(), signal.signal);
+      data = await this.fetchFile(url, item.file(), signal.signal);
     } finally {
       signal.release();
     }

@@ -163,15 +163,33 @@ export interface IAudioSceneComponent<
    * Freezes (`true`) or continues (`false`) everything this scene plays, every source keeping its
    * place. `GgWorld` calls it whenever its clock pauses or resumes, so a paused world is silent
    * and picks its sounds up where they stopped. A scene without it keeps playing through a pause.
+   * During a hold (`holdUntilUpdate`) the call is remembered and takes effect when the hold ends.
    */
   setPaused?(paused: boolean): void;
+
+  /**
+   * Holds every source of the scene silent until its next `update()`: a source started meanwhile
+   * (an `autoplay` loop of a car spawned while a level loads) counts as playing but is heard from
+   * that `update()` on, and the position it was given by then is where it starts - it does not
+   * glide there from where it stood when it was created. `setPaused` calls during the hold are
+   * remembered and applied when it ends. `GgWorld` calls it on its `audioScene` when the world is
+   * created, so nothing of a world is heard before its first tick (every entity, the attached
+   * sources included, has moved into place by the end of it); a scene no world drives (an app's
+   * menu scene) is never held. A scene without it plays its sources as soon as they start.
+   *
+   * As while paused, nothing of a held scene's sounds moves on: a `fadeTo` promise stays pending and
+   * a one-shot's `ended$` does not fire until that `update()`. Code that awaits either on a world's
+   * scene before starting the world waits forever - such sound belongs on a scene of its own.
+   */
+  holdUntilUpdate?(): void;
 
   /**
    * Called once per world tick, after every entity's own `tick$` (renderers included), to update
    * the native listener's position/orientation from `activeListener` and, for adapters with no
    * native distance-based panning (e.g. `packages/audio`'s 2D implementation), recompute each
    * living spatial source's pan/gain. Not meant to be called by app code - `GgWorld`'s tick loop
-   * drives this automatically whenever an `audioScene` is present.
+   * drives this automatically whenever an `audioScene` is present. The first call after
+   * `holdUntilUpdate` ends the hold before anything else.
    */
   update(elapsed: number, delta: number): void;
 

@@ -4,7 +4,6 @@ import {
   AssetRef,
   AudioDistanceModel,
   AxisDirection3,
-  fetchWithProgress,
   IEntity,
   imageBlob,
   LoadProgressGroup,
@@ -628,6 +627,15 @@ export interface MapGraph3DSettings {
 
   /** Ticks/second of the internal load-scheduling clock - see `MapGraph3dEntity.loadRateLimit` (default `1`) */
   loadRateLimit?: number;
+
+  /** Retry chunks that failed to load on the network - see `Gg3dMapGraphEntityOptions.retryNetworkFailures` (default `true`) */
+  retryNetworkFailures?: boolean;
+
+  /** Milliseconds before a failed chunk's first retry - see `Gg3dMapGraphEntityOptions.retryDelay` (default `1000`) */
+  retryDelay?: number;
+
+  /** Longest delay between a failed chunk's retries, in milliseconds - see `Gg3dMapGraphEntityOptions.maxRetryDelay` (default `30000`) */
+  maxRetryDelay?: number;
 }
 
 /**
@@ -691,7 +699,7 @@ export class Gg3dLevelLoader<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTyp
       let texture: TypeDoc['vTypeDoc']['texture'];
       if (loader.cubeTextureFromData) {
         const names = ['px', 'nx', 'py', 'ny', 'pz', 'nz'] as const;
-        const files = await Promise.all(names.map(n => fetchWithProgress(faces[n], item.file(), loadSignal)));
+        const files = await Promise.all(names.map(n => this.fetchFile(faces[n], item.file(), loadSignal)));
         const blobs = {} as Record<keyof CubeTextureFaces, Blob>;
         names.forEach((n, i) => (blobs[n] = imageBlob(files[i], faces[n])));
         texture = await loader.cubeTextureFromData(blobs, textureOptions);
@@ -1531,7 +1539,16 @@ export class Gg3dLevelLoader<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTyp
     settings: MapGraph3DSettings,
     load: LoadTaskOptions = {},
   ): Promise<MapGraph3dEntity<TypeDoc>> {
-    const { graph, loadDepth, inertia, maxNodesLoadingPerTick, loadRateLimit } = settings;
+    const {
+      graph,
+      loadDepth,
+      inertia,
+      maxNodesLoadingPerTick,
+      loadRateLimit,
+      retryNetworkFailures,
+      retryDelay,
+      maxRetryDelay,
+    } = settings;
     if (!graph) {
       throw new Error('"graph" is required for MapGraph class');
     }
@@ -1557,6 +1574,9 @@ export class Gg3dLevelLoader<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTyp
       ...(loadDepth !== undefined ? { loadDepth } : {}),
       ...(inertia !== undefined ? { inertia } : {}),
       ...(maxNodesLoadingPerTick !== undefined ? { maxNodesLoadingPerTick } : {}),
+      ...(retryNetworkFailures !== undefined ? { retryNetworkFailures } : {}),
+      ...(retryDelay !== undefined ? { retryDelay } : {}),
+      ...(maxRetryDelay !== undefined ? { maxRetryDelay } : {}),
     };
     const entity = new MapGraph3dEntity<TypeDoc>(mapGraph, options);
     if (loadRateLimit !== undefined) {

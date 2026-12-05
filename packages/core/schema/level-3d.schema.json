@@ -4909,6 +4909,21 @@
           "type": "number",
           "description": "Ticks/second of the internal load-scheduling clock - see `MapGraph3dEntity.loadRateLimit` (default `1`)",
           "default": 1
+        },
+        "retryNetworkFailures": {
+          "type": "boolean",
+          "description": "Retry chunks that failed to load on the network - see `Gg3dMapGraphEntityOptions.retryNetworkFailures` (default `true`)",
+          "default": true
+        },
+        "retryDelay": {
+          "type": "number",
+          "description": "Milliseconds before a failed chunk's first retry - see `Gg3dMapGraphEntityOptions.retryDelay` (default `1000`)",
+          "default": 1000
+        },
+        "maxRetryDelay": {
+          "type": "number",
+          "description": "Longest delay between a failed chunk's retries, in milliseconds - see `Gg3dMapGraphEntityOptions.maxRetryDelay` (default `30000`)",
+          "default": 30000
         }
       },
       "required": [

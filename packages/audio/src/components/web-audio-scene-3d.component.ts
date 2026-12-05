@@ -67,6 +67,7 @@ export class WebAudioScene3dComponent
   }
 
   public update(_elapsed: number, _delta: number): void {
+    this.endUpdateHold();
     this.syncListener();
     this.updateVoices();
     this.updateReverbs();
@@ -103,7 +104,9 @@ export class WebAudioScene3dComponent
       forward: Pnt3.rot(axes.forward, listener.rotation),
       up: Pnt3.rot(axes.up, listener.rotation),
     };
-    const previous = this.listenerState;
+    // while nothing is heard (paused, held, a context not running) every sync is a cut: nothing to
+    // ease, and on a context whose clock stands still the ramp would only run once it starts
+    const previous = this.sourcesSilent ? null : this.listenerState;
     // where the native listener is now: how far `setTargetAtTime` has taken it towards the last
     // target since then
     const heard = previous

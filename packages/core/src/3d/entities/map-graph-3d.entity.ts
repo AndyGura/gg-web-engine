@@ -5,6 +5,7 @@ import {
   Graph,
   IEntity,
   isAbortError,
+  isTransientLoadError,
   PausableClock,
   Pnt3,
   Point3,
@@ -106,12 +107,40 @@ export type Gg3dMapGraphEntityOptions = {
   inertia: number;
   // max amount of nodes that can be loaded on single tick. Use this to avoid framerate drop when loading multiple heavy nodes at once
   maxNodesLoadingPerTick: number;
+  // load again, after a growing delay, a chunk whose load failed on the network (see `isTransientLoadError`: no connection,
+  // a download that stalled, a 5xx answer), for as long as it stays within `loadDepth`. Off, such a chunk is only asked for
+  // again when the nearest node changes. Either way the failure is a `console.warn` and a `chunkLoadFailed$` event, never an
+  // error passed on
+  retryNetworkFailures: boolean;
+  // delay before the first retry of a chunk, in milliseconds; doubles with each retry that fails too
+  retryDelay: number;
+  // longest delay between two retries of a chunk, in milliseconds
+  maxRetryDelay: number;
 };
 
 const defaultOptions: Gg3dMapGraphEntityOptions = {
   loadDepth: 5,
   inertia: 0,
   maxNodesLoadingPerTick: 1,
+  retryNetworkFailures: true,
+  retryDelay: 1000,
+  maxRetryDelay: 30000,
+};
+
+/** A chunk whose load failed on the network: how often in a row, and the timer of its next try. */
+type ChunkRetry = { failures: number; timer: ReturnType<typeof setTimeout> | null };
+
+/** A failed chunk load, as `MapGraph3dEntity.chunkLoadFailed$` reports it. */
+export type MapGraphChunkLoadFailure = {
+  /** The chunk that failed to load. */
+  node: MapGraphNodeType;
+  /** What its load rejected with; `isTransientLoadError(error)` tells a connection failure from the rest. */
+  error: unknown;
+  /**
+   * Milliseconds until the chunk is loaded again, `null` when no retry is planned: the failure is
+   * not a connection one, `retryNetworkFailures` is off, or the chunk left the load window meanwhile.
+   */
+  retryIn: number | null;
 };
 
 export class MapGraph3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTypeDocRepo>
@@ -149,6 +178,15 @@ export class MapGraph3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTy
   private readonly preparingEntities: Map<MapGraphNodeType, IEntity[]> = new Map();
   /** Cancels the chunk loads in flight when the entity leaves the world; one per spawn. */
   private chunkLoads: AbortController | null = null;
+  /**
+   * Chunks whose load failed on the network, from the first failure until a load of theirs succeeds
+   * or fails otherwise, or the chunk is no longer wanted. While its timer runs the scan doesn't
+   * queue the chunk (moving about while offline would otherwise ask for it again at every node
+   * change); the timer queues it. Emptied when the entity leaves the world.
+   */
+  private readonly chunkRetries: Map<MapGraphNodeType, ChunkRetry> = new Map();
+  /** Cancels the retries of chunks that failed on the network (timers, `online` listener); one per spawn. */
+  private stopChunkRetries: (() => void) | null = null;
 
   /** What holds each loaded chunk's assets in the loader's cache, released when the chunk unloads. */
   private readonly chunkScopes: Map<MapGraphNodeType, AssetScope> = new Map();
@@ -156,6 +194,16 @@ export class MapGraph3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTy
   private readonly loadedWith: Map<IEntity, MapGraphNodeType> = new Map();
 
   private _initialLoadComplete$: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
+  /**
+   * `true` once the first batch of chunks (those within `loadDepth` of the cursor when spawned) has
+   * been loaded - that batch only: chunks queued later (a cursor move, a retry) neither complete it
+   * nor hold it up. A chunk of that batch that failed on the network (see `isTransientLoadError`)
+   * counts as done: the flag doesn't wait for a connection that may not come back, and the chunk
+   * is retried in the background (`retryNetworkFailures`) and announced by `chunkLoaded$` once it
+   * loads. So `true` can mean "complete, with holes": `retryingChunks` lists the chunks still
+   * missing then, `chunkLoadFailed$` reports each failure. Any other failure in that batch leaves
+   * the flag `false`, the error going to the app.
+   */
   public get initialLoadComplete$(): Observable<boolean> {
     return this._initialLoadComplete$.asObservable();
   }
@@ -195,6 +243,30 @@ export class MapGraph3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTy
     ]
   > {
     return this._chunkLoaded$.asObservable();
+  }
+
+  protected _chunkLoadFailed$: Subject<MapGraphChunkLoadFailure> = new Subject<MapGraphChunkLoadFailure>();
+  /**
+   * Fires for every chunk load that failed while the entity is in the world, except one cancelled
+   * by the entity leaving it: a connection failure (`isTransientLoadError`), with the delay of the
+   * retry planned for it (`retryIn`), and any other failure (a file that doesn't parse, a throwing
+   * `prepareChunk`), which is also passed on to the app as a rejection. A retried chunk fires again
+   * for each retry that fails, and `chunkLoaded$` once it loads. For an app that tells the player
+   * about a lost connection, or holds something back while the ground under it is missing - see
+   * `retryingChunks` for the chunks missing right now.
+   */
+  public get chunkLoadFailed$(): Observable<MapGraphChunkLoadFailure> {
+    return this._chunkLoadFailed$.asObservable();
+  }
+
+  /**
+   * The chunks within `loadDepth` that are not loaded because their load failed on the network,
+   * and that are being retried (`retryNetworkFailures`): waiting for their next try, or loading
+   * again. A chunk leaves the list when it loads, fails for another reason or leaves the load
+   * window; `initialLoadComplete$` does not wait for these.
+   */
+  public get retryingChunks(): MapGraphNodeType[] {
+    return [...this.chunkRetries.keys()];
   }
 
   protected readonly mapGraphNodes: MapGraph[];
@@ -239,12 +311,108 @@ export class MapGraph3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTy
     this.loadClock = world.createClock(true);
     this.loadClock.tickRateLimit = this._loadRateLimit;
 
+    const signal = this.chunkLoads.signal;
     let loadList: MapGraphNodeType[] = [];
     let unloadList: MapGraphNodeType[] = [];
     // The most recently computed "still allowed to stay loaded" set, kept around so a chunk whose
     // `loadChunk()` finishes *after* this moved on can be checked against it directly - see
     // `queueIfNowStale`'s own doc for why that's needed at all.
     let lastCanBeLoaded: Set<MapGraphNodeType> = new Set();
+    // The chunks within `loadDepth` as of the last scan: the ones a failed chunk is retried while among.
+    let lastWanted: Set<MapGraphNodeType> = new Set();
+    // Whether the first batch (the chunks within `loadDepth` when spawned) was handed to the loader.
+    // Only that batch completes the initial load: a later one - the retry of a chunk that failed on
+    // the network, chunks queued by a cursor move - may settle while it is still downloading.
+    let initialBatchStarted = this._initialLoadComplete$.value;
+
+    const retries = this.chunkRetries;
+    const dropRetry = (node: MapGraphNodeType) => {
+      const retry = retries.get(node);
+      if (retry?.timer) {
+        clearTimeout(retry.timer);
+      }
+      retries.delete(node);
+    };
+    const retryNow = (node: MapGraphNodeType) => {
+      const retry = retries.get(node);
+      if (retry?.timer) {
+        clearTimeout(retry.timer);
+        retry.timer = null;
+      }
+      if (signal.aborted || !lastWanted.has(node) || this.loaded.has(node)) {
+        retries.delete(node);
+        return;
+      }
+      if (!this.loadingNodes.has(node) && !loadList.includes(node)) {
+        loadList.push(node);
+      }
+    };
+    /**
+     * Warns about a chunk's network failure (once, until the chunk loads) and plans its retry.
+     * Returns the delay of that retry, `null` when there is none.
+     */
+    const onNetworkFailure = (node: MapGraphNodeType, error: unknown): number | null => {
+      let retry = retries.get(node);
+      if (!retry) {
+        console.warn(
+          `${this.name}: chunk "${node.path}" failed to load on the network` +
+            (this.options.retryNetworkFailures ? '; retrying while it stays in range' : ''),
+          error,
+        );
+        if (!this.options.retryNetworkFailures) {
+          return null;
+        }
+        retry = { failures: 0, timer: null };
+        retries.set(node, retry);
+      }
+      if (!lastWanted.has(node)) {
+        dropRetry(node);
+        return null;
+      }
+      const delay = Math.min(this.options.retryDelay * 2 ** retry.failures, this.options.maxRetryDelay);
+      retry.failures++;
+      retry.timer = setTimeout(() => retryNow(node), delay);
+      return delay;
+    };
+    /**
+     * `loadChunk`, with a network failure (`isTransientLoadError`) caught: warned about, retried as
+     * `retryNetworkFailures` says, and resolved - it never reaches the app as an error. Anything
+     * else (an abort, a file that doesn't parse, a throwing `prepareChunk`) rejects. Every failure
+     * but a cancelled load is reported on `chunkLoadFailed$`, as long as the entity is in the world.
+     */
+    const loadOrRetry = (node: MapGraphNodeType): Promise<void> =>
+      this.loadChunk(node).then(
+        () => {
+          dropRetry(node);
+        },
+        error => {
+          if (isAbortError(error) || !isTransientLoadError(error)) {
+            dropRetry(node);
+            if (!isAbortError(error) && !signal.aborted) {
+              this._chunkLoadFailed$.next({ node, error, retryIn: null });
+            }
+            throw error;
+          }
+          if (signal.aborted) {
+            // left the world while a load that doesn't stop on the signal was running: nobody
+            // waits for this chunk any more, so its connection failure is nobody's error
+            dropRetry(node);
+            return;
+          }
+          this._chunkLoadFailed$.next({ node, error, retryIn: onNetworkFailure(node, error) });
+        },
+      );
+    const onOnline = () => [...retries.keys()].filter(node => retries.get(node)!.timer).forEach(retryNow);
+    const hasWindow = typeof window !== 'undefined' && typeof window.addEventListener === 'function';
+    if (hasWindow) {
+      window.addEventListener('online', onOnline);
+    }
+    this.stopChunkRetries = () => {
+      [...retries.keys()].forEach(dropRetry);
+      if (hasWindow) {
+        window.removeEventListener('online', onOnline);
+      }
+    };
 
     this.loadClock!.tick$.pipe(
       startWith(null), // map will perform initial loading even if world not started yet. Handy to preload map
@@ -266,9 +434,20 @@ export class MapGraph3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTy
         }
       } else {
         currentChunk.walkRead(this.options.loadDepth).forEach(node => haveToBeLoaded.add(node.data));
-        canBeLoaded = haveToBeLoaded;
+        // a copy: `haveToBeLoaded` loses the loaded and loading nodes below, which stay allowed
+        canBeLoaded = new Set(haveToBeLoaded);
       }
       lastCanBeLoaded = canBeLoaded;
+      lastWanted = new Set(haveToBeLoaded);
+      // a failed chunk out of range is no longer retried; one in range waiting for its retry is
+      // queued by its timer, not here
+      for (const [node, retry] of [...retries]) {
+        if (!lastWanted.has(node)) {
+          dropRetry(node);
+        } else if (retry.timer) {
+          haveToBeLoaded.delete(node);
+        }
+      }
       // a chunk still waiting in the queue that is already out of range would only be loaded to be
       // unloaded right after - it falls behind the cursor on a device that loads slower than it moves
       loadList = loadList.filter(n => canBeLoaded.has(n));
@@ -326,15 +505,18 @@ export class MapGraph3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTy
           if (this._initialLoadComplete$.value && loadList.length > this.options.maxNodesLoadingPerTick) {
             let loadNow = loadList.slice(0, this.options.maxNodesLoadingPerTick);
             loadList = loadList.slice(this.options.maxNodesLoadingPerTick);
-            Promise.all(loadNow.map(n => this.loadChunk(n)))
+            Promise.all(loadNow.map(loadOrRetry))
               .then(() => loadNow.forEach(queueIfNowStale))
               .catch(ignoreAbort);
           } else {
             const loadingNow = loadList;
-            Promise.all(loadingNow.map(n => this.loadChunk(n)))
+            const isInitialBatch = !initialBatchStarted;
+            initialBatchStarted = true;
+            // a chunk that failed on the network resolves too: the initial load doesn't wait for it
+            Promise.all(loadingNow.map(loadOrRetry))
               .then(() => {
                 loadingNow.forEach(queueIfNowStale);
-                if (!this._initialLoadComplete$.value) {
+                if (isInitialBatch && !this._initialLoadComplete$.value) {
                   this._initialLoadComplete$.next(true);
                 }
               })
@@ -390,6 +572,8 @@ export class MapGraph3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTy
 
   onRemoved() {
     super.onRemoved();
+    this.stopChunkRetries?.();
+    this.stopChunkRetries = null;
     this.chunkLoads?.abort();
     this.chunkLoads = null;
     if (this.loadClock) {
@@ -411,6 +595,14 @@ export class MapGraph3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTy
    * override is still awaiting, and whatever the override then puts back (`loaded.set`,
    * `addChildren`, `attachToChunk`) resurrects a chunk that is gone - a `loaded` entry without its
    * terrain that never loads again, or a second copy if the node re-entered the window meanwhile.
+   *
+   * A failure rejects, the chunk thrown away. The tick loop catches a failure on the network
+   * (`isTransientLoadError`: no connection, a stalled download, a 5xx answer - from the GLB, its
+   * `.meta`, a texture or a fetch of `prepareChunk`'s own): a `console.warn` once per chunk, then,
+   * with `retryNetworkFailures`, the chunk is loaded again after `retryDelay`, doubling up to
+   * `maxRetryDelay`, while it stays within `loadDepth`; the window's `online` event retries at once.
+   * Any other failure is passed on to the app (an unhandled rejection). Both kinds are reported on
+   * `chunkLoadFailed$`.
    * @param node - The node to load
    * @returns The chunk's own entities (the GLB's and its props', without `prepareChunk`'s extras)
    * and the load result
@@ -491,7 +683,8 @@ export class MapGraph3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTy
    *
    * If the map graph leaves the world meanwhile (`signal` aborted) or this throws, the chunk is
    * thrown away: its entities and the returned ones are disposed, its assets released, and the
-   * error is passed on (an abort is not reported). Entities this creates and doesn't return (it
+   * error is passed on (an abort is not reported; a network failure is retried, see
+   * {@link loadChunk}). Entities this creates and doesn't return (it
    * threw before) are its own to dispose. The loaded entities share geometry and materials with
    * the loader's cached originals (unless loaded with `CachingStrategy.Nothing`): clone a material
    * before changing it for one chunk only.

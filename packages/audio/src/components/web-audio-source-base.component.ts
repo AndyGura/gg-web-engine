@@ -177,6 +177,20 @@ export abstract class WebAudioSourceComponentBase<D, R> {
 
   public abstract clone(): WebAudioSourceComponentBase<D, R>;
 
+  /**
+   * How a subclass writes a spatial param group (position, orientation, 2D pan + distance gain)
+   * that `placed` says was already written while the scene was heard: ramped (`rampParam`), the
+   * rule for every per-tick write. Jumped (`setParamNow`) the first time - the node still stands
+   * at its default (the origin, where the listener often is too), and a ramp from there would be
+   * heard gliding into place - and while nothing of the scene is heard (`sourcesSilent`: paused,
+   * held, or its context not running, e.g. held back by the browser until a gesture). A write
+   * while silent leaves the group unplaced, so the first one after that jumps too. The subclass
+   * sets `placed` to `!scene.sourcesSilent` after writing.
+   */
+  protected spatialWrite(placed: boolean): typeof rampParam {
+    return placed && !this.scene.sourcesSilent ? rampParam : setParamNow;
+  }
+
   /** Whether this source's node chain is part of the rendered graph right now - subclasses skip
    * per-tick `AudioParam` writes while it isn't (see the class doc). */
   protected get isOutputConnected(): boolean {

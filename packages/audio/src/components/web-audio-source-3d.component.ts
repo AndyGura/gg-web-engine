@@ -28,6 +28,12 @@ export class WebAudioSource3dComponent
   private readonly panner: PannerNode;
   private _position: Point3 = Pnt3.O;
   private _rotation: Point4 = Qtrn.O;
+  /** Whether `position` / `rotation` was set while the scene was heard: until then (a new source,
+   * one whose scene was silent meanwhile - `sourcesSilent`) the next write jumps there instead of
+   * ramping from where the panner stands - see `spatialWrite`. Set by the setters only: a source
+   * that `play()` started at the origin before anything placed it still jumps on its first move. */
+  private positionPlaced = false;
+  private orientationPlaced = false;
 
   constructor(scene: WebAudioScene3dComponent, descriptor: AudioSource3dDescriptor<AudioBuffer>) {
     super(scene, descriptor);
@@ -65,7 +71,8 @@ export class WebAudioSource3dComponent
   public set position(value: Point3) {
     this._position = value;
     if (this.isOutputConnected) {
-      this.writePosition(rampParam);
+      this.writePosition(this.spatialWrite(this.positionPlaced));
+      this.positionPlaced = !this.scene.sourcesSilent;
     }
   }
 
@@ -89,7 +96,8 @@ export class WebAudioSource3dComponent
   public set rotation(value: Point4) {
     this._rotation = value;
     if (this.isOutputConnected) {
-      this.writeOrientation(rampParam);
+      this.writeOrientation(this.spatialWrite(this.orientationPlaced));
+      this.orientationPlaced = !this.scene.sourcesSilent;
     }
   }
 

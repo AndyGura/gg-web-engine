@@ -79,8 +79,15 @@ map both values to its own panner, but must keep the property readable/writable.
   and `createSource(descriptor)`. Core's own loading (`world.loader.loadClip`, which the `"Sound"`
   level class and the `"PlaySound"` blueprint node use) does the fetch itself - that is where
   progress, cancellation and the per-world cache live - and calls `decodeClip`; `loadClip` is the
-  direct shortcut for app code, and what core falls back to (without byte progress) when a factory
-  has no `decodeClip`.
+  direct shortcut for app code (`MusicPlayer`'s default too), and what core falls back to (without
+  byte progress) when a factory has no `decodeClip`. Two things `loadClip` owes its callers: a
+  failed load is not kept in its cache (a rejected promise cached by url makes one moment offline
+  break that clip until the page reloads - a `MusicPlayer` track never plays again, a caller that
+  retries gets the old rejection back at once), and a non-2xx answer rejects instead of being
+  decoded (decoding a 404 page reports "unable to decode audio data", hiding the cause).
+  `packages/audio` fetches with core's `fetchWithProgress` - an `HttpStatusError` for a bad status,
+  a `TimeoutError` for a stalled download, both readable by `isTransientLoadError` - and drops the
+  cache entry of any load that rejects, a failed decode included.
 - **`setPaused(paused)`** on the scene: `GgWorld` calls it whenever its clock pauses or resumes.
   It has to freeze every source in place and continue from there. `packages/audio` suspends and
   resumes the whole `AudioContext` when the scene owns it and is alone on it, which does that for
@@ -92,6 +99,25 @@ map both values to its own panner, but must keep the property readable/writable.
   refuses, the next gesture after it), neither of them may resume a context the app suspended
   itself (see "Autoplay policy" below), and `suspend()`/`resume()` reject on a closed context or one
   the browser hasn't allowed to start yet - both are swallowed.
+- **`holdUntilUpdate()`** on the scene (optional in the contract): holds every source silent until
+  the scene's next `update()`. `GgWorld`'s constructor calls it on its `audioScene`, so nothing of a
+  world is heard before its first tick: cars spawned while a level loads start their `autoplay`
+  loops then, and before the first tick their attached sources still stand where they were created
+  (the origin, often where the listener is). Only a world calls it, so an app's world-less menu
+  scene is never held. `packages/audio` (`WebAudioSceneComponentBase`) holds the sources the way a
+  scene paused on a shared context does (`holdSources`, see "Sharing one AudioContext") whether it
+  owns its context or not - never by suspending the context: a gesture during the load must still
+  unlock it, and nothing should have to resume it outside a gesture when the world starts.
+  `setPaused` keeps what was asked last (`pauseRequested`) and applies it only outside the hold
+  (`applyPaused` is the real pause); both subclasses' `update()` start with `endUpdateHold()`, which
+  applies it - before the listener sync and the voice pass, after the first tick's entities (the
+  attached sources included) have written their positions. A loop started during the hold begins
+  at its start (the scene's `clock` stood still). A scene already paused when the hold starts stays
+  paused through it. As in any pause, nothing timed on the scene's clock moves during the hold:
+  a `fadeTo` promise stays pending and a one-shot's `ended$` doesn't fire until the first
+  `update()`. That is the contract, not a gap to close - but it means app code must not await
+  either on a world's scene before `world.start()` (it would wait forever), which the app-facing
+  docs say.
 - **`IAudioSourceComponent<D,R,ATypeDoc>`** (`base/components/audio/i-audio-source.component.ts`):
   one sound instance - `IPositionable<D,R>` (position/rotation proxied to the native
   spatialization node) plus `loop`/`loopStart`/`loopEnd`/`volume`/`playbackRate`/`spatial`/`bus`/
@@ -170,8 +196,31 @@ source's gain/position/pan, re-applied just before it is started again and faded
 budget" below), or its gain restored on a `play()` while no buffer source is playing into it. The
 other is the 3D listener on a cut, where a ramp is worse than the jump: a newly set listener
 (position and orientation), and a turn of more than 90° between ticks (orientation only) - see
-"Listener orientation" below. A timed fade (`fadeTo`) is a ramp too, just a long linear one - see
+"Listener orientation" below. And a source's spatial params (3D position, 3D orientation, each on
+its own; 2D pan + distance gain together) jump on their first write, on every write while nothing
+of the scene is heard (`sourcesSilent`, below) and on the first write after that
+(`WebAudioSourceComponentBase.spatialWrite`; the `positionPlaced`/`orientationPlaced`/
+`spatialPlaced` flags, set to `!scene.sourcesSilent` by each write): a new `PannerNode` stands at
+the origin, often where the listener is, and a ramp from there would be heard as every new car's loop
+at full volume for ~5 tau before it reaches its car (the 2D nodes likewise start centred at full
+volume). "First write" means the first one made with the source's real position, and a source's
+`play()` (an `autoplay` microtask) often runs before its owner has placed it: in 3D only the
+`position`/`rotation` setters set the flags, not `resyncSpatialParams`; in 2D, where pan and gain
+are written by the scene's `update()` and by that resync alike, the first `position` write clears
+`spatialPlaced` (`positioned`), so the next update jumps. Either way a source that `play()` started
+at the origin still jumps on its first move, while one that is never positioned (it stays at the
+origin) ramps as the listener moves. A timed fade (`fadeTo`) is a ramp too, just a long linear one - see
 "Timed fades" below for the one rule it adds to every other gain write.
+
+`sourcesSilent` is `true` while the scene is paused or held, and while its context is not
+`'running'` (held back by the browser until a gesture, suspended by the app, WebKit's
+`'interrupted'`). The last case is not only "nobody hears the jump": a context that isn't running
+has a clock that stands still, so every `setTargetAtTime` written meanwhile is scheduled at the
+same instant and only starts once the context does - a world that ran behind a "tap to start"
+screen would begin with each source easing in from where it stood at its first write. The 3D
+listener follows the same rule (`syncListener` treats every sync as a cut while `sourcesSilent`),
+or the sources would be in place and the ears still on their way. Not checked on real hardware:
+this follows from the Web Audio automation rules and is covered against fake `AudioParam`s only.
 
 Static tuning fields that don't change every frame (`refDistance`, `maxDistance`, `rolloffFactor`,
 `distanceModel`, `panningModel`, `coneInnerAngle`/`coneOuterAngle`/`coneOuterGain`) are fine to proxy directly to
@@ -201,8 +250,9 @@ inventing a new falloff curve.
 
 ## How `update()` gets called, and what "listener" means
 
-`GgWorld`'s tick loop calls `audioScene.update(elapsed, delta)` once per frame, after every
-entity's own `tick$` (including renderers/camera controllers) has already fired - so by the time
+`GgWorld`'s tick loop calls `audioScene.update(elapsed, delta)` once per frame (the first call
+ends the `holdUntilUpdate` hold the world's constructor started - see the contract above), after
+every entity's own `tick$` (including renderers/camera controllers) has already fired - so by the time
 your `update()` runs, `activeListener.position`/`.rotation` reflect this frame's final camera
 transform, not a stale one. `activeListener` is just "whatever `IPositionable(2d|3d)` is currently
 assigned" - normally a renderer's camera, but nothing stops app code from assigning something else.
@@ -258,7 +308,9 @@ looks like an automation/ramping bug but is the orientation. Two ways to get the
   have to turn more than `MAX_EASED_TURN` (90°) from there. A new listener (`setActiveListener`
   with a different target or basis) also jumps its position, instead of sweeping the ears across
   the level. Comparing against the modelled current value rather than the last target matters on
-  a fast continuous turn, where the ramp lags a few ticks behind.
+  a fast continuous turn, where the ramp lags a few ticks behind. While nothing of the scene is
+  heard (`sourcesSilent`: paused, held, a context not running) every sync is such a cut, position
+  included - see "The ramped-write rule" above for why a ramp is wrong on a standing clock.
 
 **Firefox (and older Safari) have no `AudioParam`-based listener** (`listener.positionX` is
 undefined), only the legacy `setPosition`/`setOrientation`, which apply at once - this is the
@@ -604,7 +656,9 @@ real `AudioContext` to construct in a test. What *is* tested, and should be for 
 - The real scene/source classes against a hand-rolled fake `AudioContext` installed as
   `global.AudioContext`: `test/components/web-audio-scene-base.component.spec.ts` (the gesture
   listeners - dispatched as real DOM events, including one a child element stops in the bubbling
-  phase and contexts starting `'interrupted'` - `setPaused`, `decodeClip`), `test/components/web-audio-buses.spec.ts` (the bus
+  phase and contexts starting `'interrupted'` - `setPaused`, `decodeClip`, and `loadClip` against a
+  `global.fetch` stub: one fetch per url, a failed fetch, a bad status and a failed decode each
+  fetched again by the next call), `test/components/web-audio-buses.spec.ts` (the bus
   reverb graph and bus parents on both scenes; its fake nodes record their outgoing connections, so a test asks
   whether a convolver is fed by the bus and reaches the master gain),
   `test/components/web-audio-voice-budget.spec.ts` (the
@@ -621,14 +675,21 @@ context: dispose touches no other scene's nodes, ownership passes to the remaini
 the last one closes the context, per-scene pause keeps playheads across the paused time (an owner
 paused alone suspends, and switches to holding once a scene joins), plays and fades started while
 paused, the voice budget while paused, a disposed scene's idle sources, an app-created context, the
-shared listener) and
+shared listener),
+`test/components/web-audio-update-hold.spec.ts` (`holdUntilUpdate`: autoplay sources silent until
+the first `update()`, the context never suspended for it, `setPaused` during the hold, a menu scene
+on the same context unaffected, and which spatial writes jump - the first one, a 2D source first
+positioned after `play()`, every one while held or while the context's `state` is not `'running'`;
+its fake `AudioParam`s only record `setValueAtTime` (jump) vs `setTargetAtTime` (ramp) calls) and
 `test/components/web-audio-listener.spec.ts` (the listener's basis, and
   its easing: its fake `AudioParam` follows `setTargetAtTime`/`setValueAtTime` as the browser does,
   so a test samples what the audio thread renders between ticks and asserts forward/up never go
-  degenerate across turns, snap turns and listener switches; plus the legacy-listener easing).
+  degenerate across turns, snap turns and listener switches; the cut on every sync while the
+  context is not running; plus the legacy-listener easing). A fake context needs `state =
+  'running'` for anything that asserts a ramp: without it every spatial write is a jump.
 
 Core-level behavior (the `"Sound"` class, `"PlaySound"` node, `GgWorld`'s
-listener-auto-bind, `MusicPlayer`, `playAudioOneShot`, `applyMobileAudioDefaults`) is covered in
+listener-auto-bind and its `holdUntilUpdate` call, `MusicPlayer`, `playAudioOneShot`, `applyMobileAudioDefaults`) is covered in
 `packages/core/test/` against `MockWorld`-style fakes - see
 `packages/core/test/base/blueprint/play-sound.node.spec.ts`, the "audio listener auto-bind"
 describe block in `packages/core/test/base/gg-world.spec.ts` and `packages/core/test/base/audio/`

@@ -19,6 +19,15 @@ export class WebAudioSource2dComponent
   private readonly distanceGain: GainNode;
   private _position: Point2 = Pnt2.O;
   private _rotation = 0;
+  /** Whether pan and distance gain were written while the scene was heard: until then (a new
+   * source, one whose scene was silent meanwhile - `sourcesSilent`) the next update jumps them
+   * into place instead of ramping from the nodes' defaults (centre, full volume) - see
+   * `spatialWrite`. */
+  private spatialPlaced = false;
+  /** Whether `position` was ever set. Its first write clears `spatialPlaced`: what was written
+   * until then (a `play()` before anything placed the source) was pan and gain as heard from the
+   * origin, and the next update jumps from there instead of gliding. */
+  private positioned = false;
 
   public refDistance = 1;
   public maxDistance = 10000;
@@ -55,6 +64,10 @@ export class WebAudioSource2dComponent
   }
 
   public set position(value: Point2) {
+    if (!this.positioned) {
+      this.positioned = true;
+      this.spatialPlaced = false;
+    }
     this._position = value;
   }
 
@@ -69,9 +82,10 @@ export class WebAudioSource2dComponent
   /**
    * Recomputes pan/distance-gain against `listenerPosition` - called once per
    * `IAudioSceneComponent.update` tick by `WebAudioScene2dComponent`, for every living spatial 2D
-   * source. Not meant to be called by app code.
+   * source. Not meant to be called by app code. Ramped, except the first write and every write
+   * while nothing of the scene is heard (`spatialWrite`), and `write` when given.
    */
-  public applySpatialUpdate(listenerPosition: Point2, write: typeof rampParam = rampParam): void {
+  public applySpatialUpdate(listenerPosition: Point2, write?: typeof rampParam): void {
     if (!this.spatial || !this.isOutputConnected) {
       // a virtual source's chain is cut off from the output: nothing to update until it is heard
       // again, when `resyncSpatialParams` catches up
@@ -86,8 +100,10 @@ export class WebAudioSource2dComponent
     const panRange = Math.max(this.refDistance, 1);
     const pan = Math.max(-1, Math.min(1, dx / panRange));
     const ctx = this.scene.context;
-    write(ctx, this.distanceGain.gain, gain);
-    write(ctx, this.panner.pan, pan);
+    const writeParam = write ?? this.spatialWrite(this.spatialPlaced);
+    writeParam(ctx, this.distanceGain.gain, gain);
+    writeParam(ctx, this.panner.pan, pan);
+    this.spatialPlaced = !this.scene.sourcesSilent;
   }
 
   protected resyncSpatialParams(): void {
