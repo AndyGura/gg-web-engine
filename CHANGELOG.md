@@ -29,6 +29,8 @@ where one exists.
 
 ## [Unreleased]
 
+## [0.0.92] - 2026-12-05
+
 ### Added
 
 - core: `drawBackdrops`, per renderer: a world's backdrops can be left out of one view (a rear-view
@@ -1986,7 +1988,8 @@ tuning)`. `NetworkApplyContext.sinceReceivedMs` (optional): how long ago the sta
 
 First published version: `@gg-web-engine/core`, `three`, `pixi`, `ammo`, and `matter`.
 
-[Unreleased]: https://github.com/AndyGura/gg-web-engine/compare/0.0.91...HEAD
+[Unreleased]: https://github.com/AndyGura/gg-web-engine/compare/0.0.92...HEAD
+[0.0.92]: https://github.com/AndyGura/gg-web-engine/compare/0.0.91...0.0.92
 [0.0.91]: https://github.com/AndyGura/gg-web-engine/compare/0.0.90...0.0.91
 [0.0.90]: https://github.com/AndyGura/gg-web-engine/compare/0.0.89...0.0.90
 [0.0.89]: https://github.com/AndyGura/gg-web-engine/compare/0.0.88...0.0.89
