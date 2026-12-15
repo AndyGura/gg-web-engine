@@ -78,7 +78,7 @@ def parse_dummy_obj(obj):
             "z": obj.rotation_quaternion.z,
             "w": obj.rotation_quaternion.w,
         },
-        **{x: obj[x] for x in obj.keys() if x != "_RNA_UI"},
+        **{x: rna_idprop_value_to_python(obj[x]) for x in obj.keys() if x != "_RNA_UI"},
     }
 
 
