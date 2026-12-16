@@ -9,7 +9,6 @@ import {
   Vector3,
   WebGLCubeRenderTarget,
   WebGLRenderer,
-  WebGLRenderTarget,
 } from 'three';
 import { Frame3d, PROCEDURAL_SKY_DEFAULTS } from '@gg-web-engine/core';
 
@@ -125,7 +124,7 @@ describe('procedural sky', () => {
       update = jest.spyOn(CubeCamera.prototype, 'update').mockImplementation(() => {});
       fromCubemap = jest
         .spyOn(PMREMGenerator.prototype, 'fromCubemap')
-        .mockImplementation(() => new WebGLRenderTarget());
+        .mockImplementation(() => new WebGLCubeRenderTarget());
     });
     afterEach(() => jest.restoreAllMocks());
 

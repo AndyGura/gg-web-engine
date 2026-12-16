@@ -35,6 +35,17 @@ where one exists.
   primitive, a level-JSON `Primitive`, the `spawn` console command) no longer throws on Rapier 3D,
   and `SurfaceFollowingEntity`, which is built on planes, now runs on it too.
 
+### Changed
+
+- three: upgraded `three` and `@types/three` (`0.186.1`/`0.186.0` → `0.187.0`).
+- pixi: upgraded `pixi.js` (`8.22.0` → `8.23.0`).
+- multiplayer: requires `firebase` `13.5.1` (was `12.19.0`). Migration: an app using the Firebase
+  signaling or lobby backends upgrades its own `firebase` dependency to `13.5.1`; code of its own
+  that calls Firebase directly follows Firebase's 13.0 release notes. The optional
+  `sweepStaleRooms` Cloud Function (`packages/multiplayer/firebase/functions`) moves to
+  `firebase-admin` 14 and `firebase-functions` 7 (firebase-admin 14 has only the modular API);
+  redeploy it after updating.
+
 ### Fixed
 
 - pixi: a `PixiRendererComponent` whose pixi `Application.init` fails errors `initialized$` with

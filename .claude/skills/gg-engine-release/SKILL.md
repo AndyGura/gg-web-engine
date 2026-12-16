@@ -88,10 +88,13 @@ BSD/GNU-portable — plain `grep`/`awk`, no `sed -i`).
    shared root lockfile.
 4. Publishes each of those packages to npm, then polls npm again until every one is live.
 5. Bumps `@gg-web-engine/*` dependency versions in every example listed in
-   `examples/examples.json` and reinstalls them, in parallel.
+   `examples/examples.json`, sets each example's pin of a library an engine package declares as a
+   peer dependency (`firebase`, `rxjs`) to that package's own pin (`sync_peer_pins`), and
+   reinstalls them, in parallel. Between releases an example keeps the peer pins of the published
+   packages it installs: an engine package whose peer moved on (firebase 12 to 13, say) would make
+   the example fail to install until that version is published.
 6. Bumps `@gg-web-engine/*` dependency versions in every starter template under `templates/*/`,
-   and sets each template's pin of a library an engine package declares as a peer dependency
-   (`firebase`, `rxjs`) to that package's own pin. Then, in parallel, installs and builds every
+   and sets each template's peer pins the same way. Then, in parallel, installs and builds every
    template against the just-published packages and deletes `node_modules`, `dist` and the
    lockfile again (templates commit no lockfile). A template that no longer compiles or installs
    fails the job here, before the release commit.

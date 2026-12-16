@@ -2382,7 +2382,10 @@ properties, not just this one.
 - **`typescript` is pinned below major 7.** TS 7 is the native (Go-ported) compiler; `ts-jest`
   declares `peerDependencies.typescript: ">=4.3 <7"` and does not support it yet. Every package's
   jest-based tests would fail to even transform if bumped to 7 — stay on the latest TS 6.x release
-  until `ts-jest` adds TS 7 support.
+  until `ts-jest` adds TS 7 support. The other blockers: `ts-json-schema-generator` (the level
+  schema) declares `typescript` `>=5.9 <7`, the Angular example's `@angular/build` `>=6.0 <6.1`, and
+  TS 7's package has no classic compiler API, which the webpack examples' `ts-loader` calls. Keep
+  every `package.json` under `packages/`, `examples/`, `templates/` and `e2e/` on the same `~6.0.x`.
 - **`tsconfig.base.json` needs `"ignoreDeprecations": "6.0"`.** TS 6 turns `moduleResolution: "node"`
   (classic/node10), bare `baseUrl` (without `paths`), and `esModuleInterop: false` into hard errors
   by default — this repo still relies on all three. `ignoreDeprecations` silences them for now; TS 7

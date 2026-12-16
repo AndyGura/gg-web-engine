@@ -109,9 +109,30 @@ do
   wait_package_publish "@gg-web-engine/${libs[$ix]}" $1
 done
 
+# examples and starter templates pin the peer dependencies (firebase, rxjs) they share with the
+# engine packages to the packages' own pins: one still on an older pin fails to install against
+# packages whose peer moved on. Run from the repository root.
+sync_peer_pins() {
+  node - "$1" <<'NODE'
+const fs = require('fs');
+const file = process.argv[2];
+const text = fs.readFileSync(file, 'utf8');
+const deps = JSON.parse(text).dependencies ?? {};
+let out = text;
+for (const lib of fs.readdirSync('packages')) {
+  const peers = JSON.parse(fs.readFileSync(`packages/${lib}/package.json`, 'utf8')).peerDependencies ?? {};
+  for (const [name, version] of Object.entries(peers)) {
+    if (name.startsWith('@gg-web-engine/') || !(name in deps)) continue;
+    out = out.replace(new RegExp(`("${name.replace(/[/.]/g, '\\$&')}": )"[^"]*"`), `$1"${version}"`);
+  }
+}
+fs.writeFileSync(file, out);
+NODE
+}
 echo NPM packages published, re-linking examples...
 examples=($(node -p "require('./examples/examples.json').examples.map(e => e.dir).join(' ')"))
 upgrade_example() {
+    sync_peer_pins ./examples/$1/package.json
     pushd ./examples/$1
     sedi 's/"@gg-web-engine\/core": "[0-9.]*",/"@gg-web-engine\/core": "'$2'",/' package.json
     for ix in ${!libs[*]}
@@ -134,33 +155,16 @@ for pid in "${example_pids[@]}"; do
     exit 1
   fi
 done
-# starter templates pin the engine version too, plus the peer dependencies (firebase, rxjs) they
-# share with the engine packages, which follow the packages' own pins. They commit no lockfile: each
-# one is installed and built against the just-published packages as a check, then cleaned up again.
-sync_template_peer_pins() {
-  node - "$1" <<'NODE'
-const fs = require('fs');
-const file = process.argv[2];
-const text = fs.readFileSync(file, 'utf8');
-const deps = JSON.parse(text).dependencies ?? {};
-let out = text;
-for (const lib of fs.readdirSync('packages')) {
-  const peers = JSON.parse(fs.readFileSync(`packages/${lib}/package.json`, 'utf8')).peerDependencies ?? {};
-  for (const [name, version] of Object.entries(peers)) {
-    if (name.startsWith('@gg-web-engine/') || !(name in deps)) continue;
-    out = out.replace(new RegExp(`("${name.replace(/[/.]/g, '\\$&')}": )"[^"]*"`), `$1"${version}"`);
-  }
-}
-fs.writeFileSync(file, out);
-NODE
-}
+# starter templates pin the engine version too, plus the peer pins (see sync_peer_pins). They commit
+# no lockfile: each one is installed and built against the just-published packages as a check, then
+# cleaned up again.
 upgrade_template() {
     sedi 's/"@gg-web-engine\/core": "[0-9.]*",/"@gg-web-engine\/core": "'$2'",/' $1package.json
     for ix in ${!libs[*]}
     do
       sedi 's/"@gg-web-engine\/'${libs[$ix]}'": "[0-9.]*",/"@gg-web-engine\/'${libs[$ix]}'": "'$2'",/' $1package.json
     done
-    sync_template_peer_pins $1package.json
+    sync_peer_pins $1package.json
     pushd $1
     rm -rf node_modules/ package-lock.json dist/
     npm i

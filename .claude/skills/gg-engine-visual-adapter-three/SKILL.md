@@ -76,7 +76,9 @@ procedural `environmentMap`, and updates their uniforms on every `setEnvironment
   shader applies to the view direction before anything else; the yaw is part of the bake key, so
   a baked sky is redrawn after a switch that turns the world.
 - **The environment map is prefiltered with the component's own `PMREMGenerator.fromCubemap`**
-  into a target it owns and disposes. Handing the raw cube render target to `scene.environment`
+  into a target it owns and disposes (a `WebGLCubeRenderTarget`: three.js's PMREM output is a
+  mipmapped half-float cube, one mip level per roughness step, and `fromCubemap` takes and returns
+  that type). Handing the raw cube render target to `scene.environment`
   makes the renderer prefilter it itself (keyed by `pmremVersion`), but that path never registers a
   dispose listener, so its PMREM target would outlive the sky.
 - **Cloud drift and star twinkle advance on the world clock**: the renderer passes
@@ -468,14 +470,15 @@ on a Node version that supports native `require(esm)` outside jest. The `jest` b
   install` inside `packages/three`, which isn't a supported workflow anyway.
 
 Pin `@babel/core` and `@babel/plugin-transform-modules-commonjs` to the same `^7.x` major, not
-`^8.x` - `ts-jest@29.4.12` (this package's other test dependency) declares a peerOptional
-`@babel/core@">=7.0.0-beta.0 <8"`. `babel-jest`'s own peer range accepts either major, so nothing
-forces 8.x, and mixing majors doesn't fail every install: the root `packages/*` workspace install
-resolves it with just an "ERESOLVE overriding peer dependency" warning (a hoisted `@babel/core@7.x`
-from elsewhere in the graph papers over it), but `etc/publish_new_version.sh` installs each adapter
-standalone (`npm i --workspaces=false`, no hoisting to fall back on) and the same conflict is a hard
-`ERESOLVE` failure there - which once shipped `three` to npm without a `dist/` at all (see
-`gg-engine-release`'s "Known failure modes"). Local `npm run build`/`npm run test` passing is not
+`^8.x`. `babel-jest` and `ts-jest` accept Babel 8, but `babel-jest` brings `babel-preset-jest`, whose
+`babel-preset-current-node-syntax` (1.2.0) is a set of Babel 7 syntax plugins each declaring a peer
+`@babel/core@^7.0.0-0`: with `@babel/core` 8 a standalone install of this package overrides those
+peers (15 "ERESOLVE overriding peer dependency" warnings) - it installs and the specs pass, but it
+rests on peers npm reports as broken. Move to 8 once that preset's plugins accept it. Peer
+conflicts here matter beyond warnings: `etc/publish_new_version.sh` installs each adapter
+standalone (`npm i --workspaces=false`, no hoisting to fall back on), where a peer range that no
+version satisfies is a hard `ERESOLVE` failure - which once shipped `three` to npm without a `dist/`
+at all (see `gg-engine-release`'s "Known failure modes"). Local `npm run build`/`npm run test` passing is not
 sufficient to catch this; when adding a devDependency, check its range against every other test
 devDependency's peer constraints, or run a clean standalone install (`rm -rf node_modules
 package-lock.json && npm i --workspaces=false` inside the package) to reproduce the release script's
