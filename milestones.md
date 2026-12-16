@@ -196,10 +196,6 @@ Status
   validates as a plain `EntityJson`. CI runs `npm run check:level-schema` (committed schemas match
   the types) and `npm run validate:levels` (every JSON and `LevelJson` level in `examples/` and
   `templates/` matches; none needed a fix). Covered by `test/base/level-schema.spec.ts`.
-- Fix the rotation-composition FIXME in the GLB loader (`// FIXME this rotation is wrong` in
-  `packages/core/src/3d/loader.ts`) — not started, still present. This is the one open item here
-  with a real correctness risk (wrong prop/scene composition under rotation), so it should jump
-  the queue ahead of the schema/caching/export items below.
 - ✅ Caching (2026-10-06): every asset a world loads (GLB+meta pairs, plain GLBs, textures, cube
   textures, audio clips) goes through one per-world cache on `world.loader`. An asset is fetched
   and decoded once, shared by concurrent and repeated loads (a model as copies of one cached

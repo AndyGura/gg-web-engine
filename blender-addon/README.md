@@ -139,7 +139,7 @@ after changing `exporter.py` or the `.meta` shape - see that directory's own REA
   this zip and regenerates the self-hosted repository index under
   `https://andygura.github.io/gg-web-engine/blender-extensions/` (via
   `blender --command extension server-generate`, merging in every zip already published there so
-  older versions stay installable, then deployed to GitHub Pages alongside the TypeDoc site with
+  older versions stay installable, then deployed to GitHub Pages alongside the API docs site with
   `keep_files: true` so neither deploy wipes the other's subfolder) on every real engine release
   (i.e. every commit matching the `[pre-release] [X.Y.Z]` pattern the release script uses - see
   `gg-engine-release`).

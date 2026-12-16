@@ -310,15 +310,12 @@ and the `COMPOUND` case's own `Body.create({ parts })`) is always called at loca
 the desired world transform is applied afterward. `Body.create`'s own internal `_initProperties` only
 ever translates a fresh body's `.vertices`/`.bounds` to match `.position` **once, at that origin**, so a
 following plain `nativeBody.position = Vector.create(x, y)` (or, worse, mutating `.position.x`/`.position
-.y` in place, as `createTrigger` used to) changes what `.position` *reports* without moving the real
-collision geometry at all - `.vertices`/`.bounds` stay wherever they were built, permanently desynced
-from `.position` until something else corrects them. Confirmed empirically (see the worked example
-below) and was one of two bugs behind this file's own `MatterTriggerComponent` test suite's
-long-standing FIXME ("spawning objects on some coordinates seems to cause collisions with all the
-objects that intersect the line between (0, 0) and desired position, sensors are flying away to the
-infinity") - a body's vertices sitting at the origin while `.position` claims otherwise is exactly what
-produces that symptom. This fix alone was only enough to unblock 3 of the suite's 5 `it.skip`s once
-they were re-enabled - see the next section for the second, unrelated bug the other 2 needed.
+.y` in place) changes what `.position` *reports* without moving the real collision geometry at all -
+`.vertices`/`.bounds` stay wherever they were built, permanently desynced from `.position` until
+something else corrects them (see the worked example below). The symptom: a freshly spawned body
+collides with everything that intersects the line between (0, 0) and its intended position, and sensors
+fly away to infinity - its vertices sit at the origin while `.position` claims otherwise.
+`test/components/matter-trigger.component.spec.ts` covers spawning at non-origin positions.
 
 ```js
 const b = Bodies.circle(0, 0, 1, {});
@@ -326,7 +323,7 @@ b.position = Vector.create(-5, 0);           // WRONG - .bounds stays at (-0.951
 Body.setPosition(b, Vector.create(-5, 0));   // RIGHT - .bounds becomes (-5.951..-4.049, -1..1)
 ```
 
-**Why this was so easy to miss**: any real per-frame game loop (or a test that calls `world.simulate()`
+**Why this is easy to miss**: any real per-frame game loop (or a test that calls `world.simulate()`
 with a real nonzero delta many times) self-corrects within the very first step - `Body.update`'s Verlet
 integration computes that step's implied velocity from `position - positionPrev`, and `positionPrev` is
 still whatever it was at *creation* (the origin), so the first step applies one enormous one-time
@@ -338,22 +335,19 @@ exactly `MatterCharacterControllerComponent`'s situation (see this file's own se
 `Query.collides` calls never go through `Engine.update` at all, by design), and it would bite on the very
 first frame after a level loads a floor/wall at a non-origin position and spawns a character on the same
 tick - `CharacterController2dEntity`'s tick order runs before `IPhysicsWorld2dComponent.simulate()` each
-frame, so nothing would ever have "caught up" the obstacles' geometry yet. Fixed at the source
-(`MatterFactory.createRigidBody`/`createTrigger`, both call sites) rather than worked around per-caller.
+frame, so nothing would ever have "caught up" the obstacles' geometry yet. So the rule is enforced at
+the source - both `MatterFactory.createRigidBody` and `createTrigger` place every body with
+`Body.setPosition`/`Body.setAngle` - not worked around per caller.
 
-**Collateral effect on `test/components/matter-rigid-body-collision.spec.ts` worth knowing about**: two
-resting-contact tests in that file were (unknowingly) tuned against the *buggy* trajectory - one used the
-bug's own one-time "catch-up" jump to get an early, spurious contact; without the bug, a `CIRCLE` shape
-resting under weak gravity with `frictionAir` zeroed out never actually settles in this engine at all
-(confirmed by tracing it for 1000+ steps: it just takes longer to numerically drift/roll away instead of
-settling, regardless of the position bug) - it's a real, pre-existing energy-accumulation characteristic
-of an un-substepped, non-sleeping resolver, not something this fix introduced. Both tests were changed to
-use a `BOX` (no rolling degree of freedom) and matter's own default `frictionAir` (not zeroed - some
-velocity damping is what actually lets resting energy bleed off instead of slowly accumulating over
-hundreds of steps), and one no longer hardcodes a "wait N steps, then knock it away" magic constant -
-it reacts to the real `onCollisionStart` event instead, since the exact number of steps a fall of a given
-distance/speed takes to make contact isn't what that test means to assert. If you ever need a
-CIRCLE-on-floor resting scenario specifically, budget for this - it is not this engine's strong suit.
+**Resting contact in tests**: a `CIRCLE` resting under weak gravity with `frictionAir` zeroed out never
+settles in this engine at all (traced for 1000+ steps: it slowly drifts/rolls away) - an
+energy-accumulation characteristic of an un-substepped, non-sleeping resolver. The resting-contact
+tests in `test/components/matter-rigid-body-collision.spec.ts` therefore use a `BOX` (no rolling degree
+of freedom) and matter's own default `frictionAir` (some velocity damping is what lets resting energy
+bleed off instead of accumulating over hundreds of steps), and react to the real `onCollisionStart`
+event rather than waiting a hardcoded number of steps, since how many steps a fall takes to make contact
+isn't what they assert. If you need a CIRCLE-on-floor resting scenario specifically, budget for this -
+it is not this engine's strong suit.
 
 **The same rule applies to `MatterRigidBodyComponent`'s own `position`/`rotation` setters, used at
 runtime on a body already in the world - not just to `MatterFactory`'s one-time initial placement
@@ -381,16 +375,12 @@ their own independent settable properties on this component.
 
 ## `MatterTriggerComponent.currentOverlaps` must actually be populated, and a removed body must trigger an explicit exit
 
-The other bug behind the same long-standing `MatterTriggerComponent` test suite FIXME (the position-write
-bug above accounted for 3 of its 5 `it.skip`s; this one accounted for the remaining 2, both about
-`removeFromWorld`): `currentOverlaps` was declared and cleared in `addToWorld`/`removeFromWorld`, but
-`handleCollisionStart`/`handleCollisionEnd` never actually added or removed anything from it - they only
-ever pushed straight onto `onEnter$`/`onLeft$` and left the set permanently empty. That made
-`removeFromWorld`'s own "notify everyone still overlapping that this trigger is gone"
-loop (`for (const body of this.currentOverlaps) { this.onLeft$.next(body); }`) a silent no-op. Fixed by
-having `handleCollisionStart`/`handleCollisionEnd` add/delete `comp` from `currentOverlaps` themselves
-(narrowed via `comp instanceof MatterRigidBodyComponent`, since `world.children.find(...)` returns the
-wider `MatterWorldChild` union) right alongside firing `onEnter$`/`onLeft$`.
+`handleCollisionStart`/`handleCollisionEnd` add/delete `comp` in `currentOverlaps` themselves (narrowed
+via `comp instanceof MatterRigidBodyComponent`, since `world.children.find(...)` returns the wider
+`MatterWorldChild` union), right alongside firing `onEnter$`/`onLeft$` - nothing else populates the set.
+`removeFromWorld`'s "notify everyone still overlapping that this trigger is gone" loop
+(`for (const body of this.currentOverlaps) { this.onLeft$.next(body); }`) depends on it: with the set
+left empty, that loop is a silent no-op and removing a trigger never fires `onLeft$`.
 
 Separately, removal needs its own mechanism: `Composite.remove` (what a rigid body's own
 `removeFromWorld` calls) reports nothing at the moment of removal. The removed body's pairs stay in
