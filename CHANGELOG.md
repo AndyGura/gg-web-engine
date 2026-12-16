@@ -40,6 +40,8 @@ where one exists.
   renderer init throwing on a lost WebGL test context. `initialized` stays `false`; a `render()`,
   `resizeRenderer()` or `setResolution()` waiting for init is dropped without an rxjs unhandled
   error; `dispose()` after the failure has nothing to destroy and doesn't throw.
+- core: the dev console's text can be selected on a page that sets `user-select: none` on its
+  `body`, which made the console's output unselectable.
 
 ## [0.0.92] - 2026-12-05
 

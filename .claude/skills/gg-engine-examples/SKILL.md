@@ -669,6 +669,9 @@ AndyGura/gg-web-engine/templates/<name> my-game` (`3d-character`, `2d-platformer
   just-published packages and deletes the install again.
 - **Dev console only in development**: `GgStatic` is touched only inside `if (import.meta.env.DEV)`,
   which Rollup drops from the production bundle.
+- **Full-screen game page CSS** in each `index.html`: `html, body` unselectable with no touch
+  callout, `input`/`textarea` selectable again - the rule `gg-engine-app-development` recommends
+  ("Page CSS for a full-screen game"). A new template copies it.
 - **An `AGENTS.md` per template** pointing coding agents at the engine guide (the core package's
   `AGENTS.md`, `llms-full.txt`, and the `gg-engine-app-development` skill on GitHub).
 - Same API rules as examples: `npm run lint:examples` and `npm run validate:levels` scan `templates/` too.

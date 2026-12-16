@@ -1062,6 +1062,38 @@ world.addEntity(new MobileControls()); // shown on touch-first devices only; ena
 - An app that embeds the canvas in a page, or uses the Fullscreen API, passes a positioned wrapper
   element as `container`; otherwise the overlay covers the viewport.
 
+## Page CSS for a full-screen game
+
+A game that fills the whole page, phones and tablets especially, makes the page unselectable in its
+global stylesheet. Otherwise a long press on the HUD, a menu or the letterbox around the canvas
+selects text or opens the phone's callout menu (copy/share/look up), and a stray mouse drag
+highlights text outside the canvas:
+
+```css
+html,
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+/* fields the player types into or copies from stay selectable */
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+```
+
+- The engine doesn't apply this itself, because it doesn't own the page: an app that embeds the
+  canvas in a page with text, forms or a chat wants that text selectable. What the engine creates
+  handles itself: the canvas gets `touch-action: none` from `MouseInput`, the loading view and
+  `@gg-web-engine/mobile-controls` are unselectable, and the dev console stays selectable under
+  this rule.
+- Text the player is meant to copy that isn't in an `input` (a room code, an error message) gets
+  `user-select: text` on its own element. `user-select` isn't inherited, but an element left at
+  `auto` under a `none` parent resolves to `none`, so the opt-out has to be on the element (or an
+  ancestor below `body`).
+
 ## Multiplayer
 
 `@gg-web-engine/multiplayer` makes a world shared between 2–8 peers (see its package README for the
