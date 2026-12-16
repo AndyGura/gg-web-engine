@@ -12,13 +12,17 @@ export class PixiRendererComponent extends IRenderer2dComponent<PixiVisualTypeDo
   private _initialized: boolean = false;
   /** Set by a `dispose()` that came before pixi's async `init` finished; init then destroys. */
   private disposed: boolean = false;
-  /** Emits once pixi's init has finished, also to late subscribers; completes empty on an earlier dispose. */
+  /**
+   * Emits once pixi's init has finished, also to late subscribers; errors with pixi's error when init
+   * failed; completes empty on an earlier dispose.
+   */
   private readonly onInitialized$: AsyncSubject<void> = new AsyncSubject();
   protected world: PixiGgWorld | null = null;
 
   /**
    * `true` once pixi's asynchronous `Application.init` has finished: from then on `application`'s
-   * `renderer`, `canvas` and event system exist. Never `true` for a renderer disposed before that.
+   * `renderer`, `canvas` and event system exist. Never `true` for a renderer disposed before that,
+   * nor for one whose init failed (see {@link initialized$}).
    */
   public get initialized(): boolean {
     return this._initialized;
@@ -26,15 +30,19 @@ export class PixiRendererComponent extends IRenderer2dComponent<PixiVisualTypeDo
 
   /**
    * Emits once and completes when pixi's asynchronous `Application.init` has finished - right away
-   * for a subscriber that comes later. Completes without emitting when the renderer is disposed
-   * before that. Wait for it before using `application.renderer` (its event system, a render
-   * texture, a bitmap font installed against it). Drawing and resizing don't need it: a `render()`
-   * or `resizeRenderer()` before init runs once init is done.
+   * for a subscriber that comes later. Errors with pixi's error when that init fails (a lazily
+   * imported pixi chunk that didn't download, a renderer that couldn't start on the device's
+   * WebGL): the renderer then never draws, and the app can show the failure or offer a retry:
+   * remove the failed renderer and add a new one on `replaceCanvas(canvas)`. Completes without
+   * emitting when the renderer is disposed before init finished. Wait for it before using
+   * `application.renderer` (its event system, a render texture, a bitmap font installed against it).
+   * Drawing and resizing don't need it: a `render()` or `resizeRenderer()` before init runs once init
+   * is done, and never after a failed one.
    *
    * @example
    * ```ts
    * const renderer = world.addRenderer(camera, canvas, { transparent: true });
-   * await firstValueFrom(renderer.renderer.initialized$);
+   * await firstValueFrom(renderer.renderer.initialized$); // rejects with pixi's error if init failed
    * renderer.renderer.application.renderer.events.cursorStyles.default = 'none';
    * ```
    */
@@ -111,27 +119,46 @@ export class PixiRendererComponent extends IRenderer2dComponent<PixiVisualTypeDo
         this._initialized = true;
         this.onInitialized$.next();
         this.onInitialized$.complete();
+      })
+      .catch((error: unknown) => {
+        // init failed (seen: pixi's lazily imported environment chunk not downloaded, the renderer
+        // throwing on a lost WebGL test context), or the callback above threw. The error goes to
+        // whoever waits on initialized$ instead of staying an unhandled rejection; a renderer
+        // disposed meanwhile has already completed it, so nobody hears of it. Both failures seen come
+        // from `autoDetectRenderer`, before pixi assigns `application.renderer` and sets up its
+        // plugins, so there is nothing to destroy, and `Application.destroy()` would throw.
+        this.onInitialized$.error(error);
       });
+  }
+
+  /**
+   * Runs `action` once pixi's init has finished, in call order. Never runs after a failed init or
+   * an earlier `dispose()`; a failed init's error reaches the app through `initialized$` only, not
+   * as an rxjs unhandled error from here.
+   */
+  private afterInit(action: () => void): void {
+    this.onInitialized$.pipe(take(1)).subscribe({ next: action, error: () => {} });
   }
 
   resizeRenderer(newSize: Point2): void {
     if (this._initialized) {
       this.application.renderer.resize(newSize.x, newSize.y);
     } else {
-      this.onInitialized$.pipe(take(1)).subscribe(() => this.resizeRenderer(newSize));
+      this.afterInit(() => this.resizeRenderer(newSize));
     }
   }
 
   /**
    * Sets the native renderer's resolution, resizing its drawing buffer and keeping its size in CSS
-   * pixels. Before pixi's async init has finished, the change is applied once it has.
+   * pixels. Before pixi's async init has finished, the change is applied once it has (never after a
+   * failed init).
    */
   setResolution(resolution: number): void {
     if (this.initialized) {
       const renderer = this.application.renderer;
       renderer.resize(renderer.width, renderer.height, resolution);
     } else {
-      this.onInitialized$.pipe(take(1)).subscribe(() => this.setResolution(resolution));
+      this.afterInit(() => this.setResolution(resolution));
     }
   }
 
@@ -207,7 +234,7 @@ export class PixiRendererComponent extends IRenderer2dComponent<PixiVisualTypeDo
       }
       this.application.render();
     } else {
-      this.onInitialized$.pipe(take(1)).subscribe(() => this.render());
+      this.afterInit(() => this.render());
     }
   }
 
@@ -278,12 +305,12 @@ export class PixiRendererComponent extends IRenderer2dComponent<PixiVisualTypeDo
     this.scene.renderers.delete(this);
     this.backgroundSprite?.destroy({ texture: false });
     this.backgroundSprite = null;
-    // nothing waiting for init (a deferred render or resize) runs any more
+    // nothing waiting for init (a deferred render or resize) runs any more; no-op after a failed init
     this.onInitialized$.complete();
     if (this._initialized) {
       this.application.destroy(this.nativeDestroyOptions, true);
     }
     // otherwise pixi's Application can't be destroyed before its init resolves (its plugins
-    // aren't set up yet), so the init callback does it
+    // aren't set up yet), so the init callback does it; a failed init left nothing to destroy
   }
 }
