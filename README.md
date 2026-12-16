@@ -449,7 +449,7 @@ Supporting pieces:
 - **[Grabbable3dEntity](https://andygura.github.io/gg-web-engine/modules/core/3d/entities/grabbable-3d.entity.ts/#grabbable3dentity-class)** - a prop that can be picked up, carried and thrown, paired with **[ObjectGrabController](https://andygura.github.io/gg-web-engine/modules/core/3d/entities/controllers/input/object-grab.controller.ts/#objectgrabcontroller-class)**
 - **[MapGraph3dEntity](https://andygura.github.io/gg-web-engine/modules/core/3d/entities/map-graph-3d.entity.ts/#mapgraph3dentity-class)** - loads the nearby parts of a big map and disposes the far ones
 - **[ParticleSystem2dEntity](https://andygura.github.io/gg-web-engine/modules/core/2d/entities/particle-system-2d.entity.ts/#particlesystem2dentity-class)** / **[ParticleSystem3dEntity](https://andygura.github.io/gg-web-engine/modules/core/3d/entities/particle-system-3d.entity.ts/#particlesystem3dentity-class)** - sprite particles (sparks, smoke, dust, fire; camera-facing in 3D) simulated in core, emitted by the app or at a rate, optionally attached to another entity, with a fixed step for old-school effects
-- **[SurfaceFollowingEntity](https://andygura.github.io/gg-web-engine/modules/core/3d/entities/surface-following.entity.ts/#surfacefollowingentity-class)** - keeps colliders on a smooth surface given as a function (position and normal) by moving a plane under each one every tick; Ammo.js only, since Rapier 3D has no plane collider
+- **[SurfaceFollowingEntity](https://andygura.github.io/gg-web-engine/modules/core/3d/entities/surface-following.entity.ts/#surfacefollowingentity-class)** - keeps colliders on a smooth surface given as a function (position and normal) by moving a plane under each one every tick
 - **[Renderer](https://andygura.github.io/gg-web-engine/modules/core/base/entities/i-renderer.entity.ts/#irendererentity-class)** - renders the scene and manages canvas size (fullscreen by default)
 - **[FreeCameraController](https://andygura.github.io/gg-web-engine/modules/core/3d/entities/controllers/input/free-camera.controller.ts/#freecameracontroller-class)** - fly a camera with WASD + mouse
 - **[AnimationMixer](https://andygura.github.io/gg-web-engine/modules/core/base/entities/controllers/animation-mixer.ts/#animationmixer-class)** - smooth transitions between animation functions, with **[Entity2dPositioningAnimator](https://andygura.github.io/gg-web-engine/modules/core/2d/entities/controllers/entity-2d-positioning.animator.ts/#entity2dpositioninganimator-class)** / **[Entity3dPositioningAnimator](https://andygura.github.io/gg-web-engine/modules/core/3d/entities/controllers/animators/entity-3d-positioning.animator.ts/#entity3dpositioninganimator-class)** for entities and **[Camera3dAnimator](https://andygura.github.io/gg-web-engine/modules/core/3d/entities/controllers/animators/camera-3d.animator.ts/#camera3danimator-class)** for cameras
@@ -523,10 +523,9 @@ The multiplayer package adds `net_status`, `net_panel`, `net_owners`, `net_tunin
 <details>
 <summary><b>Do all physics backends behave the same?</b></summary>
 
-No. Every backend of one dimension honors the same API contract: the same calls succeed (apart from
-the Rapier 3D plane gap below), the same events fire, units match, and 3D is Z-up everywhere. A
-shared contract test suite checks this for every backend in CI (`packages/core/test/contract`). The
-simulation underneath is the library's own, so switching backends keeps your code running but
+No. Every backend of one dimension honors the same API contract: the same calls succeed, the same
+events fire, units match, and 3D is Z-up everywhere. A shared contract test suite checks this for
+every backend in CI (`packages/core/test/contract`). The simulation underneath is the library's own, so switching backends keeps your code running but
 changes how things move. Expect to retune masses, friction, vehicles and character settings after a
 switch. Known differences:
 
@@ -539,9 +538,6 @@ switch. Known differences:
   friction and braking still differ, so the same wheel options drive differently. `rollInfluence`
   only exists on Ammo and `sideFrictionStiffness` only on Rapier. Tune a `GgCarEntity` or raycast
   vehicle on the backend you ship.
-- **No plane collider in Rapier 3D.** A `PLANE` body (a primitive, a level-JSON `Primitive` or the
-  `spawn` console command) throws on Rapier; use a large thin `BOX`. `SurfaceFollowingEntity` is built
-  on planes, so it runs on Ammo only.
 - **Continuous collision detection.** Rapier sweeps the body's real shape; Ammo sweeps an
   approximating sphere, so fast bodies hitting thin geometry behave differently.
 - **Kinematic bodies.** Rapier has native position- and velocity-driven kinematic bodies. Ammo has one

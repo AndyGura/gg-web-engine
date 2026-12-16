@@ -159,6 +159,17 @@ describe('asset loading through Gg3dLoader', () => {
       expect(first.entities[0].objectBody!.name).toBe('b#copy');
     });
 
+    it('hands every load its own copy of the meta', async () => {
+      const first = await world.loader.loadGgGlb('assets/room', { loadProps: false });
+      first.meta.dummies[0].position.x = 5;
+      first.meta.dummies.push({ name: 'Added' });
+
+      const second = await world.loader.loadGgGlb('assets/room', { loadProps: false });
+      expect(second.meta).not.toBe(first.meta);
+      expect(second.meta.dummies.length).toBe(1);
+      expect(second.meta.dummies[0].position.x).toBe(0);
+    });
+
     it('makes every loaded display object unique when asked, props included', async () => {
       const result = await world.loader.loadGgGlb('assets/room', { unique: 'materials' });
       expect((result.entities[0].object3D as any).makeUnique).toHaveBeenCalledWith('materials');

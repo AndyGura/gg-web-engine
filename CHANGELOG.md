@@ -29,6 +29,12 @@ where one exists.
 
 ## [Unreleased]
 
+### Added
+
+- rapier3d: the `PLANE` shape, as a Rapier half-space facing the body's `+Z`. A `PLANE` body (a
+  primitive, a level-JSON `Primitive`, the `spawn` console command) no longer throws on Rapier 3D,
+  and `SurfaceFollowingEntity`, which is built on planes, now runs on it too.
+
 ### Fixed
 
 - pixi: a `PixiRendererComponent` whose pixi `Application.init` fails errors `initialized$` with
@@ -42,6 +48,9 @@ where one exists.
   error; `dispose()` after the failure has nothing to destroy and doesn't throw.
 - core: the dev console's text can be selected on a page that sets `user-select: none` on its
   `body`, which made the console's output unselectable.
+- core: every `loadGgGlb`/`loadGgGlbResources` of a cached `.glb`/`.meta` pair gets its own copy of
+  `meta`. All loads of one file shared the cached object, so a change one consumer made to its
+  `meta` showed in every other load of that file.
 
 ## [0.0.92] - 2026-12-05
 

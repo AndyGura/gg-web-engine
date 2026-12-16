@@ -58,8 +58,8 @@ const RAPIER_ASYNC_INIT = 'Rapier loads its WASM module asynchronously, so `init
  * The 3D physics world backed by Rapier (`@dimforge/rapier3d-compat`): pass a new one as
  * `physicsWorld` of a `Gg3dWorld`; `world.init()` loads Rapier's WASM build. Behaves differently
  * from `AmmoWorldComponent` behind the same API: Rapier's own kinematic character controller,
- * shape-accurate CCD, native position- and velocity-based kinematic bodies, and no `PLANE`
- * collider shape - retune after switching.
+ * shape-accurate CCD and native position- and velocity-based kinematic bodies - retune after
+ * switching.
  *
  * @example
  * ```ts

@@ -1218,8 +1218,7 @@ from `cross(up, normal)`, which flips sign with a nearly flat road's tiny tilt -
 first step "moved" it from the world origin. The chassis box got every bit of that velocity on any
 contact (landing, bottoming out, a tilted car). Raycast wheels never noticed, since Bullet's wheel
 ground object is always a fixed body - only the chassis contacts did. Moving a static body every
-tick is fine on both Ammo and Rapier (a teleport, no velocity). Note Rapier3d has no `PLANE` shape,
-so `SurfaceFollowingEntity` only works on Ammo today.
+tick is fine on both Ammo and Rapier (a teleport, no velocity).
 
 ## Particle systems: simulation in core, the adapter only draws (`base/particles/`)
 
@@ -2348,7 +2347,10 @@ npm test        # jest + ts-jest + jsdom
 
 Never hand-edit `src/version.ts` — it's generated. Tests live under `test/`, mirroring `src/`
 paths, with shared fakes in `test/mocks/` (`body.mock.ts`, `object.mock.ts`, `world.mock.ts`,
-`raycast-vehicle.mock.ts`). New core logic should get a `.spec.ts` there, not in an adapter
+`raycast-vehicle.mock.ts`). Custom jest matchers shared by every spec (`toBeAround`) are registered,
+and declared for the IDE, in `test/jest.matchers.ts`, a `setupFilesAfterEnv` entry; ts-jest here
+transpiles without type-checking, so a matcher missing from that declaration fails only in the
+editor, not in `npm test`. New core logic should get a `.spec.ts` there, not in an adapter
 package, unless it's genuinely adapter-specific behavior.
 
 `test/contract/` holds the shared adapter contract suites (`describePhysics3dContract`,

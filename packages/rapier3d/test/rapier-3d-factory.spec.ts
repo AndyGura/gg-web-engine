@@ -1,4 +1,4 @@
-import { Pnt3 } from '@gg-web-engine/core';
+import { Pnt3, Qtrn } from '@gg-web-engine/core';
 import { Rapier3dFactory, Rapier3dWorldComponent } from '../src';
 
 describe('Rapier3dFactory', () => {
@@ -36,6 +36,23 @@ describe('Rapier3dFactory', () => {
       );
       body.addToWorld({ physicsWorld: world } as any);
       world.simulate(16);
+    });
+
+    it("creates a PLANE as a half-space facing the body's +Z, at the body's position", () => {
+      const tilt = Qtrn.fromTo(Pnt3.Z, Pnt3.norm({ x: 1, y: 0, z: 1 }));
+      const body = factory.createRigidBody(
+        { shape: { shape: 'PLANE' }, body: { bodyType: 'static', mass: 0 } },
+        { position: { x: 0, y: 0, z: 2 }, rotation: tilt },
+      );
+      body.addToWorld({ physicsWorld: world } as any);
+      world.simulate(0);
+      const result = world.raycast({ from: { x: 0, y: 0, z: 10 }, to: { x: 0, y: 0, z: -10 } });
+      expect(result.hasHit).toBe(true);
+      expect(result.hitBody).toBe(body);
+      // a 45-degree slope through (0, 0, 2): the vertical ray meets it there
+      expect(result.hitPoint!.z).toBeCloseTo(2);
+      expect(result.hitNormal!.x).toBeCloseTo(Math.SQRT1_2);
+      expect(result.hitNormal!.z).toBeCloseTo(Math.SQRT1_2);
     });
 
     it("turns a nested COMPOUND child's offset with its parent's rotation", () => {

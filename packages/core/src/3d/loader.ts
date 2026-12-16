@@ -95,7 +95,9 @@ export type LoadResult<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTypeDocRe
 const cloneLoadResourcesResult = <TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTypeDocRepo>(
   loadResult: LoadResourcesResult<TypeDoc>,
 ) => ({
-  meta: loadResult.meta, // TODO deep clone it
+  // the cached meta is parsed JSON: a JSON round trip copies it exactly, so one load changing its
+  // meta never shows in another
+  meta: JSON.parse(JSON.stringify(loadResult.meta)),
   resources: loadResult.resources.map(({ object3D, body }) => ({
     object3D: object3D && object3D.clone(),
     body: body && body.clone(),

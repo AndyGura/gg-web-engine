@@ -11,7 +11,7 @@ import {
   Shape3DDescriptor,
   warnIfMeshTrigger,
 } from '@gg-web-engine/core';
-import { ActiveEvents, ColliderDesc, Quaternion, RigidBodyDesc } from '@dimforge/rapier3d-compat';
+import { ActiveEvents, ColliderDesc, HalfSpace, Quaternion, RigidBodyDesc, Vector3 } from '@dimforge/rapier3d-compat';
 import { Rapier3dRigidBodyComponent } from './components/rapier-3d-rigid-body.component';
 import { Rapier3dTriggerComponent } from './components/rapier-3d-trigger.component';
 import { Rapier3dRaycastVehicleComponent } from './components/rapier-3d-raycast-vehicle.component';
@@ -116,11 +116,9 @@ export class Rapier3dFactory implements IPhysicsBody3dComponentFactory<Rapier3dP
   public createColliderDescr(descriptor: Shape3DDescriptor): ColliderDesc[] {
     const yToZUp = Qtrn.rotAround(Qtrn.O, Pnt3.X, Math.PI / 2);
     switch (descriptor.shape) {
-      // TODO looks like not exposed in rapier3d-compat
-      // case 'PLANE':
-      //   return [
-      //     ColliderDesc.halfspace(new Vector3(0, 0, 1)),
-      //   ];
+      case 'PLANE':
+        // ColliderDesc has no halfspace() shortcut in this build, but takes the shape itself
+        return [new ColliderDesc(new HalfSpace(new Vector3(0, 0, 1)))];
       case 'BOX':
         return [
           ColliderDesc.cuboid(descriptor.dimensions.x / 2, descriptor.dimensions.y / 2, descriptor.dimensions.z / 2),
