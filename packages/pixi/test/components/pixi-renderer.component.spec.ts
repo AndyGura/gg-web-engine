@@ -1,7 +1,8 @@
-// Replaces pixi.js with an Application stand-in whose async init is resolved by the test, so the
-// test controls when initialization finishes.
+// Replaces pixi.js with an Application stand-in whose async init is resolved (or rejected) by the
+// test, so the test controls when and how initialization finishes.
 const pixi = {
   resolveInit: () => {},
+  rejectInit: (error: unknown) => {},
   pendingInits: [] as (() => void)[],
   applications: [] as any[],
 };
@@ -31,12 +32,14 @@ jest.mock('pixi.js', () => {
     init(options: any) {
       this.options = options;
       this.renderer.resolution = options.resolution;
-      return new Promise<void>(resolve => {
+      return new Promise<void>((resolve, reject) => {
         const finish = () => {
           this.initialized = true;
           resolve();
         };
         pixi.resolveInit = finish;
+        // pixi 8: a failed init leaves the application without its plugins, so destroy still throws
+        pixi.rejectInit = reject;
         pixi.pendingInits.push(finish);
       });
     }
@@ -52,7 +55,7 @@ jest.mock('pixi.js', () => {
   return { Application, Container: Empty, Graphics: Empty, Sprite: Empty, Texture: Empty };
 });
 
-import { BehaviorSubject, firstValueFrom } from 'rxjs';
+import { BehaviorSubject, config, firstValueFrom } from 'rxjs';
 import { PixiRendererComponent } from '../../src/components/pixi-renderer.component';
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -143,6 +146,100 @@ describe('PixiRendererComponent', () => {
     expect(pixi.applications.every(app => app.destroyed)).toBe(true);
     expect(pixi.applications.every(app => app.destroy.mock.calls.length === 1)).toBe(true);
     expect(scene.renderers.size).toBe(0);
+  });
+
+  // jest-circus fails a test during which a promise rejection goes unhandled, so these also check
+  // that the init's rejection is handled; rxjs's own unhandled errors are caught by the spy below
+  describe('failed pixi init', () => {
+    const initError = () => new TypeError('Failed to fetch dynamically imported module: browserAll.js');
+    let onUnhandledError: jest.Mock;
+
+    beforeEach(() => {
+      onUnhandledError = jest.fn();
+      config.onUnhandledError = onUnhandledError;
+    });
+
+    afterEach(() => {
+      config.onUnhandledError = null;
+    });
+
+    it("errors initialized$ with pixi's error, also to a subscriber that comes later", async () => {
+      const renderer = new PixiRendererComponent(scene, {} as any);
+      const early = firstValueFrom(renderer.initialized$);
+      const error = initError();
+      pixi.rejectInit(error);
+      await expect(early).rejects.toBe(error);
+      await expect(firstValueFrom(renderer.initialized$)).rejects.toBe(error);
+      expect(renderer.initialized).toBe(false);
+      expect(renderer.nativeTextureSystem).toBeNull();
+      await flush();
+      expect(onUnhandledError).not.toHaveBeenCalled();
+      renderer.dispose();
+    });
+
+    it("errors initialized$ when tearing down pixi's ticker after init throws", async () => {
+      const renderer = new PixiRendererComponent(scene, {} as any);
+      const error = initError();
+      pixi.applications[0].ticker.stop.mockImplementation(() => {
+        throw error;
+      });
+      const early = firstValueFrom(renderer.initialized$);
+      pixi.resolveInit();
+      await expect(early).rejects.toBe(error);
+      expect(renderer.initialized).toBe(false);
+      await flush();
+      expect(onUnhandledError).not.toHaveBeenCalled();
+    });
+
+    it('drops a render, resize or resolution change asked for before or after the failed init', async () => {
+      const renderer = new PixiRendererComponent(scene, {} as any);
+      const app = pixi.applications[0];
+      const drawAndResize = () => {
+        renderer.render();
+        renderer.resizeRenderer({ x: 200, y: 100 });
+        renderer.setResolution(2);
+      };
+      expect(drawAndResize).not.toThrow();
+      pixi.rejectInit(initError());
+      await flush();
+      expect(drawAndResize).not.toThrow();
+      await flush();
+      expect(app.render).not.toHaveBeenCalled();
+      expect(app.renderer.resize).not.toHaveBeenCalled();
+      expect(onUnhandledError).not.toHaveBeenCalled();
+      renderer.dispose();
+    });
+
+    it('can be disposed after a failed init, which left nothing to destroy', async () => {
+      const renderer = new PixiRendererComponent(scene, {} as any);
+      const app = pixi.applications[0];
+      renderer.render();
+      pixi.rejectInit(initError());
+      await flush();
+      expect(() => renderer.dispose()).not.toThrow();
+      expect(app.destroy).not.toHaveBeenCalled();
+      expect(scene.renderers.has(renderer)).toBe(false);
+      await flush();
+      expect(onUnhandledError).not.toHaveBeenCalled();
+    });
+
+    it('completes initialized$ without an error when disposed before an init that then fails', async () => {
+      const renderer = new PixiRendererComponent(scene, {} as any);
+      const app = pixi.applications[0];
+      const next = jest.fn();
+      const error = jest.fn();
+      const complete = jest.fn();
+      renderer.initialized$.subscribe({ next, error, complete });
+      renderer.setResolution(2);
+      renderer.dispose();
+      pixi.rejectInit(initError());
+      await flush();
+      expect(next).not.toHaveBeenCalled();
+      expect(error).not.toHaveBeenCalled();
+      expect(complete).toHaveBeenCalledTimes(1);
+      expect(app.destroy).not.toHaveBeenCalled();
+      expect(onUnhandledError).not.toHaveBeenCalled();
+    });
   });
 
   describe('lost WebGL context', () => {

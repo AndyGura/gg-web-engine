@@ -1004,6 +1004,9 @@ uiRenderer.rendererSize$.subscribe(size => size && menu.position.set(size.x / 2 
   makes the layer opaque.
 - `renderer.renderer.initialized$` (emits once, also to a late subscriber) is only needed before
   using pixi's own `application.renderer`; drawing, resizing and adding objects work before it.
+  It errors with pixi's error when pixi can't start (its lazily loaded code failed to download, no
+  usable WebGL), and the renderer then never draws: catch the rejected `firstValueFrom` to show the
+  failure, or retry: `removeEntity(uiRenderer, true)`, then `addRenderer` on `replaceCanvas(canvas)`.
 - Raw pixi objects in `nativeContainer` tie that part of the UI to pixi. Prefer the factory's
   text, primitives and textures (wrapped in an `Entity2d`) where they suffice.
 - `camera.zoom` scales the whole UI around the top-left corner, e.g. to fit a UI authored at a

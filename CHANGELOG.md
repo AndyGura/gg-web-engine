@@ -29,6 +29,18 @@ where one exists.
 
 ## [Unreleased]
 
+### Fixed
+
+- pixi: a `PixiRendererComponent` whose pixi `Application.init` fails errors `initialized$` with
+  pixi's error, so `await firstValueFrom(renderer.initialized$)` rejects with it and the app can
+  show the failure or retry with a new renderer. The failure was an unhandled promise rejection and
+  `initialized$` never emitted, errored or completed, so an app awaiting it waited forever. Seen in
+  production: pixi's lazily imported environment chunk not downloaded on a flaky connection
+  ("Failed to fetch dynamically imported module", "Importing a module script failed"), and pixi's
+  renderer init throwing on a lost WebGL test context. `initialized` stays `false`; a `render()`,
+  `resizeRenderer()` or `setResolution()` waiting for init is dropped without an rxjs unhandled
+  error; `dispose()` after the failure has nothing to destroy and doesn't throw.
+
 ## [0.0.92] - 2026-12-05
 
 ### Added

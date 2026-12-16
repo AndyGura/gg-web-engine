@@ -1,6 +1,6 @@
 ---
 name: gg-engine-visual-adapter-pixi
-description: Known, already-solved implementation pitfalls specific to packages/pixi (the pixi.js v8 2D rendering adapter) - the hand-rolled cloneContainer/copyContainerState since Container has no clone(), stroked/tinted primitive representation, the background-color-resets-alpha quirk, TilingSprite parallax layers positioned per renderer, AnimatedSprite.update reading only ticker.deltaTime, decoding textures without the page-global Assets cache, prepare() via texture.initSource, Application.destroy() before init() resolves, the replaying initialized$, the camera origin in render(), no drawing while the WebGL context is lost, scale relative to a sized sprite's built size, and the jest setup (a babel-jest transform loads the real ESM-only pixi.js; unit specs still mock it). Use when fixing or extending packages/pixi itself, not when building a new rendering adapter from scratch (see gg-engine-visual-adapter for the general contract every adapter implements).
+description: Known, already-solved implementation pitfalls specific to packages/pixi (the pixi.js v8 2D rendering adapter) - the hand-rolled cloneContainer/copyContainerState since Container has no clone(), stroked/tinted primitive representation, the background-color-resets-alpha quirk, TilingSprite parallax layers positioned per renderer, AnimatedSprite.update reading only ticker.deltaTime, decoding textures without the page-global Assets cache, prepare() via texture.initSource, Application.destroy() before init() resolves, the replaying initialized$ and its error when pixi's init fails, the camera origin in render(), no drawing while the WebGL context is lost, scale relative to a sized sprite's built size, and the jest setup (a babel-jest transform loads the real ESM-only pixi.js; unit specs still mock it). Use when fixing or extending packages/pixi itself, not when building a new rendering adapter from scratch (see gg-engine-visual-adapter for the general contract every adapter implements).
 ---
 
 # packages/pixi implementation notes
@@ -207,15 +207,35 @@ world was still starting). pixi 8's `Application.destroy()` throws before `init(
 resize plugin's `destroy` calls a function `init` sets up), and the late `init` would then create a
 GL context nobody frees. `PixiRendererComponent.dispose()` therefore only marks itself disposed in
 that case and the `init` callback destroys the application. Work deferred until init (`render`,
-`resizeRenderer`) waits on `onInitialized$.pipe(take(1))`, never `first()`: `dispose()` completes
-that subject, and `first()` errors on a subject completed without a value.
+`resizeRenderer`, `setResolution`) goes through `afterInit`, `onInitialized$.pipe(take(1))`, never
+`first()`: `dispose()` completes that subject, and `first()` errors on a subject completed without a
+value.
 
 `onInitialized$` is an `AsyncSubject`, exposed read-only as the public `initialized$` (plus the
 `initialized` flag): an app waiting for `application.renderer` (its event system, a bitmap font)
 may subscribe after init already finished, and a plain `Subject` would hand that subscriber only
 the completion - `firstValueFrom` then rejects. An `AsyncSubject` replays its one value on
-completion to every subscriber, early or late, and still completes empty when `dispose()` comes
-first. Apps reach it as `world.addRenderer(...).renderer.initialized$`.
+completion to every subscriber, early or late, still completes empty when `dispose()` comes first,
+and errors every subscriber, early or late, when init fails. Apps reach it as
+`world.addRenderer(...).renderer.initialized$`.
+
+**pixi's init can fail.** `Application.init` rejects in the field: the environment chunk
+`autoDetectRenderer` imports lazily (`browserAll`, through `loadEnvironmentExtensions`) not
+downloaded on a flaky mobile connection ("Failed to fetch dynamically imported module", WebKit's
+"Importing a module script failed"), or the WebGL renderer's own init throwing on a lost test
+context (`getShaderPrecisionFormat(...)` null in `getMaxFragmentPrecision`). The init promise
+therefore ends in a `.catch` after the init callback (so it also covers that callback throwing, e.g.
+in the ticker teardown), which errors `onInitialized$` with the error: without it the rejection goes
+to the app's global error handler while `initialized$` never settles, and an app awaiting it (its
+loading screen) waits forever. `initialized` stays `false`, `render()` never draws.
+`afterInit` subscribes with a no-op `error` callback: rxjs rethrows an error reaching a subscriber
+that has none, asynchronously (`config.onUnhandledError`, else a `setTimeout` throw), which would
+report the failure again for every deferred call - a `render()` per frame. pixi assigns
+`application.renderer` and sets its plugins up only after `autoDetectRenderer` resolved, so a failed
+init leaves nothing to destroy and `Application.destroy()` would throw: `dispose()` skips it, and its
+`complete()` is a no-op on the errored subject. The specs check the handled rejection by running
+under jest-circus, which fails a test during which a promise rejection goes unhandled, and rxjs's
+unhandled errors with a `config.onUnhandledError` spy.
 
 **Resolution.** `Application.init` gets `resolution: initialResolution` and `autoDensity: true`
 whatever the resolution, so the canvas's CSS size is always the renderer size and only the
