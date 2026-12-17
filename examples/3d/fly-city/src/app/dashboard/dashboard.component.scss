@@ -1,3 +1,5 @@
+@use 'sass:color';
+
 @import url(https://fonts.googleapis.com/css?family=Coda:400|Roboto+Mono:400,400italic);
 
 $container-size: 20rem;
@@ -243,13 +245,13 @@ $label-color: $grad-color;
   &:before {
     left: -$needle-side-width;
     border-width: 0 $needle-side-width $needle-height 0;
-    border-color: transparent lighten($needle-color, $needle-shading * 2) transparent transparent;
+    border-color: transparent color.adjust($needle-color, $lightness: $needle-shading * 2) transparent transparent;
   }
 
   &:after {
     right: -$needle-side-width;
     border-width: $needle-height $needle-side-width 0 0;
-    border-color: darken($needle-color, $needle-shading) transparent transparent transparent;
+    border-color: color.adjust($needle-color, $lightness: -$needle-shading) transparent transparent transparent;
   }
 }
 
