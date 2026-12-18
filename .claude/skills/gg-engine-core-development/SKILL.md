@@ -2293,6 +2293,15 @@ story intact for adapters. Both `Pnt2` and `Pnt3` expose named axis constants �
 each namespace's own `O` origin) — use those instead of spelling out a unit-vector literal when the
 value represents a world axis or up-vector, not an arbitrary position.
 
+Line segments are plain `{ start, end }` data too (`Line2`/`Line3`, `GgLine<T>` in
+`base/models/geometry-nodes.ts`, next to `GgBox`), with `Ln2`/`Ln3` (`base/math/line2.ts`,
+`line3.ts`) as their helpers: `dir`, `len`/`lenSq`, `lerp(line, t)`, and the closest-point queries
+`closestParam`/`closestPoint`/`dist(line, p, clampToSegment = true)`. A position on a line is the
+parameter `t` (`0` at `start`, `1` at `end`); `clampToSegment: false` answers for the infinite line
+through the two ends, and a zero-length line answers `t = 0` (its `start`), never `NaN`. Projecting a
+point onto a polyline (a route, a rail, a path made of segments) goes through these rather than
+another local copy of the projection.
+
 `Qtrn.mult(a, b)` is the Hamilton product: rotating by it applies `b` first, then `a`
 (`Pnt3.rot(v, Qtrn.mult(a, b))` equals `Pnt3.rot(Pnt3.rot(v, b), a)`), and `combineRotations(q1, q2,
 ...)` multiplies left to right, so its last argument is applied first. Placing a pose given in a
@@ -2354,10 +2363,14 @@ npm test        # jest + ts-jest + jsdom
 
 Never hand-edit `src/version.ts` — it's generated. Tests live under `test/`, mirroring `src/`
 paths, with shared fakes in `test/mocks/` (`body.mock.ts`, `object.mock.ts`, `world.mock.ts`,
-`raycast-vehicle.mock.ts`). Custom jest matchers shared by every spec (`toBeAround`) are registered,
-and declared for the IDE, in `test/jest.matchers.ts`, a `setupFilesAfterEnv` entry; ts-jest here
-transpiles without type-checking, so a matcher missing from that declaration fails only in the
-editor, not in `npm test`. New core logic should get a `.spec.ts` there, not in an adapter
+`raycast-vehicle.mock.ts`). Custom jest matchers shared by every spec (`toBeAround`) are registered
+and declared (`declare global { namespace jest ... }`) in `test/jest.matchers.ts`, a
+`setupFilesAfterEnv` entry. ts-jest type-checks each spec, and does so against
+`tsconfig.spec.json` (the jest `transform` option), whose `include` covers `test/`: that is what puts
+the matcher declaration into every spec's program. Under the library's own `tsconfig.json`, which
+excludes `test/`, the declaration was seen only when ts-jest happened to compile the setup file in
+the same run, so any spec changed since the last run failed with `Property 'toBeAround' does not
+exist` once the setup file came from jest's cache (and passed with `--no-cache`). New core logic should get a `.spec.ts` there, not in an adapter
 package, unless it's genuinely adapter-specific behavior.
 
 `test/contract/` holds the shared adapter contract suites (`describePhysics3dContract`,

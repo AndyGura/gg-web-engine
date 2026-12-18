@@ -31,6 +31,10 @@ where one exists.
 
 ### Added
 
+- core: `Line3`/`Line2` line segment types (`{ start, end }`) with `Ln3`/`Ln2` helpers in the
+  style of `Pnt3`/`Pnt2`: the closest point on a segment or on the infinite line (`closestPoint`, and
+  its parameter `t` with `closestParam`), the distance from a point (`dist`), a point along the
+  line (`lerp`), length (`len`/`lenSq`) and direction (`dir`).
 - rapier3d: the `PLANE` shape, as a Rapier half-space facing the body's `+Z`. A `PLANE` body (a
   primitive, a level-JSON `Primitive`, the `spawn` console command) no longer throws on Rapier 3D,
   and `SurfaceFollowingEntity`, which is built on planes, now runs on it too.
