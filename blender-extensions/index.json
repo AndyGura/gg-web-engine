@@ -7,29 +7,6 @@
       "id": "gg_web_engine_exporter",
       "name": "GG Web Engine Exporter",
       "tagline": "Export scenes to .glb + .meta format for gg-web-engine",
-      "version": "1.0.0",
-      "type": "add-on",
-      "maintainer": "AndyGura",
-      "license": [
-        "SPDX:Apache-2.0"
-      ],
-      "blender_version_min": "4.2.0",
-      "website": "https://github.com/AndyGura/gg-web-engine",
-      "permissions": {
-        "files": "Writes exported .glb and .meta files to your chosen path"
-      },
-      "tags": [
-        "Import-Export"
-      ],
-      "archive_url": "./gg_web_engine_exporter-1.0.0.zip",
-      "archive_size": 5502,
-      "archive_hash": "sha256:351fbd52bc6e64e4ad369a42b66bf3520ba708755b8b40540162852f15dc69f2"
-    },
-    {
-      "schema_version": "1.0.0",
-      "id": "gg_web_engine_exporter",
-      "name": "GG Web Engine Exporter",
-      "tagline": "Export scenes to .glb + .meta format for gg-web-engine",
       "version": "1.1.0",
       "type": "add-on",
       "maintainer": "AndyGura",
@@ -47,6 +24,52 @@
       "archive_url": "./gg_web_engine_exporter-1.1.0.zip",
       "archive_size": 7920,
       "archive_hash": "sha256:5a204fb050a4a1ee3490af2bcc957daf3d3684ebd5e8ca9b99b02b409daf7283"
+    },
+    {
+      "schema_version": "1.0.0",
+      "id": "gg_web_engine_exporter",
+      "name": "GG Web Engine Exporter",
+      "tagline": "Export scenes to .glb + .meta format for gg-web-engine",
+      "version": "1.1.1",
+      "type": "add-on",
+      "maintainer": "AndyGura",
+      "license": [
+        "SPDX:Apache-2.0"
+      ],
+      "blender_version_min": "4.2.0",
+      "website": "https://github.com/AndyGura/gg-web-engine",
+      "permissions": {
+        "files": "Writes exported .glb and .meta files to your chosen path"
+      },
+      "tags": [
+        "Import-Export"
+      ],
+      "archive_url": "./gg_web_engine_exporter-1.1.1.zip",
+      "archive_size": 7918,
+      "archive_hash": "sha256:af11035abfab82c3bf42c5d3faf54cf967df7d58dbb647b90c67bdd8c3c79c51"
+    },
+    {
+      "schema_version": "1.0.0",
+      "id": "gg_web_engine_exporter",
+      "name": "GG Web Engine Exporter",
+      "tagline": "Export scenes to .glb + .meta format for gg-web-engine",
+      "version": "1.0.0",
+      "type": "add-on",
+      "maintainer": "AndyGura",
+      "license": [
+        "SPDX:Apache-2.0"
+      ],
+      "blender_version_min": "4.2.0",
+      "website": "https://github.com/AndyGura/gg-web-engine",
+      "permissions": {
+        "files": "Writes exported .glb and .meta files to your chosen path"
+      },
+      "tags": [
+        "Import-Export"
+      ],
+      "archive_url": "./gg_web_engine_exporter-1.0.0.zip",
+      "archive_size": 5502,
+      "archive_hash": "sha256:351fbd52bc6e64e4ad369a42b66bf3520ba708755b8b40540162852f15dc69f2"
     },
     {
       "schema_version": "1.0.0",
