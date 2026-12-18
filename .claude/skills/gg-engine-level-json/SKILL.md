@@ -1,6 +1,6 @@
 ---
 name: gg-engine-level-json
-description: Author or load a level/scene as a JSON document with gg-web-engine's LevelLoader (entities array, built-in "Primitive"/"Trigger"/"Camera"/"Light"/"Sprite"/"Environment"/"ParallaxLayer"/"Player"/"Glb"/"GgCar"/"MapGraph"/"Sound"/"Backdrop" classes, app-defined entity classes via registerClass, blueprint graphs - including the built-in "RemoveEntity"/"PlaySound" nodes - wired to entity events via registerBlueprintNode, name lookup via GgWorld.getEntityByName/IEntity.getChildEntityByName, level removal via the returned group entity). Use when the task is to write a level JSON file, add a new built-in level entity class in packages/core, wire an entity's event straight to behavior via a blueprint, or register a custom entity class/blueprint node an app's level JSON can reference.
+description: Author or load a level/scene as a JSON document with gg-web-engine's LevelLoader (entities array, built-in "Primitive"/"Trigger"/"Camera"/"Light"/"Sprite"/"GroundProjectedSky"/"Environment"/"ParallaxLayer"/"Player"/"Glb"/"GgCar"/"MapGraph"/"Sound"/"Backdrop" classes, app-defined entity classes via registerClass, blueprint graphs - including the built-in "RemoveEntity"/"PlaySound" nodes - wired to entity events via registerBlueprintNode, name lookup via GgWorld.getEntityByName/IEntity.getChildEntityByName, level removal via the returned group entity). Use when the task is to write a level JSON file, add a new built-in level entity class in packages/core, wire an entity's event straight to behavior via a blueprint, or register a custom entity class/blueprint node an app's level JSON can reference.
 ---
 
 # Building level JSONs
@@ -638,6 +638,27 @@ A level can't attach it to another entity (the same reason as `"Sound"`): a spri
 is app code, `world.addSprite(options, { attachTo: car, offset })`. A no-op without a visual scene.
 No live serializer: it serializes through its spawn record (the original `config`, texture URL
 included).
+
+### `"GroundProjectedSky"` (3D only) - a panorama with a ground to stand on, a `GroundProjectedSky3dEntity`
+
+`config` (`GroundProjectedSky3DSettings`, required) is `texture` (the URL of an equirectangular
+2:1 panorama, loaded with the level), `height` (how high its camera was above its ground, meters),
+and optionally `radius` (of the sphere it is drawn on, default 100 - cameras must stay inside it)
+and `resolution`. The entry's `position` is the point on the ground under the panorama's camera,
+its `rotation` turns the panorama (at none, it faces as the same panorama does as a background).
+
+```json
+{ "class": "GroundProjectedSky", "position": { "x": 0, "y": 0, "z": 0 },
+  "config": { "texture": "assets/street.jpg", "height": 1.7, "radius": 200 } }
+```
+
+It is drawn over the background and under everything else, hiding nothing. Its texture is loaded
+with the key an `"Environment"`'s `{ "equirectangular": url }` uses, so pairing it with
+`{ "class": "Environment", "config": { "environmentMap": { "equirectangular": "assets/street.jpg" } } }`
+(the panorama lighting and reflected by the models) loads the file once. In a level with
+`"Backdrop"`s, put it in the farthest backdrop's `children` instead, `height`, `radius` and
+`position` in that backdrop's units: in the world it would cover the backdrops. A no-op without a
+visual scene. No live serializer: it serializes through its spawn record.
 
 ### `"Environment"` (3D) - background, environment map and fog for as long as the level is loaded
 
@@ -1379,7 +1400,7 @@ await world.loader.loadLevel(level, 'MainLevel'); // level has an entity with "c
 ```
 
 There's nothing engine-specific about `ShapeSpawner` here - it's ordinary app code, registered the
-same way the built-in `"Primitive"`/`"Trigger"`/`"Camera"`/`"Light"`/`"Sprite"`/`"Environment"`/`"ParallaxLayer"`/`"Player"`/`"Glb"`/`"GgCar"`/`"MapGraph"`/`"Backdrop"`
+same way the built-in `"Primitive"`/`"Trigger"`/`"Camera"`/`"Light"`/`"Sprite"`/`"GroundProjectedSky"`/`"Environment"`/`"ParallaxLayer"`/`"Player"`/`"Glb"`/`"GgCar"`/`"MapGraph"`/`"Backdrop"`
 classes are internally.
 Extending `IEntity` is what makes it eligible to be parented under the level's group (so
 `world.removeEntity(level, true)` disposes it - and, via the `dispose` override, stops its clock -

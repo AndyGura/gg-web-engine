@@ -40,6 +40,7 @@
             "Camera",
             "Light",
             "Sprite",
+            "GroundProjectedSky",
             "Environment",
             "Player",
             "Glb",
@@ -127,6 +128,21 @@
           },
           "then": {
             "$ref": "#/$defs/Sprite3DEntityJson"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "class": {
+                "const": "GroundProjectedSky"
+              }
+            },
+            "required": [
+              "class"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/GroundProjectedSky3DEntityJson"
           }
         },
         {
@@ -3367,6 +3383,68 @@
       ],
       "description": "How a texture is sampled when drawn bigger or smaller than its own resolution: `linear` smooths between texels (the default, right for photos and painted art), `nearest` picks the closest texel and keeps hard pixel edges (right for pixel art)."
     },
+    "GroundProjectedSky3DEntityJson": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "class": {
+          "type": "string",
+          "const": "GroundProjectedSky"
+        },
+        "config": {
+          "type": "object",
+          "properties": {
+            "height": {
+              "type": "number",
+              "description": "How high the panorama's camera was above its ground, in meters (a photo taken from a tripod: about `1.7`). A larger value magnifies the ground. Must be positive."
+            },
+            "radius": {
+              "type": "number",
+              "description": "Radius of the sphere the panorama is drawn on, in meters. The cameras that see it have to stay within it: from outside, the sphere is seen inside out. Must be positive. Default `100`.",
+              "default": 100
+            },
+            "resolution": {
+              "type": "number",
+              "description": "How finely the sphere is divided; higher is smoother at the edge of the ground. Default `128`.",
+              "default": 128
+            },
+            "texture": {
+              "type": "string",
+              "description": "Image URL of the equirectangular (2:1) panorama, loaded with the level - the same texture an `\"Environment\"` loads for `{ \"equirectangular\": url }`, so using it there too loads it once."
+            }
+          },
+          "required": [
+            "height",
+            "texture"
+          ],
+          "additionalProperties": false
+        },
+        "position": {
+          "$ref": "#/$defs/Point3",
+          "description": "Position of the entity"
+        },
+        "rotation": {
+          "$ref": "#/$defs/Point4",
+          "description": "Rotation of the entity (quaternion)"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the entity. `loadLevel` sets the generator's returned `IEntity`'s `.name` to this (overriding whatever default the generator gave it), so it can be found afterwards with `GgWorld.getEntityByName`/`IEntity.getChildEntityByName`. Moot if the generator doesn't return an `IEntity` - that result is discarded (with a console warning) before naming is applied. Optional - an entity with no explicit `name` here instead gets one derived from the level's own `levelName` and this entity's position in `entities`, deterministic across every peer loading the same document under the same `levelName` - see `LevelLoader.loadLevel`."
+        },
+        "events": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/EntityEventBinding"
+          },
+          "description": "Maps an observable property name on this entity's generated `IEntity` (e.g. `Trigger3dEntity`'s `\"onEntityEntered\"`) to what should run whenever that observable fires - see `EntityEventBinding`. `createEntity` (and therefore `loadLevel`, which builds every entity through it) subscribes to the observable and triggers a fresh `Blueprint` instance (via its `\"in\"` entry point) with whatever value it emits, each time it fires, and parents the binding directly under this entity - see `LevelLoader.createEntity` and the `gg-engine-level-json` skill's \"Blueprints\" section. Silently ignored (with a console warning) if the binding can't be resolved to a blueprint, or the named property isn't an `Observable`."
+        }
+      },
+      "required": [
+        "class",
+        "config"
+      ],
+      "description": "A `\"GroundProjectedSky\"` entity."
+    },
     "Environment3DEntityJson": {
       "type": "object",
       "additionalProperties": false,
@@ -5539,6 +5617,7 @@
               "Environment",
               "GgCar",
               "Glb",
+              "GroundProjectedSky",
               "Light",
               "MapGraph",
               "Player",

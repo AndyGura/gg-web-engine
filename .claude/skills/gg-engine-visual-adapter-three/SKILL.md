@@ -1,6 +1,6 @@
 ---
 name: gg-engine-visual-adapter-three
-description: Known, already-solved implementation pitfalls specific to packages/three (the three.js 3D rendering adapter) - Y-up-to-Z-up re-orientation of native primitives and sky textures, Object3D.traverse semantics for render layers and shadows, light target/HemisphereLight handling, resourceOwnership on clone, SkeletonUtils.clone for skinned meshes, the LoadGlbOptions.offset wrapper Group, decode-from-blob and prepare() paths, forceContextLoss on renderer dispose, the shared particle/sprite shader (single sprites' per-camera uniforms, depth bias, screen-pixel sizing), and the jest setup needed for three's ESM-only build (babel-jest transform, moduleNameMapper to three.module.js, @babel peer pins). Use when fixing or extending packages/three itself, not when building a new rendering adapter from scratch (see gg-engine-visual-adapter for the general contract every adapter implements).
+description: Known, already-solved implementation pitfalls specific to packages/three (the three.js 3D rendering adapter) - Y-up-to-Z-up re-orientation of native primitives and sky textures, Object3D.traverse semantics for render layers and shadows, light target/HemisphereLight handling, resourceOwnership on clone, SkeletonUtils.clone for skinned meshes, the LoadGlbOptions.offset wrapper Group, decode-from-blob and prepare() paths, forceContextLoss on renderer dispose, the shared particle/sprite shader (single sprites' per-camera uniforms, depth bias, screen-pixel sizing), the ground-projected sky's Z-up geometry and draw order, and the jest setup needed for three's ESM-only build (babel-jest transform, moduleNameMapper to three.module.js, @babel peer pins). Use when fixing or extending packages/three itself, not when building a new rendering adapter from scratch (see gg-engine-visual-adapter for the general contract every adapter implements).
 ---
 
 # packages/three implementation notes
@@ -386,6 +386,34 @@ chromium_headless_shell-*`, run with `--use-angle=swiftshader --enable-unsafe-sw
 `three` to one `three.module.js` so the page and the adapter share a copy, writing its results as
 JSON into the DOM): world and screen sizes in pixels, anchors, pixel snapping, depth bias in front
 of a wall in each placement, the hook's resize and skip, and a batch with a biased sprite.
+
+## Ground-projected sky
+
+`ThreeGroundProjectedSkyComponent` is a single `Mesh` with a `MeshBasicMaterial({ map, depthWrite:
+false, fog: false })`. Its geometry (`createGroundProjectedSkyGeometry`) is three's
+`GroundedSkybox` geometry ported rather than the addon class used: a `SphereGeometry` mirrored in
+`z` (seen from inside), its lower half pulled in to a flat floor at `-height`, then turned
+`rotateX(PI / 2)` and lifted by `height` in the geometry itself. Baking the Z-up turn and the lift
+into the geometry leaves the mesh's own transform to the display object's setters, which overwrite
+it (see "Z-up world on a Y-up library"); a `GroundedSkybox` would have needed a wrapper node. The
+geometry is rebuilt (the old one disposed) when `height` or `radius` changes.
+
+- **Orientation**: the floor is made by scaling vertices towards the sphere's center, so every
+  vertex keeps the direction it has from the panorama's camera, and the sphere's UVs are an
+  equirectangular panorama's (`u = 0.5` on three's `+X`, `v = 1` at `+Y`). With the geometry's
+  `rotateX(PI / 2)` that equals the background's sampling at `Rx(PI/2)^T * direction`, so the sky
+  lines up with the same texture as `background`. The spec checks every vertex's UV against three's
+  `equirectUv` of that direction. Verified in headless Chromium (the setup described under
+  "Sprites"): from the sky's center, the sky and the same panorama as background render the same
+  (mean channel difference 2-5 of 255, from filtering along a checker's edges), in the world, after
+  a frame switch with a yaw, and in a 1/16 backdrop.
+- **Draw order**: `renderOrder` is `-Number.MAX_SAFE_INTEGER + 1`, right after a dynamic procedural
+  sky's box (the lowest safe integer), so with no depth write it is drawn over the background and
+  under everything else. `frustumCulled` is off and `raycast` a no-op; the shadow setters are
+  ignored.
+- `clone()` builds a new sky from `skyOptions` (its own geometry and material, the texture shared)
+  rather than sharing with `resourceOwnership: 'none'`: a copy's `height`/`radius` setters replace
+  and dispose its geometry, which must never be the original's.
 
 ## Loading and `prepare()`
 

@@ -14,6 +14,7 @@ export * from './components/rendering/i-light-3d.component';
 export * from './components/rendering/i-particle-system-3d.component';
 export * from './components/rendering/i-sprite-3d.component';
 export * from './components/rendering/i-sprite-batch-3d.component';
+export * from './components/rendering/i-ground-projected-sky-3d.component';
 export * from './components/rendering/i-renderer-3d.component';
 export * from './components/rendering/i-visual-scene-3d.component';
 
@@ -26,6 +27,7 @@ export * from './entities/light-3d.entity';
 export * from './entities/particle-system-3d.entity';
 export * from './entities/sprite-3d.entity';
 export * from './entities/sprite-batch-3d.entity';
+export * from './entities/ground-projected-sky-3d.entity';
 export * from './entities/character-controller-3d.entity';
 export * from './entities/controllers/character-animation.controller';
 export * from './entities/controllers/animators/camera-3d.animator';

@@ -204,6 +204,16 @@ Every adapter component class then `implements I<Thing>Component<<Lib>VisualType
   false`, its `onBeforeDraw` called per camera (with the view in the batch's own space) before
   sorting and uploading. Sprites never cast or receive shadows and are not raycast targets.
   `ThreeSpriteComponent`/`ThreeSpriteBatchComponent` are the reference implementations.
+- **Ground-projected sky (3D)**: `createGroundProjectedSky(options)` returns the TypeDoc's
+  `groundProjectedSky` member, an `IGroundProjectedSky3dComponent`: the equirectangular `texture`
+  on a sphere of `radius` whose lower half is flattened into a ground `height` below its center,
+  the ground at the display object's position (local `z = 0`, the sphere up to `height + radius`).
+  Fill the options in with core's `resolveGroundProjectedSky3dOptions` and check the `height`/
+  `radius` setters with `assertGroundProjectedSkySize`. Seen from its center at no rotation it must
+  show exactly what the same texture shows as the scene's `background` (center towards `+X`). Draw
+  it before everything else in its scene but a shader-drawn sky, unlit, without writing depth or
+  fog, never casting or receiving shadows, never a raycast target; `clone()` shares only the
+  texture. `ThreeGroundProjectedSkyComponent` is the reference implementation.
 - **Scene environment (3D)**: `IVisualScene3dComponent.environment`/`setEnvironment(partial)` -
   merge semantics (an absent field is untouched, `null` clears it) over `background` (color or
   texture), `environmentMap` and `fog` (`LINEAR`/`EXPONENTIAL`). Sky textures come from the loader's

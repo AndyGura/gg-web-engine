@@ -280,5 +280,54 @@ export function describeVisual3dContract(
       expect(copy.sprites.count).toBe(2);
       expect(copy.sprites.position[3]).toBe(1);
     });
+
+    describe('ground-projected sky', () => {
+      const panorama = () =>
+        factory.createTextureFromCanvas(document.createElement('canvas'), { mapping: 'equirectangular' });
+
+      it('reads its settings back, defaults filled in, and refuses a size that is not positive', () => {
+        const texture = panorama();
+        const sky = factory.createGroundProjectedSky({ texture, height: 1.7 });
+        expect(sky.skyOptions).toEqual({ texture, height: 1.7, radius: 100, resolution: 128 });
+        sky.height = 2;
+        sky.radius = 50;
+        const other = panorama();
+        sky.texture = other;
+        expect(sky.skyOptions).toEqual({ texture: other, height: 2, radius: 50, resolution: 128 });
+        expect(() => (sky.height = 0)).toThrow();
+        expect(() => (sky.radius = -1)).toThrow();
+        expect(() => factory.createGroundProjectedSky({ texture, height: -1 })).toThrow();
+        sky.castShadow = true;
+        sky.receiveShadow = true;
+        expect(sky.castShadow).toBe(false);
+        expect(sky.receiveShadow).toBe(false);
+      });
+
+      it('lays its ground flat at its position, its sphere around the camera height, Z up', () => {
+        const sky = factory.createGroundProjectedSky({ texture: panorama(), height: 2, radius: 10, resolution: 16 });
+        sky.position = { x: 5, y: -3, z: 1 };
+        const { min, max } = sky.getBoundings();
+        expect(min.z).toBeCloseTo(1);
+        expect(max.z).toBeCloseTo(1 + 2 + 10);
+        expect(min.x).toBeCloseTo(5 - 10);
+        expect(max.x).toBeCloseTo(5 + 10);
+        expect(min.y).toBeCloseTo(-3 - 10);
+        expect(max.y).toBeCloseTo(-3 + 10);
+        sky.height = 4;
+        expect(sky.getBoundings().max.z).toBeCloseTo(1 + 4 + 10);
+      });
+
+      it('clones into an independent sky with the same settings and transform', () => {
+        const sky = factory.createGroundProjectedSky({ texture: panorama(), height: 1.7, radius: 30 });
+        sky.position = { x: 1, y: 2, z: 3 };
+        const copy = sky.clone();
+        expect(copy.skyOptions).toEqual(sky.skyOptions);
+        expect(copy.position).toEqual({ x: 1, y: 2, z: 3 });
+        copy.height = 3;
+        expect(sky.height).toBe(1.7);
+        copy.dispose();
+        sky.dispose();
+      });
+    });
   });
 }

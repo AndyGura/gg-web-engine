@@ -8,6 +8,7 @@ import {
   Pnt3,
   Sprite3dOptions,
   SpriteBatch3dOptions,
+  GroundProjectedSky3dOptions,
   Qtrn,
   Shape3DMeshDescriptor,
 } from '@gg-web-engine/core';
@@ -36,6 +37,7 @@ import { ThreeDisplayObjectComponent } from './components/three-display-object.c
 import { ThreeVisualTypeDocRepo } from './types';
 import { ThreeCameraComponent } from './components/three-camera.component';
 import { ThreeLightComponent } from './components/three-light.component';
+import { ThreeGroundProjectedSkyComponent } from './components/three-ground-projected-sky.component';
 import { applyTextureOptions } from './utils/texture-options';
 import {
   ThreeParticleSystemComponent,
@@ -227,6 +229,10 @@ export class ThreeFactory extends IDisplayObject3dComponentFactory<ThreeVisualTy
 
   createSpriteBatch(options: SpriteBatch3dOptions<Texture>): ThreeSpriteBatchComponent {
     return new ThreeSpriteBatchComponent(options);
+  }
+
+  createGroundProjectedSky(options: GroundProjectedSky3dOptions<Texture>): ThreeGroundProjectedSkyComponent {
+    return new ThreeGroundProjectedSkyComponent(options);
   }
 
   createTextureFromCanvas(canvas: HTMLCanvasElement, options: LoadTextureOptions = {}): Texture {

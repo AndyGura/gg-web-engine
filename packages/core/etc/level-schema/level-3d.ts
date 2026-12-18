@@ -20,6 +20,7 @@ import {
   GgCar3DCommonSettings,
   GgCar3DSettings,
   GgCarWheelLayoutSettings,
+  GroundProjectedSky3DSettings,
   Light3DSettings,
   MapGraph3DSettings,
   Player3DSettings,
@@ -165,6 +166,11 @@ type SpriteConfig3D = Omit<Sprite3DSettings, EntityLevelKeys>;
 /** A `"Sprite"` entity. */
 export type Sprite3DEntityJson = EntityCommon & Positioned3D & { class: 'Sprite'; config?: SpriteConfig3D };
 
+type GroundProjectedSkyConfig3D = Omit<GroundProjectedSky3DSettings, EntityLevelKeys>;
+/** A `"GroundProjectedSky"` entity. */
+export type GroundProjectedSky3DEntityJson = EntityCommon &
+  Positioned3D & { class: 'GroundProjectedSky'; config: GroundProjectedSkyConfig3D };
+
 /** An `"Environment"` entity. */
 export type Environment3DEntityJson = EntityCommon & { class: 'Environment'; config?: Environment3DSettings };
 
@@ -206,6 +212,7 @@ export type BuiltIn3DEntityJson =
   | Camera3DEntityJson
   | Light3DEntityJson
   | Sprite3DEntityJson
+  | GroundProjectedSky3DEntityJson
   | Environment3DEntityJson
   | Player3DEntityJson
   | Glb3DEntityJson
@@ -251,6 +258,7 @@ export type LevelSchema3DChecks = [
   Assert<Same<Camera3DSettings, WithLevelKeys<CameraConfig3D>>>,
   Assert<Same<WithLevelKeys<Light3DSettings>, WithLevelKeys<LightConfig3D>>>,
   Assert<Same<Sprite3DSettings, Omit<WithLevelKeys<SpriteConfig3D>, 'rotation'>>>,
+  Assert<Same<GroundProjectedSky3DSettings, WithLevelKeys<GroundProjectedSkyConfig3D>>>,
   Assert<Same<Player3DSettings, WithLevelKeys<PlayerConfig3D>>>,
   Assert<Same<Glb3DSettings, WithLevelKeys<GlbConfig3D>>>,
   Assert<Same<WithLevelKeys<GgCar3DSettings>, WithLevelKeys<GgCarConfig3D>>>,
@@ -262,6 +270,7 @@ export type LevelSchema3DChecks = [
   Assert<Same<ConfigRequired<CameraConfig3D>, false>>,
   Assert<Same<ConfigRequired<LightConfig3D>, true>>,
   Assert<Same<ConfigRequired<SpriteConfig3D>, false>>,
+  Assert<Same<ConfigRequired<GroundProjectedSkyConfig3D>, true>>,
   Assert<Same<ConfigRequired<Environment3DSettings>, false>>,
   Assert<Same<ConfigRequired<PlayerConfig3D>, false>>,
   Assert<Same<ConfigRequired<GlbConfig3D>, true>>,

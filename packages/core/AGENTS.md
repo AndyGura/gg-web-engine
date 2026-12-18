@@ -558,7 +558,7 @@ following; a path fixed in space is written in global coordinates and mapped wit
   Pass a string `nameScope` when names must be deterministic (networked spawns, lookups by name), or
   `null` to keep the raw Blender object names for a file loaded exactly once.
 - **Level JSON loading (2D & 3D)**: `world.loader` turns a JSON document of entities into world
-  content, with built-in `"Primitive"`/`"Trigger"`/`"Camera"`/`"Light"`/`"Sprite"`/`"Environment"`/`"ParallaxLayer"`/`"Glb"`/`"GgCar"`/
+  content, with built-in `"Primitive"`/`"Trigger"`/`"Camera"`/`"Light"`/`"Sprite"`/`"GroundProjectedSky"`/`"Environment"`/`"ParallaxLayer"`/`"Glb"`/`"GgCar"`/
   `"MapGraph"`/`"Backdrop"` (all but the first two 3D only) classes and support for app-registered custom classes. Loading resolves to a
   group entity holding everything the level
   produced, so `world.removeEntity(level, true)` tears the whole level back down in one call, and
@@ -667,6 +667,21 @@ following; a path fixed in space is written in global coordinates and mapped wit
   `batch.sprites` (`writeBatchSprite`, or the arrays directly, then `count` and `batch.changed()`);
   its `onBeforeDraw(view, sprites)` may rewrite them per camera. Positions are relative to the batch
   entity. The `"Sprite"` level class takes the same options with `texture` an image URL.
+- **Ground-projected sky (3D)**: `world.addGroundProjectedSky({ texture, height, radius? },
+  position?)` draws an equirectangular panorama (`loader.loadTexture(url, { mapping:
+  'equirectangular' })`) on a sphere whose lower half is flattened into a ground, so a model
+  standing at `position` stands on the photo's ground instead of floating in front of a
+  `background`. `position` is the ground point under the panorama's camera, `height` how high that
+  camera was (about 1.7 m for a photo from a tripod), `radius` (default 100) how far cameras may go
+  from it - outside, the sphere is seen inside out. It faces as the same panorama does as the
+  scene's `background` (turn it with the entity's `rotation`), is drawn over the background and
+  under everything else (hiding nothing), and doesn't light anything: set the panorama as the
+  scene's `environmentMap` too for reflections. `entity.sky.texture`/`height`/`radius` change
+  live; `entity.visible = false` hides it. In a world with backdrops, put it in the farthest
+  backdrop instead (`backdrop.addChildren(new GroundProjectedSky3dEntity(factory
+  .createGroundProjectedSky({ texture, height: h * scale, radius: r * scale })))`, positioned in
+  backdrop units): in the world's scene it would cover the backdrops. Level class
+  `"GroundProjectedSky"`.
 - **Particles (2D)**: `world.addParticleSystem({ capacity, texture?, blending?, zIndex? }, options)`
   returns a `ParticleSystem2dEntity` with the same simulation options, callbacks and curves as in
   3D, on `Point2` vectors: sizes, speeds and `gravity` in meters (`{ x: 0, y: 9 }` pulls down

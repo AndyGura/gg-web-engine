@@ -31,6 +31,14 @@ where one exists.
 
 ### Added
 
+- core, three: ground-projected skies - an equirectangular panorama drawn on a sphere whose lower
+  half is flattened into a ground at the height its camera was, so objects stand on the photo's
+  ground instead of floating in front of it. `factory.createGroundProjectedSky({ texture, height,
+  radius })` (a display object, its position the point on the ground under the panorama's camera,
+  `texture`/`height`/`radius` changeable later), `GroundProjectedSky3dEntity`,
+  `world.addGroundProjectedSky(options, position)` and the `"GroundProjectedSky"` level class. It
+  faces the way the same panorama faces as the scene's background, is drawn before everything else
+  without writing depth (so it hides nothing), and works inside the farthest backdrop as well.
 - core, three: 3D sprites - textured quads facing the camera. `factory.createSprite(options)` (a
   display object), `Sprite3dEntity` (standing on its own or following another entity at an
   `offset`), `world.addSprite(options, { attachTo, offset })` and the `"Sprite"` level class. A

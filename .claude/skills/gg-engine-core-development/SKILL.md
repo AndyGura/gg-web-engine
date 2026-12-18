@@ -1316,6 +1316,37 @@ Tests: `test/3d/entities/sprite-3d.entity.spec.ts` (attachment, frame switch, vi
 `writeBatchSprite`, the world helpers, the `"Sprite"` level class); `test/contract/visual-3d
 .contract.ts` checks every 3D adapter's sprites and batches read back and clone alike.
 
+## Ground-projected sky (3D): a display object, not an environment setting
+
+`IGroundProjectedSky3dComponent` (`3d/components/rendering/i-ground-projected-sky-3d.component.ts`,
+the factory's `createGroundProjectedSky`, `VisualTypeDocRepo3D.groundProjectedSky`) is wrapped by
+`GroundProjectedSky3dEntity` (`Gg3dWorld.addGroundProjectedSky`, the `"GroundProjectedSky"` level
+class). It is an entity rather than a kind of `Environment3dOpts.background` because it has a place
+and a size: its position is the ground point under the panorama's camera (a model viewer keeps it
+under the model), its `radius` bounds where cameras may go. What to keep when changing it:
+
+- **Defaults and validation live in core** (`resolveGroundProjectedSky3dOptions`, the
+  `DEFAULT_GROUND_PROJECTED_SKY_*` constants, `assertGroundProjectedSkySize` for an adapter's
+  setters), so every adapter fills in and refuses the same values.
+- **At no rotation it lines up with the same panorama as the scene's `background`** (center
+  towards `+X`). Seen from its center (`position + height` up), it shows exactly the background's
+  image; an adapter has to keep that, since apps use the panorama for both (`environmentMap` for
+  lighting, this for what is seen).
+- **It is drawn first in its scene and hides nothing** (no depth write), so in the world's scene it
+  covers every backdrop drawn before the world. In a world with backdrops it goes into the
+  farthest backdrop, in backdrop units; the backdrop camera's mapping is a uniform scale plus a
+  shift, so the projection looks the same. The component's and entity's docs say this - keep them
+  in step with any change to backdrop drawing.
+- **The level class loads its texture with `{ mapping: 'equirectangular' }`**, the key an
+  `"Environment"`'s `{ "equirectangular": url }` uses, so a level using one panorama for both loads
+  it once. It has no live serializer: a texture can't be traced back to its URL, so it serializes
+  through its spawn record.
+
+Tests: `test/3d/entities/ground-projected-sky-3d.entity.spec.ts` (options, frame switch,
+visibility, the world helper, a backdrop child, the level class and its shared texture); the visual
+contract suite checks every 3D adapter reads the settings back, lays the ground flat at the
+position with the sphere above it (Z up) and clones independently.
+
 ## `GgCarEntity`: whole-car forces, a tunable gearbox, and hooks
 
 `GgCarEntity`'s tick is `updateEngine(delta)` (rpm), `applyResistance(delta)` (air drag and

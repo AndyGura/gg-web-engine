@@ -41,6 +41,11 @@ import { Sprite3dEntity, Sprite3dPlacement } from './entities/sprite-3d.entity';
 import { SpriteBatch3dEntity } from './entities/sprite-batch-3d.entity';
 import { ISprite3dComponent, Sprite3dOptions } from './components/rendering/i-sprite-3d.component';
 import { ISpriteBatch3dComponent, SpriteBatch3dOptions } from './components/rendering/i-sprite-batch-3d.component';
+import {
+  GroundProjectedSky3dOptions,
+  IGroundProjectedSky3dComponent,
+} from './components/rendering/i-ground-projected-sky-3d.component';
+import { GroundProjectedSky3dEntity } from './entities/ground-projected-sky-3d.entity';
 import { Backdrop3dEntity } from './entities/backdrop-3d.entity';
 import { Backdrop3dOpts } from './models/backdrop';
 import { findSceneOwner } from './interfaces/i-scene-owner';
@@ -58,6 +63,7 @@ export type VisualTypeDocRepo3D = {
   particleSystemExtraOpts: {};
   sprite: ISprite3dComponent;
   spriteBatch: ISpriteBatch3dComponent;
+  groundProjectedSky: IGroundProjectedSky3dComponent;
   texture: unknown;
 };
 
@@ -656,6 +662,36 @@ export class Gg3dWorld<
       );
     }
     const entity = new SpriteBatch3dEntity<TypeDoc['vTypeDoc']>(this.visualScene.factory.createSpriteBatch(options));
+    this.addEntity(entity);
+    return entity;
+  }
+
+  /**
+   * Creates a ground-projected sky (a panorama drawn on a sphere flattened into a ground, see
+   * `IGroundProjectedSky3dComponent`) from `options`, wraps it in a `GroundProjectedSky3dEntity`
+   * standing at `position` - the point on the ground right below the panorama's camera - and adds
+   * it to the world. In a world with backdrops, add it to the farthest backdrop instead (see the
+   * component's doc).
+   *
+   * @example
+   * ```ts
+   * const panorama = await world.loader.loadTexture('assets/city.jpg', { mapping: 'equirectangular' });
+   * world.addGroundProjectedSky({ texture: panorama, height: 1.7, radius: 200 });
+   * ```
+   */
+  addGroundProjectedSky(
+    options: GroundProjectedSky3dOptions<TypeDoc['vTypeDoc']['texture']>,
+    position: Point3 = Pnt3.O,
+  ): GroundProjectedSky3dEntity<TypeDoc['vTypeDoc']> {
+    if (!this.visualScene) {
+      throw new Error(
+        "Cannot add a ground-projected sky to a world without a visual scene: pass a `visualScene` (e.g. @gg-web-engine/three's ThreeSceneComponent) to the Gg3dWorld constructor",
+      );
+    }
+    const entity = new GroundProjectedSky3dEntity<TypeDoc['vTypeDoc']>(
+      this.visualScene.factory.createGroundProjectedSky(options),
+    );
+    entity.position = position;
     this.addEntity(entity);
     return entity;
   }

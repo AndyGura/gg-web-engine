@@ -359,7 +359,14 @@ Status
   `SpriteBatch3dEntity`/`world.addSpriteBatch`), many sprites of one texture in one draw call - so a
   racer marker, a name label, car lamp glows and a city's street lights need no raw three.js
   sprites or hand-written shaders. Implemented by three.js on the particle systems' instanced quad
-  shader.
+  shader. 2026-12-18: ground-projected skies are behind core too:
+  `IGroundProjectedSky3dComponent` (`factory.createGroundProjectedSky`,
+  `GroundProjectedSky3dEntity`/`world.addGroundProjectedSky`, the `"GroundProjectedSky"` level
+  class) draws an equirectangular panorama on a sphere flattened into a ground under its camera,
+  lined up with the same panorama as the background and drawn before the rest of its scene - in
+  the world, or in the farthest backdrop when there are backdrops - so a model viewer or a showroom
+  standing a car on a photographed street needs no raw three.js `GroundedSkybox`. Implemented by
+  three.js.
 - ✅ Cross-adapter contract tests (2026-10-15): `packages/core/test/contract/` holds one suite per
   dimension for physics (`describePhysics3dContract`/`describePhysics2dContract`) and one for
   rendering (`describeVisual3dContract`/`describeVisual2dContract`), and every adapter runs its
