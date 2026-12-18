@@ -31,6 +31,21 @@ where one exists.
 
 ### Added
 
+- core, three: 3D sprites - textured quads facing the camera. `factory.createSprite(options)` (a
+  display object), `Sprite3dEntity` (standing on its own or following another entity at an
+  `offset`), `world.addSprite(options, { attachTo, offset })` and the `"Sprite"` level class. A
+  sprite is sized in meters or in canvas pixels (`sizeMode: 'screen'`, the same size at any
+  distance, optionally snapped to whole pixels), with an anchor, atlas region, tint, opacity, angle,
+  the particle blend modes, alpha test, depth test/write, fog, render order, camera-facing or
+  vertical billboarding, and a `depthBias` that draws it nearer the camera at the same place and
+  size on screen (a glow in front of its lamp). `onBeforeDraw` runs before every draw, per camera,
+  and can change the sprite's size, color, opacity, angle and depth bias for that draw or leave it
+  out - for glows that fade or grow with the angle they are seen at.
+- core, three: 3D sprite batches - many sprites of one texture in a single draw call.
+  `factory.createSpriteBatch(options)`, `SpriteBatch3dEntity`, `world.addSpriteBatch(options)`;
+  the batch owns its buffers (`sprites`, written with `setSprites`, `writeBatchSprite` or directly),
+  each sprite with its own position, size, tint, opacity, angle, region, anchor and depth bias,
+  sorted back to front per camera unless `sort: false`, and an `onBeforeDraw` hook per camera.
 - core: `Line3`/`Line2` line segment types (`{ start, end }`) with `Ln3`/`Ln2` helpers in the
   style of `Pnt3`/`Pnt2`: the closest point on a segment or on the infinite line (`closestPoint`, and
   its parameter `t` with `closestParam`), the distance from a point (`dist`), a point along the

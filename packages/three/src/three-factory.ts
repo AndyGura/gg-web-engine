@@ -6,6 +6,8 @@ import {
   Light3dDescriptor,
   ParticleSystem3dRenderOptions,
   Pnt3,
+  Sprite3dOptions,
+  SpriteBatch3dOptions,
   Qtrn,
   Shape3DMeshDescriptor,
 } from '@gg-web-engine/core';
@@ -39,6 +41,8 @@ import {
   ThreeParticleSystemComponent,
   ThreeParticleSystemExtraOpts,
 } from './components/three-particle-system.component';
+import { ThreeSpriteComponent } from './components/three-sprite.component';
+import { ThreeSpriteBatchComponent } from './components/three-sprite-batch.component';
 
 export type ThreeDisplayObject3dOpts = DisplayObject3dOpts<Texture>;
 
@@ -215,6 +219,14 @@ export class ThreeFactory extends IDisplayObject3dComponentFactory<ThreeVisualTy
     options: ParticleSystem3dRenderOptions<Texture> & Partial<ThreeParticleSystemExtraOpts>,
   ): ThreeParticleSystemComponent {
     return new ThreeParticleSystemComponent(options);
+  }
+
+  createSprite(options: Sprite3dOptions<Texture> = {}): ThreeSpriteComponent {
+    return new ThreeSpriteComponent(options);
+  }
+
+  createSpriteBatch(options: SpriteBatch3dOptions<Texture>): ThreeSpriteBatchComponent {
+    return new ThreeSpriteBatchComponent(options);
   }
 
   createTextureFromCanvas(canvas: HTMLCanvasElement, options: LoadTextureOptions = {}): Texture {

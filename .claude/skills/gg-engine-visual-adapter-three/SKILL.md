@@ -1,6 +1,6 @@
 ---
 name: gg-engine-visual-adapter-three
-description: Known, already-solved implementation pitfalls specific to packages/three (the three.js 3D rendering adapter) - Y-up-to-Z-up re-orientation of native primitives and sky textures, Object3D.traverse semantics for render layers and shadows, light target/HemisphereLight handling, resourceOwnership on clone, SkeletonUtils.clone for skinned meshes, the LoadGlbOptions.offset wrapper Group, decode-from-blob and prepare() paths, forceContextLoss on renderer dispose, and the jest setup needed for three's ESM-only build (babel-jest transform, moduleNameMapper to three.module.js, @babel peer pins). Use when fixing or extending packages/three itself, not when building a new rendering adapter from scratch (see gg-engine-visual-adapter for the general contract every adapter implements).
+description: Known, already-solved implementation pitfalls specific to packages/three (the three.js 3D rendering adapter) - Y-up-to-Z-up re-orientation of native primitives and sky textures, Object3D.traverse semantics for render layers and shadows, light target/HemisphereLight handling, resourceOwnership on clone, SkeletonUtils.clone for skinned meshes, the LoadGlbOptions.offset wrapper Group, decode-from-blob and prepare() paths, forceContextLoss on renderer dispose, the shared particle/sprite shader (single sprites' per-camera uniforms, depth bias, screen-pixel sizing), and the jest setup needed for three's ESM-only build (babel-jest transform, moduleNameMapper to three.module.js, @babel peer pins). Use when fixing or extending packages/three itself, not when building a new rendering adapter from scratch (see gg-engine-visual-adapter for the general contract every adapter implements).
 ---
 
 # packages/three implementation notes
@@ -285,20 +285,27 @@ position is kept at the rotated `+Z` unit vector instead. `clone()` rebuilds fro
 rather than `Object3D.clone()`, which would leave the clone's `target` pointing at an object outside
 its hierarchy.
 
-## Particle systems
+## Particle systems and sprites
 
-`ThreeParticleSystemComponent` (`components/three-particle-system.component.ts`) extends
-`ThreeDisplayObjectComponent` around one `Mesh` of an `InstancedBufferGeometry`: a unit quad
-(`position.xy` in `-0.5..0.5`, `uv`) plus per-instance `particleCenter`/`particleSize`/
-`particleRotation`/`particleColor`/`particleUv`/`particleAnchor`/`particleExtra` attributes (`DynamicDrawUsage`,
-`addUpdateRange` over the live count), `instanceCount` = particles drawn (three skips the draw call
-at `0`). Not named `instanceColor`: three.js gives that name a meaning of its own for
-`InstancedMesh`. `frustumCulled = false` (the bounds change every frame), `raycast` is a no-op, and
-the `castShadow`/`receiveShadow` setters are ignored. The `ShaderMaterial`
-(`createThreeParticleMaterial`, shaders exported as `THREE_PARTICLE_VERTEX_SHADER`/
-`THREE_PARTICLE_FRAGMENT_SHADER`) switches features with defines (`GG_USE_MAP`,
-`GG_BILLBOARD_VERTICAL`, `GG_TEXTURE_ALPHA_BRIGHTNESS`, `GG_PREMULTIPLIED_INPUT`, `GG_FOG_FADE`);
-the `material` extra option receives it and returns the material to use. App code that adjusts
+Particles, sprite batches and single sprites are drawn by one shader pair in
+`components/three-sprite-shader.ts` (`THREE_PARTICLE_VERTEX_SHADER`/`THREE_PARTICLE_FRAGMENT_SHADER`,
+built into a `ShaderMaterial` by `createThreeSpriteMaterial`; `createThreeParticleMaterial` is that
+for particle options). `ThreeSpriteInstancesComponent` (`components/three-sprite-instances.ts`)
+holds what particles and batches share: it extends `ThreeDisplayObjectComponent` around one `Mesh`
+of an `InstancedBufferGeometry` - a unit quad (`position.xy` in `-0.5..0.5`, `uv`) plus
+per-instance `particleCenter`/`particleSize`/`particleRotation`/`particleColor`/`particleUv`/
+`particleAnchor`/`particleExtra` attributes (and `particleDepthBias` for a batch;
+`DynamicDrawUsage`, `addUpdateRange` over the live count), `instanceCount` = quads drawn (three
+skips the draw call at `0`) - and the per-camera fill (`prepareForCamera(camera, renderer)`: the
+subclass's `beforeUpload` hook, then the sort and upload). `ThreeParticleSystemComponent` and
+`ThreeSpriteBatchComponent` subclass it; `ThreeSpriteComponent` is a plain `Mesh` (see "Sprites"
+below). Not named `instanceColor`: three.js gives that name a meaning of its own for
+`InstancedMesh`. `frustumCulled = false` (the bounds change every frame, and the quads are made in
+the shader), `raycast` is a no-op, and the `castShadow`/`receiveShadow` setters are ignored. The
+material switches features with defines (`GG_USE_MAP`, `GG_BILLBOARD_VERTICAL`,
+`GG_TEXTURE_ALPHA_BRIGHTNESS`, `GG_PREMULTIPLIED_INPUT`, `GG_FOG_FADE`, and for sprites
+`GG_SCREEN_SIZE`, `GG_PIXEL_SNAP`, `GG_DEPTH_BIAS`, `GG_SINGLE_SPRITE`); a particle system's
+`material` extra option receives it and returns the material to use. App code that adjusts
 the built-in vertex shader goes through `extendThreeParticleVertexShader`, which inserts GLSL before
 the two marker comments of `THREE_PARTICLE_VERTEX_HOOKS` (file scope after the declarations, and
 the end of `main()`); keep both markers, at those places, in any rewrite of the shader - they are
@@ -342,6 +349,43 @@ sorted vs unsorted overlap, atlas regions (both axes), rotation of a non-square 
 billboards, fog fade, local space, anchors (bottom/top-left/per frame, with a rotation, on both
 billboard modes) and code inserted at the hooks. Repeat that for any shader change: a GLSL error only shows up
 in a real context.
+
+### Sprites
+
+- **A single sprite keeps its look in uniforms, written in the mesh's own `onBeforeRender`.**
+  `GG_SINGLE_SPRITE` turns the `particle*` attributes into uniforms of the same names, so one shader
+  body serves both. Uniforms (unlike attributes) can be set there: `WebGLRenderer.renderObject`
+  calls `onBeforeRender` first and computes `modelViewMatrix` and uploads the material afterwards,
+  and the component also sets `uniformsNeedUpdate`. That hook is also where the draw hook runs, per
+  camera, with the renderer (for `uViewport`, `renderer.getSize`: canvas CSS pixels, the unit of
+  `sizeMode: 'screen'`). A draw left out by the hook gets an empty draw range, put back in
+  `onAfterRender` - the object is already in the render list by then, so `visible` can't be used.
+  The quad's center uniform stays at the origin: the mesh's position is the anchor point.
+- **A batch's hook runs in the scene hook**, before its sort and upload, for the reason particles
+  sort there (attributes are uploaded before any `Object3D.onBeforeRender`). The view it gets is in
+  the batch's own space (camera position and direction through the inverse world matrix), the space
+  of its buffers.
+- **Depth bias scales the view-space quad towards the camera** (`ggDepthBias`: by `(depth - bias) /
+  depth` for a perspective projection, detected as `projectionMatrix[2][3] == -1.0`, which keeps
+  every vertex on its own view ray, i.e. the same place and size on screen; along `z` for an
+  orthographic one), computed from the anchor's depth and applied in all three placements
+  (camera-facing, vertical, screen-sized). `depthBias` beyond the sprite's own depth collapses it
+  onto the camera rather than flipping it behind.
+- **Screen size**: the anchor is projected, then the corner (in pixels) is added in clip space as
+  `corner * 2 / uViewport * w`. `GG_PIXEL_SNAP` rounds the unturned sprite's top-left corner to a
+  whole pixel of `uViewport` (exact at a pixel ratio of 1; on a higher ratio, CSS pixels still land
+  on device-pixel boundaries).
+
+The jest specs (`test/components/three-particle-system.component.spec.ts`,
+`test/components/three-sprite.component.spec.ts`) cover material options, the scene hook, sorting
+order (anchors included), the shader hooks, uniforms, the draw hook (view values, overrides, a
+skipped draw) and clone. The sprite shader was verified the same way as the particle one, in
+`chrome-headless-shell` from the Playwright browser cache (`~/Library/Caches/ms-playwright/
+chromium_headless_shell-*`, run with `--use-angle=swiftshader --enable-unsafe-swiftshader
+--virtual-time-budget=5000 --dump-dom file://.../page.html` on a page bundled with esbuild, aliasing
+`three` to one `three.module.js` so the page and the adapter share a copy, writing its results as
+JSON into the DOM): world and screen sizes in pixels, anchors, pixel snapping, depth bias in front
+of a wall in each placement, the hook's resize and skip, and a batch with a biased sprite.
 
 ## Loading and `prepare()`
 

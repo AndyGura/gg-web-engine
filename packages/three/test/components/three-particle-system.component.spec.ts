@@ -11,12 +11,12 @@ import {
 import { Gg3dWorld, ParticleSimulation, Point3, Qtrn, ParticleSystem3dEntity } from '@gg-web-engine/core';
 import { ThreeFactory } from '../../src/three-factory';
 import { ThreeSceneComponent } from '../../src/components/three-scene.component';
+import { ThreeParticleSystemComponent } from '../../src/components/three-particle-system.component';
 import {
   extendThreeParticleVertexShader,
   THREE_PARTICLE_VERTEX_HOOKS,
   THREE_PARTICLE_VERTEX_SHADER,
-  ThreeParticleSystemComponent,
-} from '../../src/components/three-particle-system.component';
+} from '../../src/components/three-sprite-shader';
 import { ThreeGgWorld } from '../../src/types';
 
 const centers = (system: ThreeParticleSystemComponent): number[] => {

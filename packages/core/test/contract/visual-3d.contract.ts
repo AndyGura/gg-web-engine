@@ -231,5 +231,54 @@ export function describeVisual3dContract(
         expect(factory.createLight({ type, color: 0xffffff, intensity: 1 })).toBeTruthy();
       }
     });
+
+    it('creates a sprite whose look reads back as set, defaults filled in', () => {
+      const sprite = factory.createSprite({
+        sizeMode: 'screen',
+        size: 24,
+        anchor: { x: 0.5, y: 1 },
+        blending: 'additive',
+      });
+      expect(sprite.spriteOptions.sizeMode).toBe('screen');
+      expect(sprite.spriteOptions.blending).toBe('additive');
+      expect(sprite.size).toEqual({ x: 24, y: 24 });
+      expect(sprite.anchor).toEqual({ x: 0.5, y: 1 });
+      expect(sprite.region).toEqual({ x: 0, y: 0, width: 1, height: 1 });
+      expect(sprite.color).toBe(0xffffff);
+      expect(sprite.opacity).toBe(1);
+      expect(sprite.angle).toBe(0);
+      expect(sprite.depthBias).toBe(0);
+      expect(sprite.pixelSnap).toBe(false);
+      expect(sprite.onBeforeDraw).toBeNull();
+      sprite.opacity = 0.5;
+      sprite.depthBias = 0.25;
+      expect(sprite.opacity).toBe(0.5);
+      expect(sprite.depthBias).toBe(0.25);
+      sprite.castShadow = true;
+      expect(sprite.castShadow).toBe(false);
+    });
+
+    it('clones a sprite into an independent one with the same look', () => {
+      const sprite = factory.createSprite({ size: { x: 2, y: 1 }, color: 0xff0000 });
+      sprite.position = { x: 1, y: 2, z: 3 };
+      const copy = sprite.clone();
+      expect(copy.size).toEqual({ x: 2, y: 1 });
+      expect(copy.color).toBe(0xff0000);
+      expect(copy.position).toEqual({ x: 1, y: 2, z: 3 });
+      copy.color = 0x00ff00;
+      expect(sprite.color).toBe(0xff0000);
+    });
+
+    it('creates a sprite batch holding at most its capacity, cloned with its sprites', () => {
+      const batch = factory.createSpriteBatch({ capacity: 2 });
+      expect(batch.capacity).toBe(2);
+      expect(batch.sprites.capacity).toBe(2);
+      batch.setSprites([0, 1, 2].map(x => ({ position: { x, y: 0, z: 0 } })));
+      expect(batch.sprites.count).toBe(2);
+      const copy = batch.clone();
+      expect(copy.sprites).not.toBe(batch.sprites);
+      expect(copy.sprites.count).toBe(2);
+      expect(copy.sprites.position[3]).toBe(1);
+    });
   });
 }

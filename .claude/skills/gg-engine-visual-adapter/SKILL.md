@@ -187,6 +187,23 @@ Every adapter component class then `implements I<Thing>Component<<Lib>VisualType
   uploaded for that draw. Particles never cast or receive shadows. Put a library-specific escape
   hatch (a custom material/shader) into the TypeDoc's `particleSystemExtraOpts`, merged into the
   options. `ThreeParticleSystemComponent` is the reference implementation.
+- **Sprites (3D)**: `createSprite(options?)` returns the TypeDoc's `sprite` member, an
+  `ISprite3dComponent`: one camera-facing quad (`billboard: 'vertical'` turns around world `Z`
+  only), drawn with its `anchor` point at the display object's position, sized in meters or, with
+  `sizeMode: 'screen'`, in pixels of the renderer's canvas (its CSS size - always camera-facing
+  then; `pixelSnap` puts the edges on whole pixels). The display object's own rotation and scale
+  never turn or size it - only `angle` and `size`. `depthBias` draws it that many meters nearer the
+  camera at the same place and size on screen (perspective: the quad scaled towards the camera;
+  orthographic: moved along the view axis). `region`, tint (sRGB), opacity and every material option
+  mean what they do for particles. `onBeforeDraw` must run for every camera that draws the sprite,
+  with that camera (a mirror's included), right before the draw, and what it returns applies to
+  that draw only; `false` draws nothing for that camera. `createSpriteBatch(options)` returns the
+  `spriteBatch` member, an `ISpriteBatch3dComponent`: the same per sprite, for `capacity` sprites
+  in one draw call, read from the batch's own `sprites` buffers (`ParticleRenderBuffers` plus
+  `depthBias`) after `changed()`/`setSprites`, sorted back to front per camera unless `sort:
+  false`, its `onBeforeDraw` called per camera (with the view in the batch's own space) before
+  sorting and uploading. Sprites never cast or receive shadows and are not raycast targets.
+  `ThreeSpriteComponent`/`ThreeSpriteBatchComponent` are the reference implementations.
 - **Scene environment (3D)**: `IVisualScene3dComponent.environment`/`setEnvironment(partial)` -
   merge semantics (an absent field is untouched, `null` clears it) over `background` (color or
   texture), `environmentMap` and `fog` (`LINEAR`/`EXPONENTIAL`). Sky textures come from the loader's

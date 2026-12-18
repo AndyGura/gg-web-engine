@@ -351,7 +351,15 @@ Status
   `ISceneOwner`/`resolveVisualScene`, and each renderer draws backdrops far to near from a camera
   mapped through `scale`/`anchor`, the world's sky drawn by the farthest pass - so distant scenery
   needs no second world and no adapter-native render passes. Implemented by three.js (both
-  renderers).
+  renderers). 2026-12-18: 3D sprites (camera-facing billboards) are behind core too:
+  `ISprite3dComponent` (`factory.createSprite`, `Sprite3dEntity`/`world.addSprite`, the `"Sprite"`
+  level class) sized in meters or canvas pixels, anchored, tinted, turned, pulled towards the camera
+  by a depth bias, optionally following another entity, with a per-camera draw hook for glows that
+  fade or grow with the view angle; and `ISpriteBatch3dComponent` (`factory.createSpriteBatch`,
+  `SpriteBatch3dEntity`/`world.addSpriteBatch`), many sprites of one texture in one draw call - so a
+  racer marker, a name label, car lamp glows and a city's street lights need no raw three.js
+  sprites or hand-written shaders. Implemented by three.js on the particle systems' instanced quad
+  shader.
 - ✅ Cross-adapter contract tests (2026-10-15): `packages/core/test/contract/` holds one suite per
   dimension for physics (`describePhysics3dContract`/`describePhysics2dContract`) and one for
   rendering (`describeVisual3dContract`/`describeVisual2dContract`), and every adapter runs its
@@ -396,7 +404,9 @@ Objectives
 Status
 - Object pooling for transient objects/components — not started.
 - Spatial partitioning (BVH/quad/oct-tree) for culling and broadphase hints — not started.
-- Instanced rendering (3D) / batched sprites (2D) — not started.
+- 🚧 Instanced rendering (3D) / batched sprites (2D) — camera-facing quads only: 3D sprite batches
+  (`ISpriteBatch3dComponent`, 2026-12-18) and particle systems draw any number of quads of one
+  texture in one draw call. Instanced meshes and batched 2D sprites — not started.
 - Optional Web Worker physics stepping — not started.
 - LOD utilities — not started (not yet tracked).
 - Baseline measurements before committing to any numeric improvement targets — not started. Record

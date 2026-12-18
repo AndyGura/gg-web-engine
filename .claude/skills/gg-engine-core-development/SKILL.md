@@ -1286,6 +1286,36 @@ FPS, interpolation) and `test/3d/entities/particle-system-3d.entity.spec.ts` /
 `test/2d/entities/particle-system-2d.entity.spec.ts` (world ticks, attachment with offset, local
 space, a fixed step on the world clock) with a mock component.
 
+## Sprites and sprite batches (3D): the adapter draws, core places
+
+`ISprite3dComponent` (`3d/components/rendering/i-sprite-3d.component.ts`) and
+`ISpriteBatch3dComponent` (`i-sprite-batch-3d.component.ts`) are created by the 3D factory's
+`createSprite`/`createSpriteBatch` (`VisualTypeDocRepo3D.sprite`/`spriteBatch`) and wrapped by
+`Sprite3dEntity`/`SpriteBatch3dEntity` (`Gg3dWorld.addSprite`/`addSpriteBatch`, the `"Sprite"`
+level class). What to keep when changing them:
+
+- **The look options mirror the particles'.** `SpriteMaterial3dOptions` (fixed at creation) reuses
+  `ParticleBlendMode`, `textureAlpha`, `alphaTest`, depth test/write, fog, `renderOrder` and
+  `billboard`, and adds `sizeMode`; a batch's buffers are `ParticleRenderBuffers` plus `depthBias`
+  (`createSpriteBatchBuffers`, `writeBatchSprite`), the same anchor and region conventions (image
+  coordinates, `y` down). A change to one of these means the same to particles and sprites.
+- **Screen-sized means pixels of the renderer's canvas** - its CSS size, the unit of
+  `RendererOptions.size` - not device pixels: the same label size at any `setResolution`.
+- **The draw hook is per camera, never per tick.** `onBeforeDraw` exists because a glow's size and
+  opacity depend on the camera it is seen from, and a mirror or a reflection draws the same sprite
+  from another one in the same frame. `SpriteView`/`SpriteDrawView` objects are reused between
+  calls (documented as read-during-the-call), so a hook allocates nothing per draw. A sprite's
+  hook returns overrides for that draw only; a batch's hook writes its buffers, in the batch's own
+  space.
+- **`Sprite3dEntity` ticks at `TickOrder.RENDERING - 10`**, like `ParticleSystem3dEntity`, so an
+  attached sprite reads its target after every controller and physics sync. A sprite's rotation
+  only turns the attachment `offset`, never the quad. Neither entity adopts the component's `name`
+  (an adapter may name its native mesh; two sprites would then collide on it).
+
+Tests: `test/3d/entities/sprite-3d.entity.spec.ts` (attachment, frame switch, visibility,
+`writeBatchSprite`, the world helpers, the `"Sprite"` level class); `test/contract/visual-3d
+.contract.ts` checks every 3D adapter's sprites and batches read back and clone alike.
+
 ## `GgCarEntity`: whole-car forces, a tunable gearbox, and hooks
 
 `GgCarEntity`'s tick is `updateEngine(delta)` (rpm), `applyResistance(delta)` (air drag and

@@ -27,6 +27,7 @@ import {
   Primitive3DShapeName,
   Primitive3DShapeSettings,
   Sound3DSettings,
+  Sprite3DSettings,
   Trigger3DSettings,
 } from '../../src/3d/level-loader';
 import { Glb3DSettings } from '../../src/3d/loader';
@@ -160,6 +161,10 @@ type LightConfig3D = Light3dDescriptor & Pick<Light3DSettings, 'target'>;
 /** A `"Light"` entity. */
 export type Light3DEntityJson = EntityCommon & Positioned3D & { class: 'Light'; config: LightConfig3D };
 
+type SpriteConfig3D = Omit<Sprite3DSettings, EntityLevelKeys>;
+/** A `"Sprite"` entity. */
+export type Sprite3DEntityJson = EntityCommon & Positioned3D & { class: 'Sprite'; config?: SpriteConfig3D };
+
 /** An `"Environment"` entity. */
 export type Environment3DEntityJson = EntityCommon & { class: 'Environment'; config?: Environment3DSettings };
 
@@ -200,6 +205,7 @@ export type BuiltIn3DEntityJson =
   | Trigger3DEntityJson
   | Camera3DEntityJson
   | Light3DEntityJson
+  | Sprite3DEntityJson
   | Environment3DEntityJson
   | Player3DEntityJson
   | Glb3DEntityJson
@@ -244,6 +250,7 @@ export type LevelSchema3DChecks = [
   >,
   Assert<Same<Camera3DSettings, WithLevelKeys<CameraConfig3D>>>,
   Assert<Same<WithLevelKeys<Light3DSettings>, WithLevelKeys<LightConfig3D>>>,
+  Assert<Same<Sprite3DSettings, Omit<WithLevelKeys<SpriteConfig3D>, 'rotation'>>>,
   Assert<Same<Player3DSettings, WithLevelKeys<PlayerConfig3D>>>,
   Assert<Same<Glb3DSettings, WithLevelKeys<GlbConfig3D>>>,
   Assert<Same<WithLevelKeys<GgCar3DSettings>, WithLevelKeys<GgCarConfig3D>>>,
@@ -254,6 +261,7 @@ export type LevelSchema3DChecks = [
   Assert<Same<ConfigRequired<TriggerConfig3D>, false>>,
   Assert<Same<ConfigRequired<CameraConfig3D>, false>>,
   Assert<Same<ConfigRequired<LightConfig3D>, true>>,
+  Assert<Same<ConfigRequired<SpriteConfig3D>, false>>,
   Assert<Same<ConfigRequired<Environment3DSettings>, false>>,
   Assert<Same<ConfigRequired<PlayerConfig3D>, false>>,
   Assert<Same<ConfigRequired<GlbConfig3D>, true>>,

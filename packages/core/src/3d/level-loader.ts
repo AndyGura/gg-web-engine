@@ -22,6 +22,9 @@ import { Entity3d } from './entities/entity-3d';
 import { Trigger3dEntity } from './entities/trigger-3d.entity';
 import { Camera3dEntity } from './entities/camera-3d.entity';
 import { Light3dEntity } from './entities/light-3d.entity';
+import { Sprite3dEntity } from './entities/sprite-3d.entity';
+import { Sprite3dOptions } from './components/rendering/i-sprite-3d.component';
+import { TextureFilter } from '../base/models/texture-options';
 import { Environment3dEntity } from './entities/environment-3d.entity';
 import { Backdrop3dEntity } from './entities/backdrop-3d.entity';
 import { Backdrop3dOpts } from './models/backdrop';
@@ -358,6 +361,25 @@ export type Light3DSettings = Light3dDescriptor & {
   /** Point the light shines towards, an alternative to `rotation` for `DIRECTIONAL`/`SPOT` lights. */
   target?: Point3;
 };
+
+/**
+ * Settings for the built-in `"Sprite"` entity class: a camera-facing textured quad (see
+ * `ISprite3dComponent`) - every `Sprite3dOptions` field, with the texture given as an image URL.
+ * Creates a `Sprite3dEntity` standing at `position`; a no-op without a visual scene.
+ */
+export type Sprite3DSettings = Omit<Sprite3dOptions, 'texture'> & {
+  /** Image URL of the sprite's texture, loaded with the level. None: a plain white quad, tinted. */
+  texture?: string;
+  /** How the texture is sampled: `'nearest'` keeps pixel art crisp. Default `'linear'`. */
+  textureFilter?: TextureFilter;
+  /** Position of the sprite (where its anchor is drawn). */
+  position?: Point3;
+};
+
+/** The texture options a `"Sprite"` loads its texture with (one function, so the preload and the generator agree). */
+function spriteTextureOptions(settings: Sprite3DSettings): LoadTextureOptions {
+  return settings.textureFilter ? { filter: settings.textureFilter } : {};
+}
 
 /**
  * A texture reference inside `"Environment"` settings: either six cube-map images (see
@@ -803,6 +825,10 @@ export class Gg3dLevelLoader<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTyp
     this.registerClass('Trigger', this.createTrigger.bind(this));
     this.registerClass('Camera', this.createCamera.bind(this));
     this.registerClass('Light', this.createLight.bind(this));
+    this.registerClass('Sprite', this.createSprite.bind(this), {
+      assets: (settings: Sprite3DSettings) =>
+        settings.texture ? [{ kind: 'texture', url: settings.texture, options: spriteTextureOptions(settings) }] : [],
+    });
     this.registerClass('Environment', this.createEnvironment.bind(this), {
       assets: (settings: Environment3DSettings) =>
         [settings.background, settings.environmentMap].flatMap(texture => environmentTextureAssets(texture)),
@@ -1117,6 +1143,30 @@ export class Gg3dLevelLoader<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTyp
     }
     if (target) {
       entity.lookAt(target);
+    }
+    return entity;
+  }
+
+  /**
+   * Create a `"Sprite"` entity: loads the texture the settings name (held by the load's asset
+   * scope - the level's, or this entity's own) and returns a `Sprite3dEntity` around
+   * `visualScene.factory.createSprite`. Returns `undefined` without a visual scene.
+   */
+  private async createSprite(
+    world: Gg3dWorld<TypeDoc>,
+    settings: Sprite3DSettings & { name?: string; rotation?: Point4; shape?: string },
+    load: LoadTaskOptions = {},
+  ): Promise<Sprite3dEntity<TypeDoc['vTypeDoc']> | undefined> {
+    if (!world.visualScene) {
+      return undefined;
+    }
+    const { texture, textureFilter, position, rotation, name, shape, ...options } = settings;
+    const map = texture ? await this.loadTexture(texture, { ...spriteTextureOptions(settings), ...load }) : null;
+    const entity = new Sprite3dEntity<TypeDoc['vTypeDoc']>(
+      world.visualScene.factory.createSprite({ ...options, texture: map }),
+    );
+    if (position) {
+      entity.position = position;
     }
     return entity;
   }

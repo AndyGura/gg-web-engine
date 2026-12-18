@@ -11,6 +11,8 @@ import {
   ThreeParticleSystemComponent,
   ThreeParticleSystemExtraOpts,
 } from './components/three-particle-system.component';
+import { ThreeSpriteComponent } from './components/three-sprite.component';
+import { ThreeSpriteBatchComponent } from './components/three-sprite-batch.component';
 
 export type ThreeVisualTypeDocRepo = {
   factory: ThreeFactory;
@@ -22,6 +24,8 @@ export type ThreeVisualTypeDocRepo = {
   light: ThreeLightComponent;
   particleSystem: ThreeParticleSystemComponent;
   particleSystemExtraOpts: ThreeParticleSystemExtraOpts;
+  sprite: ThreeSpriteComponent;
+  spriteBatch: ThreeSpriteBatchComponent;
   texture: Texture;
 };
 
