@@ -143,6 +143,9 @@ where one exists.
 - core: every `loadGgGlb`/`loadGgGlbResources` of a cached `.glb`/`.meta` pair gets its own copy of
   `meta`. All loads of one file shared the cached object, so a change one consumer made to its
   `meta` showed in every other load of that file.
+- Blender exporter add-on 1.1.1: an empty with an array custom property (e.g. a light's
+  `direction`) is written to the `.meta` as a list. Exporting it failed, leaving the `.meta` cut
+  off and stopping a batch export there.
 
 ## [0.0.92] - 2026-12-05
 
