@@ -17,6 +17,10 @@ type RuntimeDataSnapshot = {
 
 type PerformanceStatsSnapshot = PerformanceReport | null;
 
+/** `text` escaped for HTML text and quoted attribute values: an entity name is arbitrary text. */
+const escapeHtml = (text: string): string =>
+  text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
 const snapshotEqual = (a: RuntimeDataSnapshot, b: RuntimeDataSnapshot): boolean => {
   if (a.timeScale !== b.timeScale) return false;
   if (a.performanceStatsEnabled !== b.performanceStatsEnabled) return false;
@@ -185,13 +189,14 @@ export class GgDebuggerUI {
   private renderControls(debugControlsContainer: HTMLDivElement) {
     let html: string = '';
     for (const { entity, physicsDebugViewActive } of this.snapshot.renderers) {
+      const name = escapeHtml(entity.name);
       html += `
       <div ${this.css}>
-        <input type='checkbox' name='checkbox' id='physics_debugger_checkbox_id_${entity.name}' onkeydown='event.preventDefault()' value='1'${
+        <input type='checkbox' name='checkbox' id='physics_debugger_checkbox_id_${name}' onkeydown='event.preventDefault()' value='1'${
           physicsDebugViewActive ? ' checked' : ''
         }>
-        <label for='physics_debugger_checkbox_id_${entity.name}' style='user-select: none;'>Physics debugger${
-          this.snapshot.renderers.length > 1 ? ' (' + entity.name + ')' : ''
+        <label for='physics_debugger_checkbox_id_${name}' style='user-select: none;'>Physics debugger${
+          this.snapshot.renderers.length > 1 ? ' (' + name + ')' : ''
         }</label>
       </div>`;
     }
@@ -310,7 +315,8 @@ export class GgDebuggerUI {
             <progress id='stat_progress' ${progressCss} max='16' value='${total}'></progress>
             <span ${spanCss(0)}>Total frame time</span>
           </div>`;
-      for (const [i, [name, value, depth = 0]] of this.performanceStatsSnapshot.entries.entries()) {
+      for (const [i, [label, value, depth = 0]] of this.performanceStatsSnapshot.entries.entries()) {
+        const name = escapeHtml(label);
         const strVal = this.perfStatsMode == 'AVG' ? ((value * 100) / total).toFixed(2) + '%' : value.toFixed(2) + 'ms';
         html += `
           <div ${pCss}>

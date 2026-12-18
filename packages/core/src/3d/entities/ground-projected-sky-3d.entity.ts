@@ -33,7 +33,7 @@ export class GroundProjectedSky3dEntity<VTypeDoc extends VisualTypeDocRepo3D = V
   static readonly entityTypeName: string = 'GroundProjectedSky3dEntity';
   public readonly tickOrder = TickOrder.OBJECTS_BINDING;
 
-  private _position = Pnt3.O;
+  private _position: Point3 = Pnt3.O;
   public get position(): Point3 {
     return this._position;
   }
@@ -43,7 +43,7 @@ export class GroundProjectedSky3dEntity<VTypeDoc extends VisualTypeDocRepo3D = V
     this._position = value;
   }
 
-  private _rotation = Qtrn.O;
+  private _rotation: Point4 = Qtrn.O;
   public get rotation(): Point4 {
     return this._rotation;
   }
@@ -63,6 +63,8 @@ export class GroundProjectedSky3dEntity<VTypeDoc extends VisualTypeDocRepo3D = V
   constructor(public readonly sky: VTypeDoc['groundProjectedSky']) {
     super();
     this.addComponents(this.sky);
+    this._position = this.sky.position;
+    this._rotation = this.sky.rotation;
   }
 
   public updateVisibility(): void {

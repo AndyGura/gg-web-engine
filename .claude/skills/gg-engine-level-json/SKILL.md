@@ -643,7 +643,8 @@ included).
 
 `config` (`GroundProjectedSky3DSettings`, required) is `texture` (the URL of an equirectangular
 2:1 panorama, loaded with the level), `height` (how high its camera was above its ground, meters),
-and optionally `radius` (of the sphere it is drawn on, default 100 - cameras must stay inside it)
+and optionally `radius` (of the sphere it is drawn on, default 100 - cameras must stay inside it,
+and it must be more than `1.5 * height`, or the sky would have no ground and creating it throws)
 and `resolution`. The entry's `position` is the point on the ground under the panorama's camera,
 its `rotation` turns the panorama (at none, it faces as the same panorama does as a background).
 

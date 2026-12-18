@@ -337,6 +337,11 @@ it, so the app's own reference is the only thing that can pull it into a build. 
   its loader, or an adapter; a console command is a second way to reach it. An app that never touches
   `GgStatic` must lose nothing but the console.
 
+The debugger panel (`gg-debugger.ui.ts`) builds its markup as template strings assigned to
+`innerHTML`. App data put into them - an entity's name, from level JSON or anywhere - goes through
+the file's `escapeHtml`, attribute values included: a name with an apostrophe ends a single-quoted
+attribute early, and one with markup in it is markup.
+
 What keeps `dev/` out of an app's bundle is `"sideEffects": ["./dist/index.js"]` in
 `packages/core/package.json`: a bundler drops every module whose exports go unused, and with it
 stats.js. Without the field webpack keeps every module (stats.js, every entity class with a static
@@ -1263,7 +1268,15 @@ clockwise as seen by the viewer in 3D, the 2D world's own sign in 2D - what a 2D
   return `MutableParticleVector<D>`.
 - **The emitter transform is read at `emit()` time**, not only on the entity's tick
   (`syncAttachment` in `emit`), so an app emitting from its own tick, before the particle system
-  ticks, spawns at the target's current position. The entity ticks at `TickOrder.RENDERING - 10`,
+  ticks, spawns at the target's current position.
+- **Following is one helper, `Attachment<D, R>`** (`base/entities/attachment.ts`, internal - not
+  exported from the package root): target, offset, the placement function per dimension, and
+  `away` - the target is an entity outside any world. Its `update()` returns `null` then, without
+  reading the target (a removed entity may be disposed, its body freed), and calls the follower's
+  `onAwayChanged`, which re-runs `updateVisibility`: `ParticleSystem3dEntity`/`2dEntity` and
+  `Sprite3dEntity` hide while their target is away, and the particle systems skip their whole
+  update (nothing moves, ages or spawns). Following never ties lifetimes: removing with the target
+  is `addChildren`, which the docs and examples show. A new follower entity uses the same helper. The entity ticks at `TickOrder.RENDERING - 10`,
   after every controller and physics sync, right before the renderers.
 - **World vs local space**: in world space the component stays at the origin and particles carry
   world positions; in local space the entity copies the emitter transform onto the component
@@ -1301,6 +1314,14 @@ level class). What to keep when changing them:
   coordinates, `y` down). A change to one of these means the same to particles and sprites.
 - **Screen-sized means pixels of the renderer's canvas** - its CSS size, the unit of
   `RendererOptions.size` - not device pixels: the same label size at any `setResolution`.
+  `SpriteView.viewportSize` is in that unit too, for the area actually being drawn (a part of the
+  canvas when an app draws a view there). `pixelSnap` snaps to device (drawing-buffer) pixels, the
+  only grid that makes edges crisp at a fractional pixel ratio.
+- **A batch's draw hook works in the batch's own space, but `metersPerPixel` answers in meters**:
+  sprite sizes and depth biases are meters whatever the batch's scale, while the depths a hook
+  measures from `view.cameraPosition` are in the batch's units, so the view converts.
+- **`depthBias` never pulls a sprite past the camera's near plane** - beyond its own depth it would
+  be clipped and vanish as the camera comes close, the opposite of what the bias is for.
 - **The draw hook is per camera, never per tick.** `onBeforeDraw` exists because a glow's size and
   opacity depend on the camera it is seen from, and a mirror or a reflection draws the same sprite
   from another one in the same frame. `SpriteView`/`SpriteDrawView` objects are reused between
@@ -1326,8 +1347,15 @@ and a size: its position is the ground point under the panorama's camera (a mode
 under the model), its `radius` bounds where cameras may go. What to keep when changing it:
 
 - **Defaults and validation live in core** (`resolveGroundProjectedSky3dOptions`, the
-  `DEFAULT_GROUND_PROJECTED_SKY_*` constants, `assertGroundProjectedSkySize` for an adapter's
-  setters), so every adapter fills in and refuses the same values.
+  `DEFAULT_GROUND_PROJECTED_SKY_*` constants, `assertGroundProjectedSkySize` and
+  `assertGroundProjectedSkyShape` for an adapter's setters), so every adapter fills in and refuses
+  the same values. The radius must exceed `GROUND_PROJECTED_SKY_MIN_RADIUS_PER_HEIGHT` (1.5) times
+  the height: the ground bends into the sphere from `1.5 * height` below its center, so a smaller
+  sphere has no ground and its bottom floats above the ground point. Each setter checks against the
+  other value as it stands, so raising both means radius first.
+- **`GroundProjectedSky3dEntity` (like `Sprite3dEntity`/`SpriteBatch3dEntity`) starts from its
+  component's pose**: the cached `position`/`rotation` that `onFrameSwitch` maps are read from the
+  component in the constructor, so a sky moved before it was wrapped keeps its place.
 - **At no rotation it lines up with the same panorama as the scene's `background`** (center
   towards `+X`). Seen from its center (`position + height` up), it shows exactly the background's
   image; an adapter has to keep that, since apps use the panorama for both (`environmentMap` for

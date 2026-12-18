@@ -621,7 +621,8 @@ export class Gg3dWorld<
 
   /**
    * Creates a sprite (a textured quad facing the camera, see `ISprite3dComponent`) from `options`,
-   * wraps it in a `Sprite3dEntity` and adds it to the world.
+   * wraps it in a `Sprite3dEntity` and adds it to the world. A sprite following an entity is hidden
+   * while that entity is out of the world; make it the entity's child to remove it with it.
    *
    * @example
    * ```ts
@@ -630,6 +631,7 @@ export class Gg3dWorld<
    *   { texture: nameTexture, sizeMode: 'screen', size: { x: 96, y: 24 }, anchor: { x: 0.5, y: 1 }, depthTest: false, renderOrder: 1000 },
    *   { attachTo: car, offset: { x: 0, y: 0, z: 2.5 } },
    * );
+   * car.addChildren(label); // removed and disposed with the car
    * label.sprite.opacity = 0.5;
    * ```
    * @param placement - What it follows and at which offset; none: it stands at the origin until moved

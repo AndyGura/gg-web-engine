@@ -3278,7 +3278,7 @@
             },
             "depthBias": {
               "type": "number",
-              "description": "Meters the sprite is drawn nearer the camera than it is, keeping its place and size on screen: a glow in a lamp stays in front of the lamp's housing, whatever the view angle. Default `0`.",
+              "description": "Meters the sprite is drawn nearer the camera than it is, keeping its place and size on screen: a glow in a lamp stays in front of the lamp's housing, whatever the view angle. It is never pulled nearer than the camera's near plane, so a camera closer than that still sees it. Default `0`.",
               "default": 0
             },
             "pixelSnap": {
@@ -3396,11 +3396,11 @@
           "properties": {
             "height": {
               "type": "number",
-              "description": "How high the panorama's camera was above its ground, in meters (a photo taken from a tripod: about `1.7`). A larger value magnifies the ground. Must be positive."
+              "description": "How high the panorama's camera was above its ground, in meters (a photo taken from a tripod: about `1.7`). A larger value magnifies the ground. Must be positive, and less than `radius / 1.5`."
             },
             "radius": {
               "type": "number",
-              "description": "Radius of the sphere the panorama is drawn on, in meters. The cameras that see it have to stay within it: from outside, the sphere is seen inside out. Must be positive. Default `100`.",
+              "description": "Radius of the sphere the panorama is drawn on, in meters. The cameras that see it have to stay within it: from outside, the sphere is seen inside out. Must be more than `1.5 * height`: the ground is made of the part of the sphere lower than that below its center, and the larger the radius, the wider the ground. Default `100`.",
               "default": 100
             },
             "resolution": {

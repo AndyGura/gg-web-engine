@@ -19,6 +19,8 @@ import { ThreeSpriteView } from './three-sprite-view';
  * per-instance attributes, `particleDepthBias` included), with the material
  * `createThreeSpriteMaterial` builds. The draw hook runs in the scene's `onBeforeRender`, once per
  * render call (camera) that shows the batch's layers, before the sprites are sorted and uploaded.
+ * Without a hook, a sorted batch is sorted and uploaded again only when its sprites changed or the
+ * camera moved relative to it.
  */
 export class ThreeSpriteBatchComponent
   extends ThreeSpriteInstancesComponent
@@ -77,6 +79,7 @@ export class ThreeSpriteBatchComponent
     view.setCamera(camera, renderer);
     view.cameraPosition.copy(this.cameraPosition);
     view.cameraDirection.copy(this.cameraDirection).normalize();
+    view.unitScale = this.viewUnitScale;
     this.onBeforeDraw(view, this.sprites);
     this.sprites.count = Math.min(Math.max(Math.floor(this.sprites.count), 0), this.capacity);
     return true;

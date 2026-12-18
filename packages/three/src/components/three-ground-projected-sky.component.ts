@@ -1,10 +1,21 @@
 import {
+  assertGroundProjectedSkyShape,
   assertGroundProjectedSkySize,
   GroundProjectedSky3dOptions,
   IGroundProjectedSky3dComponent,
   resolveGroundProjectedSky3dOptions,
 } from '@gg-web-engine/core';
-import { BufferGeometry, Mesh, MeshBasicMaterial, SphereGeometry, Texture, Vector3 } from 'three';
+import {
+  BufferGeometry,
+  ColorManagement,
+  Mesh,
+  MeshBasicMaterial,
+  Scene,
+  SphereGeometry,
+  SRGBTransfer,
+  Texture,
+  Vector3,
+} from 'three';
 import { ThreeDisplayObjectComponent } from './three-display-object.component';
 import { ThreeVisualTypeDocRepo } from '../types';
 
@@ -45,6 +56,11 @@ export function createGroundProjectedSkyGeometry(height: number, radius: number,
  * after a procedural sky's box (`renderOrder` one above the lowest safe integer) and before
  * everything else, writes no depth, ignores fog, never casts or receives shadows, is never frustum
  * culled and is skipped by raycasts.
+ *
+ * It is colored the way three.js draws the same texture as a background: scaled by the scene's
+ * `backgroundIntensity` (set on the material's `color` in the mesh's `onBeforeRender`, which an app
+ * must not replace) and tone-mapped only when the texture isn't sRGB - so an sRGB panorama looks
+ * the same as the background whatever the renderer's tone mapping.
  */
 export class ThreeGroundProjectedSkyComponent
   extends ThreeDisplayObjectComponent
@@ -72,6 +88,8 @@ export class ThreeGroundProjectedSkyComponent
     mesh.renderOrder = ThreeGroundProjectedSkyComponent.RENDER_ORDER;
     mesh.frustumCulled = false;
     mesh.raycast = () => {};
+    mesh.onBeforeRender = (_renderer, scene) => this.beforeRender(scene);
+    this.matchBackgroundToneMapping();
   }
 
   public get texture(): Texture {
@@ -80,6 +98,7 @@ export class ThreeGroundProjectedSkyComponent
 
   public set texture(value: Texture) {
     this.nativeSky.material.map = value;
+    this.matchBackgroundToneMapping();
   }
 
   public get height(): number {
@@ -88,6 +107,7 @@ export class ThreeGroundProjectedSkyComponent
 
   public set height(value: number) {
     assertGroundProjectedSkySize('height', value);
+    assertGroundProjectedSkyShape(value, this._radius);
     if (value !== this._height) {
       this._height = value;
       this.rebuildGeometry();
@@ -100,6 +120,7 @@ export class ThreeGroundProjectedSkyComponent
 
   public set radius(value: number) {
     assertGroundProjectedSkySize('radius', value);
+    assertGroundProjectedSkyShape(this._height, value);
     if (value !== this._radius) {
       this._radius = value;
       this.rebuildGeometry();
@@ -131,6 +152,21 @@ export class ThreeGroundProjectedSkyComponent
     copy.visible = this.visible;
     copy.nativeSky.layers.mask = this.nativeSky.layers.mask;
     return copy;
+  }
+
+  private beforeRender(scene: Scene): void {
+    // the material's color multiplies the map; its uniforms are refreshed for this draw afterwards
+    this.nativeSky.material.color.setScalar(scene.backgroundIntensity ?? 1);
+  }
+
+  /** three.js tone-maps a background texture only when it isn't sRGB: so is the sky's. */
+  private matchBackgroundToneMapping(): void {
+    const material = this.nativeSky.material;
+    const toneMapped = ColorManagement.getTransfer(material.map?.colorSpace ?? '') !== SRGBTransfer;
+    if (material.toneMapped !== toneMapped) {
+      material.toneMapped = toneMapped;
+      material.needsUpdate = true;
+    }
   }
 
   private rebuildGeometry(): void {

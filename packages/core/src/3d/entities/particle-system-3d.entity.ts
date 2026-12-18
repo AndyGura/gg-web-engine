@@ -15,6 +15,7 @@ import { Gg3dWorldTypeDocVPatch, VisualTypeDocRepo3D } from '../gg-3d-world';
 import { IRenderable3dEntity } from './i-renderable-3d.entity';
 import { IFrameSwitchable } from '../interfaces/i-frame-switchable';
 import { Frame3d } from '../models/frame-3d';
+import { Attachment } from '../../base/entities/attachment';
 
 /**
  * Settings of a `ParticleSystem3dEntity`: the simulation (see `ParticleSimulationOptions` - every
@@ -25,7 +26,8 @@ export type ParticleSystem3dOptions<T = any> = ParticleSimulationOptions<Point3,
   /**
    * Something to follow (any entity, or anything with a `position` and `rotation`): the emitter sits
    * at `offset` in its frame, re-read on every tick and on every `emit()` call. Can be changed later
-   * with `attachTo()`/`detach()`.
+   * with `attachTo()`/`detach()`. While it is an entity outside any world (removed, or not added
+   * yet), the particle system is hidden and paused.
    */
   attachTo?: IPositionable3d | null;
   /** The emitter's position in the frame of `attachTo`. Default: its origin. */
@@ -42,6 +44,11 @@ export type ParticleSystem3dOptions<T = any> = ParticleSimulationOptions<Point3,
  * or in fixed steps with `fixedTimeStep`. The emitter is this entity's `position`/`rotation`, or
  * follows another entity (`attachTo`) with a local `offset`; particles are spawned in world space
  * and stay there (or move with the emitter, with `space: 'local'`).
+ *
+ * Following an entity doesn't tie the particle system's lifetime to it: while the target is outside
+ * any world (removed, or not added yet) the system is hidden and paused (no particle moves, ages or
+ * spawns), and it carries on when the target is back. Make it a child of the entity it follows
+ * (`addChildren`) to have it removed and disposed with it.
  *
  * @example
  * ```ts
@@ -69,8 +76,11 @@ export class ParticleSystem3dEntity<VTypeDoc extends VisualTypeDocRepo3D = Visua
 
   public readonly simulation: ParticleSimulation<Point3, T>;
 
-  private _attachTo: IPositionable3d | null = null;
-  private _offset: Point3 = Pnt3.O;
+  private readonly attachment = new Attachment<Point3, Point4>(
+    Pnt3.O,
+    (position, rotation, offset) => Pnt3.add(position, Pnt3.rot(offset, rotation)),
+    () => this.updateVisibility(),
+  );
 
   private _position: Point3 = Pnt3.O;
   /** The emitter's position (with `attachTo`, where the target and offset put it at the last update). */
@@ -80,7 +90,7 @@ export class ParticleSystem3dEntity<VTypeDoc extends VisualTypeDocRepo3D = Visua
 
   /** Moves the emitter. Ignored while attached (it follows the target then). */
   set position(value: Point3) {
-    if (this._attachTo) {
+    if (this.attachment.target) {
       return;
     }
     this._position = value;
@@ -95,7 +105,7 @@ export class ParticleSystem3dEntity<VTypeDoc extends VisualTypeDocRepo3D = Visua
 
   /** Turns the emitter. Ignored while attached (it follows the target then). */
   set rotation(value: Point4) {
-    if (this._attachTo) {
+    if (this.attachment.target) {
       return;
     }
     this._rotation = value;
@@ -131,20 +141,29 @@ export class ParticleSystem3dEntity<VTypeDoc extends VisualTypeDocRepo3D = Visua
    * `offset` in the target's frame. Particles already spawned are not affected (in world space).
    */
   public attachTo(target: IPositionable3d, offset: Point3 = Pnt3.O): void {
-    this._attachTo = target;
-    this._offset = offset;
+    this.attachment.attach(target, offset);
     this.syncAttachment();
   }
 
-  /** Stops following the target; the emitter stays where it was. */
+  /** Stops following the target; the emitter stays where it was (and is shown again, if hidden for it). */
   public detach(): void {
     this.syncAttachment();
-    this._attachTo = null;
+    this.attachment.detach();
   }
 
   /** What the emitter follows, if anything. */
   public get attachedTo(): IPositionable3d | null {
-    return this._attachTo;
+    return this.attachment.target;
+  }
+
+  /** The emitter's position in the frame of what it follows. */
+  public get offset(): Point3 {
+    return this.attachment.offset;
+  }
+
+  public set offset(value: Point3) {
+    this.attachment.offset = value;
+    this.syncAttachment();
   }
 
   /** Whether `rate`/`bursts` spawn particles (`emit()` always works). */
@@ -215,23 +234,25 @@ export class ParticleSystem3dEntity<VTypeDoc extends VisualTypeDocRepo3D = Visua
    */
   public update(delta: number): void {
     this.syncAttachment();
+    if (this.attachment.away) {
+      return;
+    }
     this.simulation.advance(delta);
     this.particleSystem.setParticles(this.simulation.writeRenderBuffers());
   }
 
   public updateVisibility(): void {
-    this.particleSystem.visible = this.worldVisible;
+    this.particleSystem.visible = this.worldVisible && !this.attachment.away;
     super.updateVisibility();
   }
 
   private syncAttachment(): void {
-    const target = this._attachTo;
-    if (!target) {
+    const pose = this.attachment.update();
+    if (!pose) {
       return;
     }
-    const rotation = target.rotation;
-    this._rotation = rotation;
-    this._position = Pnt3.add(target.position, Pnt3.rot(this._offset, rotation));
+    this._position = pose.position;
+    this._rotation = pose.rotation;
     this.applyLocalSpaceTransform();
   }
 

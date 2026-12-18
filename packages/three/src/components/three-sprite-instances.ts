@@ -10,6 +10,7 @@ import {
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   Material,
+  Matrix3,
   Matrix4,
   Mesh,
   ShaderMaterial,
@@ -20,7 +21,7 @@ import {
 import { ThreeDisplayObjectComponent } from './three-display-object.component';
 import { ThreeGgWorld } from '../types';
 import type { ThreeSceneComponent } from './three-scene.component';
-import { createSpriteQuadGeometry } from './three-sprite-shader';
+import { createSpriteQuadGeometry, setSpriteDrawUniforms } from './three-sprite-shader';
 
 /** Sprite buffers as the instanced quads read them: a sprite batch's also have a depth bias. */
 export type ThreeSpriteInstanceBuffers = ParticleRenderBuffers & { readonly depthBias?: Float32Array };
@@ -65,10 +66,19 @@ export abstract class ThreeSpriteInstancesComponent extends ThreeDisplayObjectCo
   /** The scene whose `beforeRenderHooks` this object joined in `addToWorld`. */
   private hookedScene: ThreeSceneComponent | null = null;
   private readonly inverseMatrix = new Matrix4();
+  private readonly inverseRotationScale = new Matrix3();
+  private readonly scratch = new Vector3();
   /** The camera's position in this object's own space, for `prepareForCamera`. */
   protected readonly cameraPosition = new Vector3();
   /** The camera's direction in this object's own space, for `prepareForCamera`. */
   protected readonly cameraDirection = new Vector3();
+  /**
+   * World meters per unit of this object's own space along the camera's direction (the object's
+   * scale, `1` unless it or a parent is scaled), for `prepareForCamera`.
+   */
+  protected viewUnitScale = 1;
+  /** The camera position and direction (own space) the attributes were last sorted for; `null`: not sorted. */
+  private sortedFor: { position: Vector3; direction: Vector3 } | null = null;
 
   protected constructor(
     capacity: number,
@@ -141,8 +151,9 @@ export abstract class ThreeSpriteInstancesComponent extends ThreeDisplayObjectCo
 
   /**
    * Fills the instance attributes from the current buffers for `camera`: sorted back to front from
-   * its point of view when sorting is on. Called by the scene before each render; call it yourself
-   * only when rendering the native scene some other way.
+   * its point of view when sorting is on. Nothing is sorted or uploaded again while neither the
+   * buffers nor the camera (relative to this object) changed. Called by the scene before each
+   * render; call it yourself only when rendering the native scene some other way.
    */
   public prepareForCamera(camera: Camera, renderer: WebGLRenderer | null = null): void {
     if (!this.buffers || !this.nativeMesh.visible) {
@@ -152,29 +163,46 @@ export abstract class ThreeSpriteInstancesComponent extends ThreeDisplayObjectCo
     if (material.uniforms?.uFlipY) {
       material.uniforms.uFlipY.value = this.texture?.flipY === false ? 0 : 1;
     }
-    if (material.uniforms?.uViewport && renderer) {
-      renderer.getSize(material.uniforms.uViewport.value);
-    }
+    setSpriteDrawUniforms(material.uniforms, camera, renderer);
     const seen = camera.layers.test(this.nativeMesh.layers);
     if (seen) {
       this.inverseMatrix.copy(this.nativeMesh.matrixWorld).invert();
       camera.getWorldPosition(this.cameraPosition).applyMatrix4(this.inverseMatrix);
-      camera.getWorldDirection(this.cameraDirection).transformDirection(this.inverseMatrix);
+      camera.getWorldDirection(this.cameraDirection);
+      // a unit step along the view in world space is 1 / scale units in this object's own space
+      const ownLength = this.scratch
+        .copy(this.cameraDirection)
+        .applyMatrix3(this.inverseRotationScale.setFromMatrix4(this.inverseMatrix))
+        .length();
+      this.viewUnitScale = ownLength > 0 ? 1 / ownLength : 1;
+      this.cameraDirection.transformDirection(this.inverseMatrix);
       if (this.beforeUpload(camera, renderer)) {
         this.dirty = true;
       }
     }
     if (seen && this.sortEnabled && this.buffers.count > 1) {
-      sortParticlesBackToFront(
-        this.buffers,
-        this.cameraPosition,
-        this.cameraDirection,
-        this.sortIndices,
-        this.sortDepths,
-      );
-      this.upload(this.sortIndices);
+      const sorted = this.sortedFor;
+      if (
+        this.dirty ||
+        !sorted ||
+        !sorted.position.equals(this.cameraPosition) ||
+        !sorted.direction.equals(this.cameraDirection)
+      ) {
+        sortParticlesBackToFront(
+          this.buffers,
+          this.cameraPosition,
+          this.cameraDirection,
+          this.sortIndices,
+          this.sortDepths,
+        );
+        this.upload(this.sortIndices);
+        this.sortedFor = sorted ?? { position: new Vector3(), direction: new Vector3() };
+        this.sortedFor.position.copy(this.cameraPosition);
+        this.sortedFor.direction.copy(this.cameraDirection);
+      }
     } else if (this.dirty) {
       this.upload(null);
+      this.sortedFor = null;
     }
     this.dirty = false;
   }

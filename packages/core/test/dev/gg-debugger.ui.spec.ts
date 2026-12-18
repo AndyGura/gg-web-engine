@@ -45,4 +45,17 @@ describe('GgDebuggerUI', () => {
     expect(document.getElementById('perf_pause_button_id')!.textContent).toContain('Resume');
     expect(statRows()).toBeGreaterThan(1);
   });
+
+  it('shows an entity name as written, quotes and markup included', () => {
+    const name = `Bob's "car" <img src=x>`;
+    world.addEntity(new PerformanceMeterEntity());
+    world.addEntity(new BusyEntity(name));
+    tick();
+    ui.setShowDebugControls(world, true);
+    const rows = Array.from(document.querySelectorAll<HTMLSpanElement>('#perf_stats_container span[title]'));
+    const row = rows.find(span => span.textContent === name);
+    expect(row).toBeDefined();
+    expect(row!.title).toBe(name);
+    expect(document.querySelector('#perf_stats_container img')).toBeNull();
+  });
 });

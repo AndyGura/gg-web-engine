@@ -1,4 +1,12 @@
-import { AdditiveBlending, OrthographicCamera, PerspectiveCamera, Texture, Vector2 } from 'three';
+import {
+  AdditiveBlending,
+  BufferAttribute,
+  OrthographicCamera,
+  PerspectiveCamera,
+  Texture,
+  Vector2,
+  Vector4,
+} from 'three';
 import { Entity3d, Gg3dWorld, Qtrn, Sprite3dEntity, SpriteBatch3dEntity, SpriteDrawView } from '@gg-web-engine/core';
 import { ThreeFactory } from '../../src/three-factory';
 import { ThreeSceneComponent } from '../../src/components/three-scene.component';
@@ -6,12 +14,22 @@ import { ThreeSpriteComponent } from '../../src/components/three-sprite.componen
 import { ThreeSpriteBatchComponent } from '../../src/components/three-sprite-batch.component';
 import { ThreeGgWorld } from '../../src/types';
 
-// a renderer as far as the sprites use one: the canvas size in CSS pixels
-const fakeRenderer = (width = 800, height = 600) =>
-  ({ getSize: (target: Vector2) => target.set(width, height) }) as any;
+// a renderer as far as the sprites use one: a canvas of `width` x `height` CSS pixels at `ratio`
+// drawing-buffer pixels each, drawing into `viewport` (drawing-buffer pixels; default the whole canvas)
+const fakeRenderer = (width = 800, height = 600, ratio = 1, viewport?: [number, number]) =>
+  ({
+    getSize: (target: Vector2) => target.set(width, height),
+    getPixelRatio: () => ratio,
+    getCurrentViewport: (target: Vector4) =>
+      target.set(0, 0, viewport ? viewport[0] : width * ratio, viewport ? viewport[1] : height * ratio),
+  }) as any;
 
 // draws a single sprite for `camera` the way WebGLRenderer does: onBeforeRender, then onAfterRender
-const draw = (sprite: ThreeSpriteComponent, camera: PerspectiveCamera | OrthographicCamera, renderer = fakeRenderer()) => {
+const draw = (
+  sprite: ThreeSpriteComponent,
+  camera: PerspectiveCamera | OrthographicCamera,
+  renderer = fakeRenderer(),
+) => {
   camera.updateMatrixWorld();
   sprite.nativeMesh.updateMatrixWorld();
   const mesh = sprite.nativeMesh;
@@ -93,8 +111,37 @@ describe('ThreeSpriteComponent', () => {
     expect(material.defines).toHaveProperty('GG_PIXEL_SNAP');
     draw(sprite, lookingAlongY(), fakeRenderer(320, 200));
     expect(material.uniforms.uViewport.value.toArray()).toEqual([320, 200]);
+    expect(material.uniforms.uPixelRatio.value).toBe(1);
     sprite.pixelSnap = false;
     expect(material.defines).not.toHaveProperty('GG_PIXEL_SNAP');
+  });
+
+  it('measures the drawing buffer of the viewport being drawn, sizes staying in CSS pixels', () => {
+    const sprite = factory.createSprite({ sizeMode: 'screen', size: 24, pixelSnap: true });
+    let viewportSize = { x: 0, y: 0 };
+    sprite.onBeforeDraw = view => {
+      viewportSize = { x: view.viewportSize.x, y: view.viewportSize.y };
+    };
+    const { uniforms } = sprite.nativeMaterial;
+    // a pixel ratio of 1.5: snapping goes by the 480 x 300 drawing buffer
+    draw(sprite, lookingAlongY(), fakeRenderer(320, 200, 1.5));
+    expect(uniforms.uViewport.value.toArray()).toEqual([480, 300]);
+    expect(uniforms.uPixelRatio.value).toBe(1.5);
+    expect(viewportSize).toEqual({ x: 320, y: 200 });
+    expect(uniforms.particleSize.value.toArray()).toEqual([24, 24]);
+    // a corner of the canvas (a minimap, a render target): that region, not the canvas
+    draw(sprite, lookingAlongY(), fakeRenderer(800, 600, 2, [256, 128]));
+    expect(uniforms.uViewport.value.toArray()).toEqual([256, 128]);
+    expect(viewportSize).toEqual({ x: 128, y: 64 });
+  });
+
+  it("hands the shader the camera's near plane, which a depth bias never pulls the sprite past", () => {
+    const sprite = factory.createSprite({ depthBias: 5 });
+    const camera = lookingAlongY();
+    camera.near = 0.25;
+    draw(sprite, camera);
+    expect(sprite.nativeMaterial.uniforms.uCameraNear.value).toBe(0.25);
+    expect(sprite.nativeMaterial.vertexShader).toContain('min(depth, nearest)');
   });
 
   it('swaps the texture and its define', () => {
@@ -184,7 +231,12 @@ describe('ThreeSpriteComponent', () => {
   });
 
   it('clones into an independent sprite with the same look and hook', () => {
-    const sprite = factory.createSprite({ sizeMode: 'screen', size: { x: 10, y: 20 }, color: 0x00ff00, pixelSnap: true });
+    const sprite = factory.createSprite({
+      sizeMode: 'screen',
+      size: { x: 10, y: 20 },
+      color: 0x00ff00,
+      pixelSnap: true,
+    });
     const hook = () => {};
     sprite.onBeforeDraw = hook;
     sprite.position = { x: 1, y: 2, z: 3 };
@@ -285,6 +337,55 @@ describe('ThreeSpriteBatchComponent', () => {
     expect([0, 1, 2].map(i => attr.getZ(i))).toEqual([-2, -1, -0]);
   });
 
+  it('sorts and uploads again only when its sprites changed or the camera moved', () => {
+    const batch = factory.createSpriteBatch({ capacity: 3 });
+    batch.setSprites([0, 1, 2].map(x => ({ position: { x: 0, y: 0, z: -x } })));
+    const cam = new PerspectiveCamera();
+    cam.updateMatrixWorld();
+    const attr = batch.nativeGeometry.getAttribute('particleCenter') as BufferAttribute;
+    batch.prepareForCamera(cam);
+    const uploaded = attr.version;
+    batch.prepareForCamera(cam);
+    batch.prepareForCamera(cam);
+    expect(attr.version).toBe(uploaded);
+    // looking the other way: the nearest is now drawn first
+    cam.rotation.y = Math.PI;
+    cam.updateMatrixWorld();
+    batch.prepareForCamera(cam);
+    expect(attr.version).toBeGreaterThan(uploaded);
+    expect([0, 1, 2].map(i => attr.getZ(i))).toEqual([-0, -1, -2]);
+    const turned = attr.version;
+    batch.sprites.position[2] = -5;
+    batch.changed();
+    batch.prepareForCamera(cam);
+    expect(attr.version).toBeGreaterThan(turned);
+    expect(attr.getZ(2)).toBe(-5);
+  });
+
+  it("gives its draw hook meters per pixel for depths in a scaled batch's own units", () => {
+    const batch = factory.createSpriteBatch({ capacity: 1, sort: false });
+    batch.setSprites([{ position: { x: 0, y: 0, z: -10 } }]);
+    batch.scale = { x: 0.5, y: 0.5, z: 0.5 };
+    batch.nativeMesh.updateMatrixWorld();
+    // fov 90: the view is 2 * depth meters tall over 600 pixels
+    const cam = new PerspectiveCamera(90, 4 / 3, 0.1, 100);
+    cam.updateMatrixWorld();
+    let depth = 0;
+    let perPixel = 0;
+    batch.onBeforeDraw = (view, sprites) => {
+      // the sprite's depth along the view, in the batch's own space
+      const [x, y, z] = sprites.position;
+      const c = view.cameraPosition;
+      const d = view.cameraDirection;
+      depth = (x - c.x) * d.x + (y - c.y) * d.y + (z - c.z) * d.z;
+      perPixel = view.metersPerPixel(depth);
+    };
+    batch.prepareForCamera(cam, fakeRenderer(800, 600));
+    // 10 units of the batch are 5 m away
+    expect(depth).toBeCloseTo(10);
+    expect(perPixel).toBeCloseTo((2 * 5) / 600);
+  });
+
   it('hands the draw hook the camera in its own space and draws what it writes', () => {
     const batch = factory.createSpriteBatch({ capacity: 2, sort: false });
     batch.setSprites([{ position: { x: 0, y: 0, z: -5 } }, { position: { x: 0, y: 0, z: -10 } }]);
@@ -313,7 +414,14 @@ describe('ThreeSpriteBatchComponent', () => {
     expect(glows).toBeInstanceOf(SpriteBatch3dEntity);
     expect(scene.nativeScene!.children).toContain(glows.batch.nativeMesh);
     glows.batch.setSprites([{ position: { x: 0, y: 0, z: 0 } }]);
-    scene.nativeScene!.onBeforeRender(fakeRenderer(), scene.nativeScene!, camera, null as any, null as any, null as any);
+    scene.nativeScene!.onBeforeRender(
+      fakeRenderer(),
+      scene.nativeScene!,
+      camera,
+      null as any,
+      null as any,
+      null as any,
+    );
     expect(glows.batch.nativeGeometry.instanceCount).toBe(1);
     glows.visible = false;
     expect(glows.batch.visible).toBe(false);

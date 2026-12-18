@@ -190,27 +190,32 @@ Every adapter component class then `implements I<Thing>Component<<Lib>VisualType
 - **Sprites (3D)**: `createSprite(options?)` returns the TypeDoc's `sprite` member, an
   `ISprite3dComponent`: one camera-facing quad (`billboard: 'vertical'` turns around world `Z`
   only), drawn with its `anchor` point at the display object's position, sized in meters or, with
-  `sizeMode: 'screen'`, in pixels of the renderer's canvas (its CSS size - always camera-facing
-  then; `pixelSnap` puts the edges on whole pixels). The display object's own rotation and scale
-  never turn or size it - only `angle` and `size`. `depthBias` draws it that many meters nearer the
+  `sizeMode: 'screen'`, in pixels of the renderer's canvas (its CSS size, whatever the resolution -
+  always camera-facing then), measured within the viewport actually being drawn (a part of the
+  canvas, an offscreen pass at the canvas's resolution); `pixelSnap` puts the edges on whole
+  pixels of the drawing buffer, not CSS pixels. The display object's own rotation and scale never
+  turn or size it - only `angle` and `size`. `depthBias` draws it that many meters nearer the
   camera at the same place and size on screen (perspective: the quad scaled towards the camera;
-  orthographic: moved along the view axis). `region`, tint (sRGB), opacity and every material option
+  orthographic: moved along the view axis), but never nearer than the camera's near plane, where
+  it would be clipped. `region`, tint (sRGB), opacity and every material option
   mean what they do for particles. `onBeforeDraw` must run for every camera that draws the sprite,
   with that camera (a mirror's included), right before the draw, and what it returns applies to
   that draw only; `false` draws nothing for that camera. `createSpriteBatch(options)` returns the
   `spriteBatch` member, an `ISpriteBatch3dComponent`: the same per sprite, for `capacity` sprites
   in one draw call, read from the batch's own `sprites` buffers (`ParticleRenderBuffers` plus
   `depthBias`) after `changed()`/`setSprites`, sorted back to front per camera unless `sort:
-  false`, its `onBeforeDraw` called per camera (with the view in the batch's own space) before
-  sorting and uploading. Sprites never cast or receive shadows and are not raycast targets.
+  false`, its `onBeforeDraw` called per camera (with the view in the batch's own space, whose
+  `metersPerPixel` still answers in meters for a scaled batch) before sorting and uploading. Sprites never cast or receive shadows and are not raycast targets.
   `ThreeSpriteComponent`/`ThreeSpriteBatchComponent` are the reference implementations.
 - **Ground-projected sky (3D)**: `createGroundProjectedSky(options)` returns the TypeDoc's
   `groundProjectedSky` member, an `IGroundProjectedSky3dComponent`: the equirectangular `texture`
   on a sphere of `radius` whose lower half is flattened into a ground `height` below its center,
   the ground at the display object's position (local `z = 0`, the sphere up to `height + radius`).
   Fill the options in with core's `resolveGroundProjectedSky3dOptions` and check the `height`/
-  `radius` setters with `assertGroundProjectedSkySize`. Seen from its center at no rotation it must
-  show exactly what the same texture shows as the scene's `background` (center towards `+X`). Draw
+  `radius` setters with `assertGroundProjectedSkySize` and `assertGroundProjectedSkyShape` (the
+  radius more than `1.5 * height`, against the other value as it stands). Seen from its center at
+  no rotation it must show exactly what the same texture shows as the scene's `background` (center
+  towards `+X`), colors included: the same intensity and tone mapping as the background. Draw
   it before everything else in its scene but a shader-drawn sky, unlit, without writing depth or
   fog, never casting or receiving shadows, never a raycast target; `clone()` shares only the
   texture. `ThreeGroundProjectedSkyComponent` is the reference implementation.

@@ -623,7 +623,9 @@ following; a path fixed in space is written in global coordinates and mapped wit
 - **Particles (3D)**: `world.addParticleSystem({ capacity, texture?, blending?, textureAlpha?,
   billboard?, sort?, depthWrite?, ... }, { lifetime, gravity, drag, size, frames, sizeOverLife,
   opacityOverLife, rate, bursts, update, onStep, fixedTimeStep, attachTo, offset, space, ... })`
-  returns a `ParticleSystem3dEntity` (one draw call). Spawn with `system.emit(count, (p, ctx) => {
+  returns a `ParticleSystem3dEntity` (one draw call). With `attachTo` an entity, the system is
+  hidden and paused while that entity is out of the world; add it as the entity's child to remove
+  and dispose it with it. Spawn with `system.emit(count, (p, ctx) => {
   p.position = ctx.pointToSim(localPoint); p.velocity = ...; p.size = { x: w, y: h }; ... })` -
   `ctx.pointToSim`/`directionToSim` map points in the attached entity's frame (offset included)
   to where particles live. Every duration is in seconds. Curves are a number, an evenly spread
@@ -646,9 +648,11 @@ following; a path fixed in space is written in global coordinates and mapped wit
 - **Sprites (3D)**: `world.addSprite(options, { attachTo?, offset? })` returns a `Sprite3dEntity`
   around one camera-facing textured quad (`entity.sprite`, an `ISprite3dComponent`) - a marker over
   a car, a name label, a lamp's glow. With `attachTo` it follows that entity at `offset` in its
-  frame every tick (`attachTo()`/`detach()` later); add it as a child (`car.addChildren(marker)`)
-  to show, hide and dispose it with that entity. `size` is meters, or with `sizeMode: 'screen'`
-  pixels of the canvas (the same size at any distance; `pixelSnap: true` keeps a pixel font crisp).
+  frame every tick (`attachTo()`/`detach()` later), and is hidden while that entity is out of the
+  world; add it as a child (`car.addChildren(marker)`) to show, hide, remove and dispose it with
+  that entity. `size` is meters, or with `sizeMode: 'screen'` CSS pixels of the canvas (the same
+  size at any distance and resolution; `pixelSnap: true` puts the edges on whole device pixels,
+  keeping a pixel font crisp).
   `anchor` is the point at the position (`{ x: 0.5, y: 1 }` stands it on its bottom edge; `y: 1 +
   gap / height` lifts it `gap` above, in the size's unit). Tint `color`, `opacity`,
   `angle`, `region` (an atlas frame) and `depthBias` change live; `blending`, `alphaTest`,
@@ -656,7 +660,8 @@ following; a path fixed in space is written in global coordinates and mapped wit
   and `textureAlpha` are set at creation. A cut-out marker is `{ alphaTest: 0.5, depthWrite: true
   }`; a label over everything is `{ depthTest: false, renderOrder: 1000 }` (plus a render layer
   only the main camera enables, to keep it out of a mirror); a lamp glow is `{ blending:
-  'additive', depthBias: 0.5 }` (drawn half a meter nearer, so the lamp's housing doesn't hide it).
+  'additive', depthBias: 0.5 }` (drawn half a meter nearer, so the lamp's housing doesn't hide it;
+  never nearer than the camera's near plane, so a camera close to the lamp still sees it).
   `sprite.onBeforeDraw = view => ...` runs before every draw, per camera, with `view.distance`,
   `depth`, `toCamera`, `cameraDirection`, `metersPerPixel(depth)` - return `{ size, color,
   opacity, angle, depthBias }` for that draw, or `false` to skip it (fade a glow by the angle the
@@ -665,19 +670,23 @@ following; a path fixed in space is written in global coordinates and mapped wit
   texture, blending, sort, sizeMode, ... })` (`SpriteBatch3dEntity`): `entity.batch.setSprites([{
   position, size, color, opacity, angle, region, anchor, depthBias }, ...])`, or write
   `batch.sprites` (`writeBatchSprite`, or the arrays directly, then `count` and `batch.changed()`);
-  its `onBeforeDraw(view, sprites)` may rewrite them per camera. Positions are relative to the batch
-  entity. The `"Sprite"` level class takes the same options with `texture` an image URL.
+  its `onBeforeDraw(view, sprites)` may rewrite them per camera (in the batch's own space and units;
+  `view.metersPerPixel` answers in meters). Positions are relative to the batch entity. A sorted
+  batch is sorted again only when its sprites changed or the camera moved. The `"Sprite"` level
+  class takes the same options with `texture` an image URL.
 - **Ground-projected sky (3D)**: `world.addGroundProjectedSky({ texture, height, radius? },
   position?)` draws an equirectangular panorama (`loader.loadTexture(url, { mapping:
   'equirectangular' })`) on a sphere whose lower half is flattened into a ground, so a model
   standing at `position` stands on the photo's ground instead of floating in front of a
   `background`. `position` is the ground point under the panorama's camera, `height` how high that
-  camera was (about 1.7 m for a photo from a tripod), `radius` (default 100) how far cameras may go
-  from it - outside, the sphere is seen inside out. It faces as the same panorama does as the
+  camera was (about 1.7 m for a photo from a tripod), `radius` (default 100, more than `1.5 *
+  height`: the ground is the part of the sphere below that) how far cameras may go from it -
+  outside, the sphere is seen inside out. An sRGB panorama is colored as the same texture is as a
+  background (not tone-mapped, scaled by the scene's `backgroundIntensity`). It faces as the same panorama does as the
   scene's `background` (turn it with the entity's `rotation`), is drawn over the background and
   under everything else (hiding nothing), and doesn't light anything: set the panorama as the
   scene's `environmentMap` too for reflections. `entity.sky.texture`/`height`/`radius` change
-  live; `entity.visible = false` hides it. In a world with backdrops, put it in the farthest
+  live (raise `radius` before `height`, or the setter throws); `entity.visible = false` hides it. In a world with backdrops, put it in the farthest
   backdrop instead (`backdrop.addChildren(new GroundProjectedSky3dEntity(factory
   .createGroundProjectedSky({ texture, height: h * scale, radius: r * scale })))`, positioned in
   backdrop units): in the world's scene it would cover the backdrops. Level class

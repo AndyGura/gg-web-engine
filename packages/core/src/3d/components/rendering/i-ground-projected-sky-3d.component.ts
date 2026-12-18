@@ -14,12 +14,15 @@ export type GroundProjectedSky3dOptions<Tex = unknown> = {
   texture: Tex;
   /**
    * How high the panorama's camera was above its ground, in meters (a photo taken from a tripod:
-   * about `1.7`). A larger value magnifies the ground. Must be positive.
+   * about `1.7`). A larger value magnifies the ground. Must be positive, and less than `radius /
+   * 1.5`.
    */
   height: number;
   /**
    * Radius of the sphere the panorama is drawn on, in meters. The cameras that see it have to stay
-   * within it: from outside, the sphere is seen inside out. Must be positive. Default `100`.
+   * within it: from outside, the sphere is seen inside out. Must be more than `1.5 * height`: the
+   * ground is made of the part of the sphere lower than that below its center, and the larger the
+   * radius, the wider the ground. Default `100`.
    */
   radius?: number;
   /** How finely the sphere is divided; higher is smoother at the edge of the ground. Default `128`. */
@@ -55,10 +58,17 @@ export interface IGroundProjectedSky3dComponent<
   /** The panorama. */
   texture: VTypeDoc['texture'];
 
-  /** How high the panorama's camera was above its ground, in meters - see `GroundProjectedSky3dOptions.height`. */
+  /**
+   * How high the panorama's camera was above its ground, in meters - see
+   * `GroundProjectedSky3dOptions.height`. Setting it to `radius / 1.5` or more throws: raise
+   * {@link radius} first.
+   */
   height: number;
 
-  /** Radius of the sphere, in meters - see `GroundProjectedSky3dOptions.radius`. */
+  /**
+   * Radius of the sphere, in meters - see `GroundProjectedSky3dOptions.radius`. Setting it to
+   * `1.5 * height` or less throws: lower {@link height} first.
+   */
   radius: number;
 
   /**
@@ -79,8 +89,15 @@ export const DEFAULT_GROUND_PROJECTED_SKY_RADIUS = 100;
 export const DEFAULT_GROUND_PROJECTED_SKY_RESOLUTION = 128;
 
 /**
+ * How many times `height` a ground-projected sky's `radius` has to exceed: the ground bends into the
+ * sphere from `1.5 * height` below the sphere's center, so a smaller sphere has no ground at all.
+ */
+export const GROUND_PROJECTED_SKY_MIN_RADIUS_PER_HEIGHT = 1.5;
+
+/**
  * Fills in the defaults of `options` and checks them, so every adapter agrees on both: throws when
- * `height`, `radius` or `resolution` is not a positive finite number.
+ * `height`, `radius` or `resolution` is not a positive finite number, or when `radius` is not more
+ * than `1.5 * height`.
  */
 export function resolveGroundProjectedSky3dOptions<Tex>(
   options: GroundProjectedSky3dOptions<Tex>,
@@ -94,6 +111,7 @@ export function resolveGroundProjectedSky3dOptions<Tex>(
   for (const key of ['height', 'radius', 'resolution'] as const) {
     assertGroundProjectedSkySize(key, resolved[key]);
   }
+  assertGroundProjectedSkyShape(resolved.height, resolved.radius);
   return resolved;
 }
 
@@ -101,5 +119,18 @@ export function resolveGroundProjectedSky3dOptions<Tex>(
 export function assertGroundProjectedSkySize(key: string, value: number): void {
   if (!(typeof value === 'number' && value > 0 && Number.isFinite(value))) {
     throw new Error(`Ground-projected sky: "${key}" must be a positive number, got ${value}`);
+  }
+}
+
+/**
+ * Throws unless `radius` is more than `1.5 * height` (see
+ * {@link GROUND_PROJECTED_SKY_MIN_RADIUS_PER_HEIGHT}) - for an adapter's `height`/`radius` setters,
+ * with the other value as it stands.
+ */
+export function assertGroundProjectedSkyShape(height: number, radius: number): void {
+  if (!(radius > GROUND_PROJECTED_SKY_MIN_RADIUS_PER_HEIGHT * height)) {
+    throw new Error(
+      `Ground-projected sky: "radius" (${radius}) must be more than ${GROUND_PROJECTED_SKY_MIN_RADIUS_PER_HEIGHT} * "height" (${height}), or the sphere has no ground`,
+    );
   }
 }

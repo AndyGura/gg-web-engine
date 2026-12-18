@@ -92,12 +92,27 @@ export type LoadResult<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTypeDocRe
   meta: GgMeta;
 };
 
+/** A deep copy of plain data (objects, arrays, primitives): what a JSON round trip gives, for a fraction of the time. */
+const clonePlainData = <T>(value: T): T => {
+  if (Array.isArray(value)) {
+    return value.map(clonePlainData) as T;
+  }
+  if (value !== null && typeof value === 'object') {
+    const copy: Record<string, unknown> = {};
+    for (const key in value) {
+      copy[key] = clonePlainData(value[key]);
+    }
+    return copy as T;
+  }
+  return value;
+};
+
 const cloneLoadResourcesResult = <TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTypeDocRepo>(
   loadResult: LoadResourcesResult<TypeDoc>,
 ) => ({
-  // the cached meta is parsed JSON: a JSON round trip copies it exactly, so one load changing its
-  // meta never shows in another
-  meta: JSON.parse(JSON.stringify(loadResult.meta)),
+  // the cached meta is parsed JSON: each load gets its own copy, so one load changing its meta never
+  // shows in another
+  meta: clonePlainData(loadResult.meta),
   resources: loadResult.resources.map(({ object3D, body }) => ({
     object3D: object3D && object3D.clone(),
     body: body && body.clone(),

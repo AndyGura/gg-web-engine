@@ -37,23 +37,28 @@ where one exists.
   radius })` (a display object, its position the point on the ground under the panorama's camera,
   `texture`/`height`/`radius` changeable later), `GroundProjectedSky3dEntity`,
   `world.addGroundProjectedSky(options, position)` and the `"GroundProjectedSky"` level class. It
-  faces the way the same panorama faces as the scene's background, is drawn before everything else
-  without writing depth (so it hides nothing), and works inside the farthest backdrop as well.
+  faces the way the same panorama faces as the scene's background and is colored like it (an sRGB
+  panorama is not tone-mapped, and follows the scene's `backgroundIntensity`), is drawn before
+  everything else without writing depth (so it hides nothing), and works inside the farthest
+  backdrop as well. `radius` must be more than `1.5 * height` - a smaller sphere has no ground.
 - core, three: 3D sprites - textured quads facing the camera. `factory.createSprite(options)` (a
   display object), `Sprite3dEntity` (standing on its own or following another entity at an
-  `offset`), `world.addSprite(options, { attachTo, offset })` and the `"Sprite"` level class. A
-  sprite is sized in meters or in canvas pixels (`sizeMode: 'screen'`, the same size at any
-  distance, optionally snapped to whole pixels), with an anchor, atlas region, tint, opacity, angle,
-  the particle blend modes, alpha test, depth test/write, fog, render order, camera-facing or
-  vertical billboarding, and a `depthBias` that draws it nearer the camera at the same place and
-  size on screen (a glow in front of its lamp). `onBeforeDraw` runs before every draw, per camera,
+  `offset`, hidden while that entity is out of the world), `world.addSprite(options, { attachTo,
+  offset })` and the `"Sprite"` level class. A sprite is sized in meters or in CSS pixels of the
+  canvas (`sizeMode: 'screen'`, the same size at any distance and resolution, measured within the
+  viewport being drawn, optionally snapped to whole device pixels), with an anchor, atlas region,
+  tint, opacity, angle, the particle blend modes, alpha test, depth test/write, fog, render order,
+  camera-facing or vertical billboarding, and a `depthBias` that draws it nearer the camera at the
+  same place and size on screen (a glow in front of its lamp), never nearer than the camera's near
+  plane. `onBeforeDraw` runs before every draw, per camera,
   and can change the sprite's size, color, opacity, angle and depth bias for that draw or leave it
   out - for glows that fade or grow with the angle they are seen at.
 - core, three: 3D sprite batches - many sprites of one texture in a single draw call.
   `factory.createSpriteBatch(options)`, `SpriteBatch3dEntity`, `world.addSpriteBatch(options)`;
   the batch owns its buffers (`sprites`, written with `setSprites`, `writeBatchSprite` or directly),
   each sprite with its own position, size, tint, opacity, angle, region, anchor and depth bias,
-  sorted back to front per camera unless `sort: false`, and an `onBeforeDraw` hook per camera.
+  sorted back to front per camera unless `sort: false` (again only when the sprites changed or the
+  camera moved), and an `onBeforeDraw` hook per camera.
 - core: `Line3`/`Line2` line segment types (`{ start, end }`) with `Ln3`/`Ln2` helpers in the
   style of `Pnt3`/`Pnt2`: the closest point on a segment or on the infinite line (`closestPoint`, and
   its parameter `t` with `closestParam`), the distance from a point (`dist`), a point along the
@@ -73,6 +78,11 @@ where one exists.
 
 ### Changed
 
+- core: a particle system (2D or 3D) following an entity (`attachTo`) is hidden and paused while
+  that entity is out of the world - removed, or not added yet - and carries on when it is back. It
+  kept emitting at the entity's last position and reading the pose of a removed (possibly disposed)
+  entity. To remove it together with the entity, make it the entity's child (`addChildren`). Its
+  `offset` can now be read and changed later, as a sprite's can.
 - three: upgraded `three` and `@types/three` (`0.186.1`/`0.186.0` → `0.187.0`).
 - pixi: upgraded `pixi.js` (`8.22.0` → `8.23.0`).
 - multiplayer: requires `firebase` `13.5.1` (was `12.19.0`). Migration: an app using the Firebase
@@ -106,6 +116,8 @@ where one exists.
   error; `dispose()` after the failure has nothing to destroy and doesn't throw.
 - core: the dev console's text can be selected on a page that sets `user-select: none` on its
   `body`, which made the console's output unselectable.
+- core: the debugger panel shows entity names containing quotes or HTML characters as written. Such
+  a name broke its row's markup, and markup in a name was rendered.
 - core: every `loadGgGlb`/`loadGgGlbResources` of a cached `.glb`/`.meta` pair gets its own copy of
   `meta`. All loads of one file shared the cached object, so a change one consumer made to its
   `meta` showed in every other load of that file.

@@ -78,7 +78,9 @@ export type Sprite3dOptions<Tex = unknown> = SpriteMaterial3dOptions<Tex> & {
   angle?: number;
   /**
    * Meters the sprite is drawn nearer the camera than it is, keeping its place and size on screen:
-   * a glow in a lamp stays in front of the lamp's housing, whatever the view angle. Default `0`.
+   * a glow in a lamp stays in front of the lamp's housing, whatever the view angle. It is never
+   * pulled nearer than the camera's near plane, so a camera closer than that still sees it.
+   * Default `0`.
    */
   depthBias?: number;
   /**
@@ -101,7 +103,11 @@ export type SpriteView = {
   readonly cameraDirection: Point3;
   /** Whether the camera is a perspective one (else an orthographic one). */
   readonly perspective: boolean;
-  /** The drawing area in pixels of the renderer's canvas (its CSS size). */
+  /**
+   * The size of the area being drawn, in the pixels screen-sized sprites are measured in: the
+   * renderer's canvas in CSS pixels, whatever its resolution - or the part of it the renderer draws
+   * into, when an app draws a view into part of the canvas.
+   */
   readonly viewportSize: Point2;
   /**
    * Meters that one pixel covers at `depth` meters in front of the camera (along
@@ -169,7 +175,7 @@ export interface ISprite3dComponent<
   opacity: number;
   /** Turn in its own plane in radians, counter-clockwise as seen by the viewer. */
   angle: number;
-  /** Meters drawn nearer the camera, keeping its place and size on screen. */
+  /** Meters drawn nearer the camera (no nearer than its near plane), keeping its place and size on screen. */
   depthBias: number;
   /** Screen-sized sprites only: edges on whole pixels. */
   pixelSnap: boolean;

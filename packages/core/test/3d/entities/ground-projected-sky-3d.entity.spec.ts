@@ -1,4 +1,5 @@
 import {
+  assertGroundProjectedSkyShape,
   Backdrop3dEntity,
   Entity3d,
   Frame3d,
@@ -54,6 +55,22 @@ describe('resolveGroundProjectedSky3dOptions', () => {
       `"${key}" must be a positive number`,
     );
   });
+
+  it('refuses a radius that is not more than 1.5 times the height, which leaves the sphere no ground', () => {
+    expect(() => resolveGroundProjectedSky3dOptions({ texture: 't', height: 10, radius: 15 })).toThrow(
+      '"radius" (15) must be more than 1.5 * "height" (10)',
+    );
+    expect(() => resolveGroundProjectedSky3dOptions({ texture: 't', height: 70 })).toThrow('"radius" (100)');
+    expect(resolveGroundProjectedSky3dOptions({ texture: 't', height: 10, radius: 15.01 }).radius).toBe(15.01);
+  });
+});
+
+describe('assertGroundProjectedSkyShape', () => {
+  it('checks a radius against the height as it stands, for setters', () => {
+    expect(() => assertGroundProjectedSkyShape(1.7, 100)).not.toThrow();
+    expect(() => assertGroundProjectedSkyShape(1.7, 2.55)).toThrow('must be more than 1.5');
+    expect(() => assertGroundProjectedSkyShape(1.7, NaN)).toThrow('must be more than 1.5');
+  });
 });
 
 describe('GroundProjectedSky3dEntity', () => {
@@ -64,6 +81,19 @@ describe('GroundProjectedSky3dEntity', () => {
     entity.rotation = yaw;
     expect(entity.sky.position).toEqual({ x: 1, y: 2, z: 3 });
     expect(entity.sky.rotation).toEqual(yaw);
+  });
+
+  it('starts where its sky already is, and a frame switch moves it from there', () => {
+    const sky = mockSky();
+    const yaw = Qtrn.fromEuler({ x: 0, y: 0, z: 1 });
+    sky.position = { x: 50, y: 0, z: 0 };
+    sky.rotation = yaw;
+    const entity = new GroundProjectedSky3dEntity(sky);
+    expect(entity.position).toEqual({ x: 50, y: 0, z: 0 });
+    expect(entity.rotation).toEqual(yaw);
+    entity.onFrameSwitch(new Frame3d({ x: -50, y: 0, z: 0 }, 0));
+    expect(entity.position.x).toBeCloseTo(0);
+    expect(entity.sky.position).toEqual(entity.position);
   });
 
   it('keeps its global place and facing over a frame switch', () => {

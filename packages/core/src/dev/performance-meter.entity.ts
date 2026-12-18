@@ -146,15 +146,19 @@ export class PerformanceMeterEntity extends IEntity {
     }
     const avg = (times: SampleTimes) => sumTimes(times) / this.maxSamples;
     const peak = (times: SampleTimes) => Math.max(0, ...times.values());
-    this._avgReport = { totalTime: avg(totalTimes), entries: this.reportEntries(ownTimes, avg) };
-    this._peakReport = { totalTime: peak(totalTimes), entries: this.reportEntries(ownTimes, peak) };
+    // one forest for both reports: only the measure applied to it differs
+    const roots = this._hierarchy ? buildForest(ownTimes) : null;
+    this._avgReport = { totalTime: avg(totalTimes), entries: this.reportEntries(ownTimes, roots, avg) };
+    this._peakReport = { totalTime: peak(totalTimes), entries: this.reportEntries(ownTimes, roots, peak) };
   }
 
+  /** The rows of one report: every measured key on its own, or the hierarchy view of `roots`. */
   private reportEntries(
     ownTimes: Map<MeasuredKey, SampleTimes>,
+    roots: MeterNode[] | null,
     measure: (times: SampleTimes) => number,
   ): PerformanceReportEntry[] {
-    if (!this._hierarchy) {
+    if (!roots) {
       const rows = Array.from(ownTimes.entries()).map(([key, times]) => ({
         label: label(key),
         value: measure(times),
@@ -162,34 +166,6 @@ export class PerformanceMeterEntity extends IEntity {
       }));
       return truncate(sortRows(rows), this.maxRows, 0).map(row => [row.label, row.value]);
     }
-
-    // build the forest of measured entities and their ancestors
-    const nodes = new Map<MeasuredKey, MeterNode>();
-    const roots: MeterNode[] = [];
-    const nodeOf = (key: MeasuredKey): MeterNode => {
-      let node = nodes.get(key);
-      if (!node) {
-        const ticks = key instanceof IEntity && key.tick$.observed;
-        node = { label: label(key), ticks, own: new Map(), times: new Map(), children: [], size: 0 };
-        nodes.set(key, node);
-        const parent = key instanceof IEntity ? key.parent : null;
-        (parent ? nodeOf(parent).children : roots).push(node);
-      }
-      return node;
-    };
-    for (const [key, times] of ownTimes) {
-      nodeOf(key).own = times;
-    }
-    const aggregate = (node: MeterNode) => {
-      addTimes(node.times, node.own);
-      node.size = 1;
-      for (const child of node.children) {
-        aggregate(child);
-        addTimes(node.times, child.times);
-        node.size += child.size;
-      }
-    };
-    roots.forEach(aggregate);
 
     const toRows = (items: MeterNode[], depth: number): ReportRow[] =>
       items.map(node => ({
@@ -262,4 +238,38 @@ const sumTimes = (times: SampleTimes) => {
   let sum = 0;
   for (const time of times.values()) sum += time;
   return sum;
+};
+
+/**
+ * The hierarchy view's forest: a node per measured entity and per ancestor of one, each with its
+ * own time and its whole subtree's.
+ */
+const buildForest = (ownTimes: Map<MeasuredKey, SampleTimes>): MeterNode[] => {
+  const nodes = new Map<MeasuredKey, MeterNode>();
+  const roots: MeterNode[] = [];
+  const nodeOf = (key: MeasuredKey): MeterNode => {
+    let node = nodes.get(key);
+    if (!node) {
+      const ticks = key instanceof IEntity && key.tick$.observed;
+      node = { label: label(key), ticks, own: new Map(), times: new Map(), children: [], size: 0 };
+      nodes.set(key, node);
+      const parent = key instanceof IEntity ? key.parent : null;
+      (parent ? nodeOf(parent).children : roots).push(node);
+    }
+    return node;
+  };
+  for (const [key, times] of ownTimes) {
+    nodeOf(key).own = times;
+  }
+  const aggregate = (node: MeterNode) => {
+    addTimes(node.times, node.own);
+    node.size = 1;
+    for (const child of node.children) {
+      aggregate(child);
+      addTimes(node.times, child.times);
+      node.size += child.size;
+    }
+  };
+  roots.forEach(aggregate);
+  return roots;
 };

@@ -1,4 +1,4 @@
-import { CanvasTexture, Raycaster, Scene, Vector3 } from 'three';
+import { CanvasTexture, LinearSRGBColorSpace, Raycaster, Scene, SRGBColorSpace, Vector3 } from 'three';
 import { ThreeFactory, ThreeGroundProjectedSkyComponent, ThreeProceduralSky } from '../../src';
 
 const panorama = () => new CanvasTexture(document.createElement('canvas'));
@@ -71,11 +71,41 @@ describe('ThreeGroundProjectedSkyComponent', () => {
     expect(sky.nativeSky.geometry.boundingBox!.max.z).toBeCloseTo(13);
   });
 
+  it('refuses a height or radius that would leave the sphere no ground, as it stands', () => {
+    const sky = new ThreeGroundProjectedSkyComponent({ texture: panorama(), height: 1, radius: 10, resolution: 8 });
+    expect(() => (sky.height = 7)).toThrow('must be more than 1.5');
+    expect(() => (sky.radius = 1.5)).toThrow('must be more than 1.5');
+    expect(sky.height).toBe(1);
+    expect(sky.radius).toBe(10);
+    // raising both: radius first
+    sky.radius = 20;
+    sky.height = 7;
+    expect(sky.skyOptions).toMatchObject({ height: 7, radius: 20 });
+  });
+
   it('swaps its panorama', () => {
     const sky = new ThreeGroundProjectedSkyComponent({ texture: panorama(), height: 1 });
     const other = panorama();
     sky.texture = other;
     expect(sky.nativeSky.material.map).toBe(other);
+  });
+
+  it('is colored as three.js colors the same texture as background: tone-mapped unless sRGB, scaled by backgroundIntensity', () => {
+    const srgb = panorama();
+    srgb.colorSpace = SRGBColorSpace;
+    const sky = new ThreeGroundProjectedSkyComponent({ texture: srgb, height: 1, resolution: 8 });
+    expect(sky.nativeSky.material.toneMapped).toBe(false);
+    const linear = panorama();
+    linear.colorSpace = LinearSRGBColorSpace;
+    const version = sky.nativeSky.material.version;
+    sky.texture = linear;
+    expect(sky.nativeSky.material.toneMapped).toBe(true);
+    expect(sky.nativeSky.material.version).toBeGreaterThan(version);
+    const scene = new Scene();
+    scene.backgroundIntensity = 0.5;
+    const mesh = sky.nativeSky;
+    mesh.onBeforeRender(null as any, scene, null as any, mesh.geometry, mesh.material, null as any);
+    expect(mesh.material.color.toArray()).toEqual([0.5, 0.5, 0.5]);
   });
 
   it('frees its geometry and material but not the panorama; a clone shares only the panorama', () => {

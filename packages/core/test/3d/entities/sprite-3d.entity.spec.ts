@@ -14,7 +14,8 @@ import {
 } from '../../../src';
 import { mock3DObject } from '../../mocks/object.mock';
 
-const mockSprite = (): ISprite3dComponent => ({ ...mock3DObject() }) as unknown as ISprite3dComponent;
+const mockSprite = (): ISprite3dComponent =>
+  ({ ...mock3DObject(), dispose: jest.fn() }) as unknown as ISprite3dComponent;
 const mockBatch = (): ISpriteBatch3dComponent => ({ ...mock3DObject() }) as unknown as ISpriteBatch3dComponent;
 
 async function makeWorld() {
@@ -76,10 +77,52 @@ describe('Sprite3dEntity', () => {
     expect(entity.sprite.visible).toBe(true);
   });
 
+  it('is hidden while the entity it follows is out of the world, and follows it again when it is back', async () => {
+    const { world } = await makeWorld();
+    const target = new Entity3d({});
+    world.addEntity(target);
+    const entity = world.addSprite({}, { attachTo: target });
+    entity.tick$.next([0, 16]);
+    expect(entity.sprite.visible).toBe(true);
+    world.removeEntity(target);
+    target.position = { x: 5, y: 0, z: 0 };
+    entity.tick$.next([16, 16]);
+    expect(entity.sprite.visible).toBe(false);
+    // a removed (maybe disposed) entity's pose is not read
+    expect(entity.position).toEqual({ x: 0, y: 0, z: 0 });
+    world.addEntity(target);
+    entity.tick$.next([32, 16]);
+    expect(entity.sprite.visible).toBe(true);
+    expect(entity.position).toEqual({ x: 5, y: 0, z: 0 });
+    // hidden with its parent all the same, and shown again by detaching from an absent target
+    entity.visible = false;
+    expect(entity.sprite.visible).toBe(false);
+    entity.visible = true;
+    world.removeEntity(target);
+    entity.tick$.next([48, 16]);
+    expect(entity.sprite.visible).toBe(false);
+    entity.detach();
+    expect(entity.sprite.visible).toBe(true);
+  });
+
+  it('is removed and disposed with the entity it follows when made its child', async () => {
+    const { world } = await makeWorld();
+    const target = new Entity3d({});
+    world.addEntity(target);
+    const entity = world.addSprite({}, { attachTo: target });
+    target.addChildren(entity);
+    expect(entity.world).toBe(world);
+    world.removeEntity(target, true);
+    expect(entity.world).toBeNull();
+    expect(entity.disposed).toBe(true);
+    expect(entity.sprite.dispose).toHaveBeenCalled();
+  });
+
   it('is created and added by Gg3dWorld.addSprite', async () => {
     const { world, factory } = await makeWorld();
     const target = new Entity3d({});
     target.position = { x: 3, y: 0, z: 0 };
+    world.addEntity(target);
     const entity = world.addSprite({ size: 2 }, { attachTo: target, offset: { x: 0, y: 0, z: 1 } });
     expect(factory.createSprite).toHaveBeenCalledWith({ size: 2 });
     expect(entity.world).toBe(world);

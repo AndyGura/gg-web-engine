@@ -6,14 +6,22 @@ import {
   SpriteMaterial3dOptions,
   SpriteRegion,
   UniqueResources3d,
+  writeTintRgba,
 } from '@gg-web-engine/core';
 import { BufferGeometry, Camera, Mesh, ShaderMaterial, Texture, Vector3, WebGLRenderer } from 'three';
 import { ThreeDisplayObjectComponent } from './three-display-object.component';
 import { ThreeVisualTypeDocRepo } from '../types';
-import { createSpriteQuadGeometry, createThreeSpriteMaterial, setSpriteMaterialTexture } from './three-sprite-shader';
+import {
+  createSpriteQuadGeometry,
+  createThreeSpriteMaterial,
+  setSpriteDrawUniforms,
+  setSpriteMaterialTexture,
+} from './three-sprite-shader';
 import { ThreeSpriteView } from './three-sprite-view';
 
 const FULL_REGION: SpriteRegion = { x: 0, y: 0, width: 1, height: 1 };
+/** Scratch space for the tint uniform. */
+const TINT = new Float32Array(4);
 
 /**
  * The three.js `ISprite3dComponent`: a `Mesh` of a unit quad with the material
@@ -192,7 +200,7 @@ export class ThreeSpriteComponent
   private beforeRender(renderer: WebGLRenderer, camera: Camera): void {
     const uniforms = this.nativeMaterial.uniforms;
     uniforms.uFlipY.value = this.texture?.flipY === false ? 0 : 1;
-    renderer.getSize(uniforms.uViewport.value);
+    setSpriteDrawUniforms(uniforms, camera, renderer);
     let size = this._size;
     let color = this._color;
     let opacity = this._opacity;
@@ -224,12 +232,8 @@ export class ThreeSpriteComponent
   private writeUniforms(size: Point2, color: number, opacity: number, angle: number, depthBias: number): void {
     const uniforms = this.nativeMaterial.uniforms;
     uniforms.particleSize.value.set(size.x, size.y);
-    uniforms.particleColor.value.set(
-      ((color >> 16) & 0xff) / 255,
-      ((color >> 8) & 0xff) / 255,
-      (color & 0xff) / 255,
-      opacity,
-    );
+    writeTintRgba(TINT, 0, color, opacity);
+    uniforms.particleColor.value.fromArray(TINT);
     uniforms.particleRotation.value = angle;
     uniforms.particleDepthBias.value = depthBias;
     uniforms.particleAnchor.value.set(this._anchor.x, this._anchor.y);

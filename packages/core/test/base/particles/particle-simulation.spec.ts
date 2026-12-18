@@ -7,6 +7,7 @@ import {
   Point2,
   Point3,
   sortParticlesBackToFront,
+  writeTintRgba,
 } from '../../../src';
 
 const sim3 = (options: ParticleSimulationOptions<Point3> = {}, capacity = 8) =>
@@ -497,6 +498,18 @@ describe('ParticleSimulation', () => {
     expect(s.count).toBe(0);
     s.step(0.1);
     expect(s.count).toBe(2);
+  });
+});
+
+describe('writeTintRgba', () => {
+  it('writes a 0xRRGGBB tint as sRGB floats and the opacity as given, at an offset', () => {
+    const target = new Float32Array(8);
+    writeTintRgba(target, 4, 0xff8000, 0.25);
+    expect(Array.from(target.subarray(0, 4))).toEqual([0, 0, 0, 0]);
+    expect(target[4]).toBe(1);
+    expect(target[5]).toBeCloseTo(128 / 255);
+    expect(target[6]).toBe(0);
+    expect(target[7]).toBe(0.25);
   });
 });
 

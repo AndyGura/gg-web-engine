@@ -4,6 +4,7 @@ import {
   Blending,
   BufferAttribute,
   BufferGeometry,
+  Camera,
   InstancedBufferGeometry,
   MultiplyBlending,
   NormalBlending,
@@ -15,6 +16,7 @@ import {
   Vector2,
   Vector3,
   Vector4,
+  WebGLRenderer,
 } from 'three';
 
 // The shaders every camera-facing quad of this adapter is drawn with: particle systems, sprite
@@ -46,11 +48,13 @@ export const THREE_PARTICLE_VERTEX_HOOKS = {
  * define, turning around world `Z` only). Passes `vUv` (the atlas region, `particleUv`, flipped for
  * the texture's `flipY` through the `uFlipY` uniform), `vColor` (`particleColor`: sRGB tint and
  * opacity) and `vExtra` (`particleExtra`) on, and supports fog. Defines switch the sprite features
- * on: `GG_SCREEN_SIZE` (`particleSize` in pixels of `uViewport`, always camera-facing),
- * `GG_PIXEL_SNAP` (with it: the sprite's edges on whole pixels), `GG_DEPTH_BIAS` (`particleDepthBias`
- * meters nearer the camera, same place and size on screen) and `GG_SINGLE_SPRITE` (the `particle*`
- * values are uniforms instead of instance attributes). Extend it with
- * `extendThreeParticleVertexShader` rather than by editing its text.
+ * on: `GG_SCREEN_SIZE` (`particleSize` in pixels of the renderer's size - CSS pixels of its canvas
+ * -, `uPixelRatio` drawing-buffer pixels each, within the viewport being drawn, `uViewport`
+ * drawing-buffer pixels large; always camera-facing), `GG_PIXEL_SNAP` (with it: the sprite's edges
+ * on whole drawing-buffer pixels), `GG_DEPTH_BIAS` (`particleDepthBias` meters nearer the camera,
+ * same place and size on screen, but never nearer than the camera's near plane, `uCameraNear`) and
+ * `GG_SINGLE_SPRITE` (the `particle*` values are uniforms instead of instance attributes). Extend it
+ * with `extendThreeParticleVertexShader` rather than by editing its text.
  */
 export const THREE_PARTICLE_VERTEX_SHADER = /* glsl */ `
 #include <fog_pars_vertex>
@@ -80,18 +84,25 @@ attribute float particleDepthBias;
 uniform float uFlipY;
 #ifdef GG_SCREEN_SIZE
 uniform vec2 uViewport;
+uniform float uPixelRatio;
 #endif
 varying vec2 vUv;
 varying vec4 vColor;
 varying vec4 vExtra;
 #ifdef GG_DEPTH_BIAS
+uniform float uCameraNear;
 // a view-space point moved so that what is at view depth \`depth\` comes \`bias\` nearer the camera, in
 // the same place on screen: scaled towards the camera (perspective), or along the view axis
+// (orthographic) - no nearer than just beyond the near plane, where it would be clipped, and never
+// farther than it is for that
 vec3 ggDepthBias(vec3 p, float depth, float bias) {
+  // the near plane's depth, a hair farther (an orthographic camera's near may be 0 or negative)
+  float nearest = uCameraNear + abs(uCameraNear) * 0.001 + 1e-5;
+  float biased = max(depth - bias, min(depth, nearest));
   if (projectionMatrix[2][3] == -1.0) {
-    return depth > 0.0 ? p * (max(depth - bias, 0.0) / depth) : p;
+    return depth > 0.0 ? p * (biased / depth) : p;
   }
-  return p + vec3(0.0, 0.0, bias);
+  return p + vec3(0.0, 0.0, depth - biased);
 }
 #endif
 ${THREE_PARTICLE_VERTEX_HOOKS.declarations}
@@ -107,11 +118,12 @@ void main() {
   mvPosition.xyz = ggDepthBias(mvPosition.xyz, -mvPosition.z, particleDepthBias);
   #endif
   gl_Position = projectionMatrix * mvPosition;
-  vec2 pixelOffset = corner;
+  // the corner in drawing-buffer pixels
+  vec2 pixelOffset = corner * uPixelRatio;
   #ifdef GG_PIXEL_SNAP
-  // the unturned sprite's top-left corner (pixels, y up) rounded to a whole pixel
+  // the unturned sprite's top-left corner (drawing-buffer pixels, y up) rounded to a whole pixel
   vec2 anchorPixel = (gl_Position.xy / gl_Position.w * 0.5 + 0.5) * uViewport;
-  vec2 topLeft = anchorPixel + vec2(-particleAnchor.x, particleAnchor.y) * particleSize;
+  vec2 topLeft = anchorPixel + vec2(-particleAnchor.x, particleAnchor.y) * particleSize * uPixelRatio;
   pixelOffset += floor(topLeft + 0.5) - topLeft;
   #endif
   gl_Position.xy += pixelOffset * 2.0 / uViewport * gl_Position.w;
@@ -277,7 +289,8 @@ export type ThreeSpriteMaterialOptions = SpriteMaterial3dOptions<Texture> & {
  * The built-in material of particles and sprites for `options`: a `ShaderMaterial` with the shaders
  * above, the blend mode as three.js blending with `premultipliedAlpha` (the shader outputs
  * premultiplied color), `transparent`, depth test/write and fog from the options. A single sprite's
- * material has its `particle*` uniforms, a screen-sized one `uViewport`.
+ * material has its `particle*` uniforms; every one has `uViewport`/`uPixelRatio` and `uCameraNear`,
+ * set per draw by `setSpriteDrawUniforms`.
  */
 export function createThreeSpriteMaterial(options: ThreeSpriteMaterialOptions): ShaderMaterial {
   const blending = options.blending ?? 'normal';
@@ -312,7 +325,13 @@ export function createThreeSpriteMaterial(options: ThreeSpriteMaterialOptions): 
   // `null`), so the map uniform is assigned outside the merge to keep the app's own texture object.
   const uniforms = UniformsUtils.merge([
     UniformsLib.fog,
-    { uFlipY: { value: 1 }, uAlphaTest: { value: options.alphaTest ?? 0 }, uViewport: { value: new Vector2(1, 1) } },
+    {
+      uFlipY: { value: 1 },
+      uAlphaTest: { value: options.alphaTest ?? 0 },
+      uViewport: { value: new Vector2(1, 1) },
+      uPixelRatio: { value: 1 },
+      uCameraNear: { value: 0 },
+    },
   ]);
   uniforms.map = { value: options.texture ?? null };
   if (options.single) {
@@ -340,6 +359,33 @@ export function createThreeSpriteMaterial(options: ThreeSpriteMaterialOptions): 
     depthWrite: options.depthWrite ?? false,
     fog: options.fog ?? true,
   });
+}
+
+const currentViewport = new Vector4();
+
+/**
+ * Writes what a draw by `renderer` with `camera` changes in a sprite material's uniforms (any one
+ * `createThreeSpriteMaterial` built, or a material without them): `uViewport`, the viewport being
+ * drawn in drawing-buffer pixels (also inside a render target or a `setViewport` region),
+ * `uPixelRatio`, the renderer's pixel ratio, and `uCameraNear`, the camera's near plane. Call it
+ * right before the draw: the viewport is the renderer's current one.
+ */
+export function setSpriteDrawUniforms(
+  uniforms: ShaderMaterial['uniforms'] | undefined,
+  camera: Camera,
+  renderer: WebGLRenderer | null,
+): void {
+  if (!uniforms) {
+    return;
+  }
+  if (renderer && uniforms.uViewport) {
+    renderer.getCurrentViewport(currentViewport);
+    uniforms.uViewport.value.set(currentViewport.z || 1, currentViewport.w || 1);
+    uniforms.uPixelRatio.value = renderer.getPixelRatio();
+  }
+  if (uniforms.uCameraNear) {
+    uniforms.uCameraNear.value = (camera as Camera & { near?: number }).near ?? 0;
+  }
 }
 
 /** Turns a material's `GG_USE_MAP` define on or off for `texture` (a texture swapped at runtime). */

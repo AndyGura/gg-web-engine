@@ -4,12 +4,14 @@ import { Gg3dWorldTypeDocVPatch, VisualTypeDocRepo3D } from '../gg-3d-world';
 import { IRenderable3dEntity } from './i-renderable-3d.entity';
 import { IFrameSwitchable, switchPoseFrame } from '../interfaces/i-frame-switchable';
 import { Frame3d } from '../models/frame-3d';
+import { Attachment } from '../../base/entities/attachment';
 
 /** Where a `Sprite3dEntity` is: on its own, or following another entity. */
 export type Sprite3dPlacement = {
   /**
    * Something to follow (any entity, or anything with a `position` and `rotation`): the sprite sits
    * at `offset` in its frame, re-read on every tick. Can be changed later with `attachTo()`/`detach()`.
+   * While it is an entity outside any world (removed, or not added yet), the sprite is hidden.
    */
   attachTo?: IPositionable3d | null;
   /** The sprite's position in the frame of `attachTo`. Default: its origin. */
@@ -22,6 +24,10 @@ export type Sprite3dPlacement = {
  * over a car, the glow of one of its lamps. It is shown and hidden with its parent entity, and
  * removing it removes the sprite. Create one with `Gg3dWorld.addSprite`, or construct it and add it
  * to a world (or to an entity, with `addChildren`, to dispose it with that entity).
+ *
+ * Following an entity doesn't tie the sprite's lifetime to it: while the target is outside any world
+ * (removed, or not added yet) the sprite is hidden, and it shows again when the target is back. Make
+ * the sprite a child of the entity it follows (`addChildren`) to have it removed and disposed with it.
  *
  * @example
  * ```ts
@@ -43,8 +49,11 @@ export class Sprite3dEntity<VTypeDoc extends VisualTypeDocRepo3D = VisualTypeDoc
   // target's final transform, and before the renderers draw it
   public readonly tickOrder = TickOrder.RENDERING - 10;
 
-  private _attachTo: IPositionable3d | null = null;
-  private _offset: Point3 = Pnt3.O;
+  private readonly attachment = new Attachment<Point3, Point4>(
+    Pnt3.O,
+    (position, rotation, offset) => Pnt3.add(position, Pnt3.rot(offset, rotation)),
+    () => this.updateVisibility(),
+  );
 
   private _position: Point3 = Pnt3.O;
   /** The sprite's position (with `attachTo`, where the target and offset put it at the last update). */
@@ -54,7 +63,7 @@ export class Sprite3dEntity<VTypeDoc extends VisualTypeDocRepo3D = VisualTypeDoc
 
   /** Moves the sprite. Ignored while attached (it follows the target then). */
   set position(value: Point3) {
-    if (this._attachTo) {
+    if (this.attachment.target) {
       return;
     }
     this._position = value;
@@ -72,7 +81,7 @@ export class Sprite3dEntity<VTypeDoc extends VisualTypeDocRepo3D = VisualTypeDoc
 
   /** Ignored while attached (it follows the target then). */
   set rotation(value: Point4) {
-    if (this._attachTo) {
+    if (this.attachment.target) {
       return;
     }
     this._rotation = value;
@@ -95,29 +104,28 @@ export class Sprite3dEntity<VTypeDoc extends VisualTypeDocRepo3D = VisualTypeDoc
 
   /** Makes the sprite follow `target` (an entity, or anything with a `position` and `rotation`), at `offset` in the target's frame. */
   public attachTo(target: IPositionable3d, offset: Point3 = Pnt3.O): void {
-    this._attachTo = target;
-    this._offset = offset;
+    this.attachment.attach(target, offset);
     this.syncAttachment();
   }
 
-  /** Stops following the target; the sprite stays where it was. */
+  /** Stops following the target; the sprite stays where it was (and is shown again, if hidden for it). */
   public detach(): void {
     this.syncAttachment();
-    this._attachTo = null;
+    this.attachment.detach();
   }
 
   /** What the sprite follows, if anything. */
   public get attachedTo(): IPositionable3d | null {
-    return this._attachTo;
+    return this.attachment.target;
   }
 
   /** The sprite's position in the frame of what it follows. */
   public get offset(): Point3 {
-    return this._offset;
+    return this.attachment.offset;
   }
 
   public set offset(value: Point3) {
-    this._offset = value;
+    this.attachment.offset = value;
     this.syncAttachment();
   }
 
@@ -132,19 +140,18 @@ export class Sprite3dEntity<VTypeDoc extends VisualTypeDocRepo3D = VisualTypeDoc
   }
 
   public updateVisibility(): void {
-    this.sprite.visible = this.worldVisible;
+    this.sprite.visible = this.worldVisible && !this.attachment.away;
     super.updateVisibility();
   }
 
   private syncAttachment(): void {
-    const target = this._attachTo;
-    if (!target) {
+    const pose = this.attachment.update();
+    if (!pose) {
       return;
     }
-    const rotation = target.rotation;
-    this._rotation = rotation;
-    this._position = Pnt3.add(target.position, Pnt3.rot(this._offset, rotation));
-    this.sprite.position = this._position;
-    this.sprite.rotation = rotation;
+    this._position = pose.position;
+    this._rotation = pose.rotation;
+    this.sprite.position = pose.position;
+    this.sprite.rotation = pose.rotation;
   }
 }

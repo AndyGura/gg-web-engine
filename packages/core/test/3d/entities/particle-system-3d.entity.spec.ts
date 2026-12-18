@@ -1,4 +1,5 @@
 import {
+  Entity3d,
   Gg3dWorld,
   IParticleSystem3dComponent,
   ParticleRenderBuffers,
@@ -108,6 +109,32 @@ describe('ParticleSystem3dEntity', () => {
     expect(drawn[1].y).toBeCloseTo(1);
     // the component itself stays at the origin in world space
     expect(system.position).toEqual({ x: 0, y: 0, z: 0 });
+  });
+
+  it('hides and pauses while the entity it follows is out of the world, and carries on when it is back', async () => {
+    const { world } = await makeWorld();
+    const target = new Entity3d({});
+    target.position = { x: 10, y: 0, z: 0 };
+    world.addEntity(target);
+    const entity = world.addParticleSystem({ capacity: 8 }, { lifetime: 10, attachTo: target, rate: 1 });
+    const system = entity.particleSystem as MockParticleSystem;
+    entity.emit(1, p => (p.velocity = { x: 1, y: 0, z: 0 }));
+    world.worldClock.step(500);
+    expect(drawnPositions(system)[0].x).toBeCloseTo(10.5);
+    world.removeEntity(target);
+    target.position = { x: 50, y: 0, z: 0 };
+    world.worldClock.step(2000);
+    expect(system.visible).toBe(false);
+    // nothing moved, aged or spawned, and the removed entity's pose was not read
+    expect(drawnPositions(system)[0].x).toBeCloseTo(10.5);
+    expect(entity.count).toBe(1);
+    expect(entity.position.x).toBeCloseTo(10);
+    world.addEntity(target);
+    world.worldClock.step(500);
+    expect(system.visible).toBe(true);
+    expect(entity.position.x).toBeCloseTo(50);
+    expect(drawnPositions(system)[0].x).toBeCloseTo(11);
+    expect(entity.count).toBe(2);
   });
 
   it('moves the component with the emitter in local space', async () => {

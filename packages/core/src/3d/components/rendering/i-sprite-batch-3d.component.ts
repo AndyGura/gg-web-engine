@@ -1,4 +1,4 @@
-import { createParticleRenderBuffers, ParticleRenderBuffers, Point2, Point3 } from '../../../base';
+import { createParticleRenderBuffers, ParticleRenderBuffers, Point2, Point3, writeTintRgba } from '../../../base';
 import { IDisplayObject3dComponent } from './i-display-object-3d.component';
 import { VisualTypeDocRepo3D } from '../../gg-3d-world';
 import { SpriteMaterial3dOptions, SpriteRegion, SpriteView } from './i-sprite-3d.component';
@@ -67,10 +67,7 @@ export function writeBatchSprite(buffers: SpriteBatchBuffers, index: number, spr
   buffers.position.set([sprite.position.x, sprite.position.y, sprite.position.z], index * 3);
   buffers.size.set(typeof size === 'number' ? [size, size] : [size.x, size.y], index * 2);
   buffers.rotation[index] = sprite.angle ?? 0;
-  buffers.color.set(
-    [((color >> 16) & 0xff) / 255, ((color >> 8) & 0xff) / 255, (color & 0xff) / 255, sprite.opacity ?? 1],
-    index * 4,
-  );
+  writeTintRgba(buffers.color, index * 4, color, sprite.opacity ?? 1);
   buffers.uv.set(region ? [region.x, region.y, region.width, region.height] : [0, 0, 1, 1], index * 4);
   buffers.anchor.set(anchor ? [anchor.x, anchor.y] : [0.5, 0.5], index * 2);
   buffers.depthBias[index] = sprite.depthBias ?? 0;
@@ -78,10 +75,12 @@ export function writeBatchSprite(buffers: SpriteBatchBuffers, index: number, spr
 
 /**
  * Called before a batch is drawn for a camera, with the view in the batch's own space (the space of
- * `sprites.position`: the world's, unless the batch was moved or turned) and the batch's sprites.
- * It may rewrite any of them, and `count`, for that draw: what it writes is drawn for this camera and
- * stays in the buffers. For glows faded by the angle they are seen at, or sized in pixels between a
- * least and a largest number of meters.
+ * `sprites.position`: the world's, unless the batch was moved, turned or scaled) and the batch's
+ * sprites. Depths measured there are in the batch's own units; `view.metersPerPixel` takes such a
+ * depth and answers in meters, the unit of sprite sizes and depth biases, which a batch's scale
+ * doesn't change. The hook may rewrite any sprite, and `count`, for that draw: what it writes is
+ * drawn for this camera and stays in the buffers. For glows faded by the angle they are seen at, or
+ * sized in pixels between a least and a largest number of meters.
  */
 export type SpriteBatchDrawHook = (view: SpriteView, sprites: SpriteBatchBuffers) => void;
 
