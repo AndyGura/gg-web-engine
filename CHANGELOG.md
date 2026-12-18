@@ -29,6 +29,8 @@ where one exists.
 
 ## [Unreleased]
 
+## [0.0.93] - 2026-12-18
+
 ### Added
 
 - core, three: reflection probes - dynamic reflections. `factory.createReflectionProbe({
@@ -2106,7 +2108,8 @@ tuning)`. `NetworkApplyContext.sinceReceivedMs` (optional): how long ago the sta
 
 First published version: `@gg-web-engine/core`, `three`, `pixi`, `ammo`, and `matter`.
 
-[Unreleased]: https://github.com/AndyGura/gg-web-engine/compare/0.0.92...HEAD
+[Unreleased]: https://github.com/AndyGura/gg-web-engine/compare/0.0.93...HEAD
+[0.0.93]: https://github.com/AndyGura/gg-web-engine/compare/0.0.92...0.0.93
 [0.0.92]: https://github.com/AndyGura/gg-web-engine/compare/0.0.91...0.0.92
 [0.0.91]: https://github.com/AndyGura/gg-web-engine/compare/0.0.90...0.0.91
 [0.0.90]: https://github.com/AndyGura/gg-web-engine/compare/0.0.89...0.0.90
