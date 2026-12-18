@@ -48,6 +48,12 @@ where one exists.
 
 ### Fixed
 
+- core: a renderer draws one frame while its world is paused when it is added to the world and
+  right after it takes a new size or resolution, so resizing the window under a pause menu no
+  longer leaves a blank or stretched canvas until the world resumes. Controlled by the new
+  `redrawWhenPaused` renderer option (true by default; also live on the renderer entity). Only an
+  active renderer draws. Covers every 2D and 3D renderer.
+
 - pixi: a `PixiRendererComponent` whose pixi `Application.init` fails errors `initialized$` with
   pixi's error, so `await firstValueFrom(renderer.initialized$)` rejects with it and the app can
   show the failure or retry with a new renderer. The failure was an unhandled promise rejection and

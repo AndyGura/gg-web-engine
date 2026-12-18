@@ -127,6 +127,12 @@ canvas size and pixel resolution; neither needs the renderer recreated to change
   first value the device resolution is used, so pass a `BehaviorSubject` to start at the setting's
   value.
 
+- `redrawWhenPaused` (true by default): a renderer draws on world ticks only, but while its world is
+  paused it still draws one frame when it is added to the world and right after each new size or
+  resolution (when the renderer is `active`), so a paused game keeps its picture across a window
+  resize or rotation - no app code needed for it. `renderer.redrawWhenPaused` changes it live; turn
+  it off for a renderer the app draws itself while paused.
+
 ```typescript
 const resolution$ = new BehaviorSubject(settings.hiRes ? devicePixelRatio : 1);
 world.addRenderer(camera, canvas, { forceResolution: resolution$ });

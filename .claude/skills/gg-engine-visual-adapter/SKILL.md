@@ -314,7 +314,10 @@ Every adapter component class then `implements I<Thing>Component<<Lib>VisualType
   subscribes to an observable `forceResolution` and calls it; the canvas's CSS size must not follow
   the resolution. A renderer whose native init is async defers it like `resizeRenderer`. `size`
   is resolved by `IRendererEntity` too (`'fullscreen'` through core's `viewportSize$`), so an
-  adapter only implements `resizeRenderer`.
+  adapter only implements `resizeRenderer`. While the world is paused (and the `redrawWhenPaused`
+  option is on), `IRendererEntity` calls `render()` once the renderer is added to the world and
+  right after `resizeRenderer`/`setResolution`, so both must apply the change synchronously (or
+  queue it ahead of a deferred `render()`, as an async-init renderer does).
 - **Physics debug view** (optional but expected for parity with `three`/`pixi`): renders
   wireframes/bounds for the physics world's `children`, toggled via the dev console/debugger UI in
   `packages/core/src/dev/`.

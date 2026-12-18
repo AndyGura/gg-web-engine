@@ -1990,7 +1990,14 @@ Pitfalls met building it:
 into `resizeRenderer` calls and an observable `forceResolution` into `setResolution` calls (values
 that are not a positive finite number are dropped, repeats skipped), both ended by `_onRemoved$`,
 so an adapter only implements the two methods and an entity removed and added again subscribes
-afresh. `'fullscreen'` and the function form follow `viewportSize$()`
+afresh. After each applied size or resolution, and once at the end of `onSpawned`,
+`redrawIfPaused()` calls `renderer.render()` when the `redrawWhenPaused` renderer option (true by
+default, proxied live by the entity's `redrawWhenPaused` accessor) is on, the entity is `active` and
+its world `isPaused`: a renderer draws on ticks only and a canvas resize clears it, so a paused
+world would otherwise show a blank or stretched canvas. It draws synchronously, relying on both
+adapter methods applying the change at once (pixi queues a pre-init resize and render in order).
+The calls made while spawning draw nothing, since `world` is only set by `super.onSpawned`; the
+call after it draws the size and resolution applied then. `'fullscreen'` and the function form follow `viewportSize$()`
 (`base/components/rendering/viewport.ts`): `measureViewport()` reads `window.visualViewport` times
 its `scale` (a pinch zoom must not shrink the canvas) and falls back to `innerWidth`/`innerHeight`
 where it is missing - jsdom has none, and a spec stubs one with an `EventTarget` carrying

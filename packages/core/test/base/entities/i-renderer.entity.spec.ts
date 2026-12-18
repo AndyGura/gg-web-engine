@@ -17,6 +17,8 @@ class TestRendererComponent extends IRendererComponent<any, any> {
   physicsDebugViewActive = false;
   readonly sizes: Point2[] = [];
   readonly resolutions: number[] = [];
+  /** What the renderer was set to when it drew each frame. */
+  readonly renders: { size: Point2 | undefined; resolution: number | undefined }[] = [];
 
   constructor(options: Partial<RendererOptions> = {}) {
     super({} as any, undefined, options);
@@ -34,7 +36,12 @@ class TestRendererComponent extends IRendererComponent<any, any> {
     this.sizes.push(newSize);
   }
 
-  render(): void {}
+  render(): void {
+    this.renders.push({
+      size: this.sizes[this.sizes.length - 1],
+      resolution: this.resolutions[this.resolutions.length - 1],
+    });
+  }
   addToWorld(): void {}
   removeFromWorld(): void {}
   dispose(): void {}
@@ -169,6 +176,98 @@ describe('IRendererEntity', () => {
       const component = new TestRendererComponent({ size: page => ({ x: page.x / 2, y: page.y / 2 }) });
       world.addEntity(new TestRendererEntity(component));
       expect(component.sizes).toEqual([{ x: 400, y: 300 }]);
+    });
+  });
+
+  describe('redrawWhenPaused', () => {
+    function pausedWorldWith(options: Partial<RendererOptions>) {
+      const component = new TestRendererComponent(options);
+      const renderer = new TestRendererEntity(component);
+      world.addEntity(renderer);
+      world.worldClock.start();
+      world.pauseWorld();
+      return { component, renderer };
+    }
+
+    it('draws once after each new size, at that size', () => {
+      const size$ = new BehaviorSubject<Point2>({ x: 100, y: 50 });
+      const { component } = pausedWorldWith({ size: size$ });
+      expect(component.renders).toEqual([]);
+
+      size$.next({ x: 200, y: 100 });
+      size$.next({ x: 200, y: 100 }); // a repeat is not applied, so not drawn either
+      expect(component.renders).toEqual([{ size: { x: 200, y: 100 }, resolution: undefined }]);
+    });
+
+    it('draws once after each new resolution, at that resolution', () => {
+      const resolution$ = new BehaviorSubject(2);
+      const { component } = pausedWorldWith({ size: { x: 100, y: 50 }, forceResolution: resolution$ });
+      resolution$.next(1);
+      expect(component.renders).toEqual([{ size: { x: 100, y: 50 }, resolution: 1 }]);
+    });
+
+    it('draws a viewport resize of a fullscreen renderer', () => {
+      const { component } = pausedWorldWith({ size: 'fullscreen' });
+      setWindowSize(1024, 768);
+      window.dispatchEvent(new Event('resize'));
+      jest.advanceTimersByTime(100);
+      expect(component.renders).toEqual([{ size: { x: 1024, y: 768 }, resolution: undefined }]);
+    });
+
+    it('does not draw while the world runs, or for an inactive renderer', () => {
+      const size$ = new BehaviorSubject<Point2>({ x: 100, y: 50 });
+      const { component, renderer } = pausedWorldWith({ size: size$ });
+      world.resumeWorld();
+      size$.next({ x: 200, y: 100 });
+      world.pauseWorld();
+      renderer.active = false;
+      size$.next({ x: 300, y: 150 });
+      expect(component.sizes).toHaveLength(3);
+      expect(component.renders).toEqual([]);
+    });
+
+    it('draws once when added to a paused world, at the size and resolution it took', () => {
+      world.worldClock.start();
+      world.pauseWorld();
+      const component = new TestRendererComponent({ size: { x: 100, y: 50 }, forceResolution: new BehaviorSubject(2) });
+      world.addEntity(new TestRendererEntity(component));
+      expect(component.renders).toEqual([{ size: { x: 100, y: 50 }, resolution: 2 }]);
+    });
+
+    it('does not draw when added to a running world', () => {
+      world.worldClock.start();
+      const component = new TestRendererComponent({ size: { x: 100, y: 50 } });
+      world.addEntity(new TestRendererEntity(component));
+      expect(component.renders).toEqual([]);
+    });
+
+    it('draws nothing with redrawWhenPaused off', () => {
+      world.worldClock.start();
+      world.pauseWorld();
+      const size$ = new BehaviorSubject<Point2>({ x: 100, y: 50 });
+      const resolution$ = new BehaviorSubject(2);
+      const component = new TestRendererComponent({
+        size: size$,
+        forceResolution: resolution$,
+        redrawWhenPaused: false,
+      });
+      world.addEntity(new TestRendererEntity(component));
+      size$.next({ x: 200, y: 100 });
+      resolution$.next(1);
+      expect(component.renders).toEqual([]);
+    });
+
+    it('follows redrawWhenPaused changed on the entity', () => {
+      const size$ = new BehaviorSubject<Point2>({ x: 100, y: 50 });
+      const { component, renderer } = pausedWorldWith({ size: size$ });
+      expect(renderer.redrawWhenPaused).toBe(true);
+      renderer.redrawWhenPaused = false;
+      expect(renderer.rendererOptions.redrawWhenPaused).toBe(false);
+      size$.next({ x: 200, y: 100 });
+      expect(component.renders).toEqual([]);
+      renderer.redrawWhenPaused = true;
+      size$.next({ x: 300, y: 150 });
+      expect(component.renders).toEqual([{ size: { x: 300, y: 150 }, resolution: undefined }]);
     });
   });
 });
