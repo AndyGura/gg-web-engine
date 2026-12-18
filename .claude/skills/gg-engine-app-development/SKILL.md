@@ -1232,7 +1232,8 @@ handy for a cheat-code hotkey).
 
 Per-world, registered by the base `GgWorld` (so identical for `Gg2dWorld`/`Gg3dWorld`):
 `timescale [float]`, `fps_limit [int]`, `renderers`, `debug_view [0|1] [rendererName]` (physics
-wireframe overlay), `performance [avg|peak] [sampleCount]`, and three **generic, dimension-agnostic
+wireframe overlay), `performance [avg|peak] [sampleCount] [hierarchy]` (`hierarchy` groups
+entities by parent, so the cost of many small entities under one group adds up to one row), and three **generic, dimension-agnostic
 entity commands that need no game-rules knowledge**:
 
 - `entities [nameFilter?]` — list every entity's name and class in the selected world (`children`

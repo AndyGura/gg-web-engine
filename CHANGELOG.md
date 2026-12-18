@@ -38,6 +38,15 @@ where one exists.
 - rapier3d: the `PLANE` shape, as a Rapier half-space facing the body's `+Z`. A `PLANE` body (a
   primitive, a level-JSON `Primitive`, the `spawn` console command) no longer throws on Rapier 3D,
   and `SurfaceFollowingEntity`, which is built on planes, now runs on it too.
+- core: a "Hierarchy" checkbox in the debugger panel's performance distribution (and a `hierarchy`
+  argument to the `performance` console command, `PerformanceMeterEntity.hierarchy` in code)
+  groups entities by parent. Each row is an entity with everything nested under it (`name [N]`),
+  and the heaviest groups expand into indented rows of their children while there is room. In a
+  scene with hundreds of entities, the cost of the many small ones no longer disappears into
+  "Rest".
+- core: a Pause button in the debugger panel's performance distribution freezes the measurements
+  so they can be read (`PerformanceMeterEntity.paused` in code). Average/Peak and Hierarchy
+  can still be switched while paused; they regroup the same frozen frames.
 
 ### Changed
 
@@ -52,6 +61,11 @@ where one exists.
 
 ### Fixed
 
+- core: the performance distribution's "Rest" row no longer counts one entity that is also shown
+  on a row of its own.
+- core: the debugger panel's performance distribution no longer goes blank when another control
+  of the panel changes while the numbers stand still (e.g. the time scale changed with the world
+  paused).
 - core: a renderer draws one frame while its world is paused when it is added to the world and
   right after it takes a new size or resolution, so resizing the window under a pause menu no
   longer leaves a blank or stretched canvas until the world resumes. Controlled by the new

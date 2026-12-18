@@ -1,0 +1,48 @@
+import { GgDebuggerUI, GgWorld, IEntity, PerformanceMeterEntity, TickOrder } from '../../src';
+import { MockWorld } from '../mocks/world.mock';
+
+class BusyEntity extends IEntity {
+  readonly tickOrder: TickOrder = TickOrder.OBJECTS_BINDING;
+
+  constructor(name: string) {
+    super();
+    this.name = name;
+    this.tick$.subscribe(() => {});
+  }
+}
+
+describe('GgDebuggerUI', () => {
+  let world: GgWorld<any, any>;
+  let ui: GgDebuggerUI;
+
+  const tick = () => (world.worldClock as any)._tick$.next([0, 16]);
+  const animationFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+  const statRows = () => document.querySelectorAll('#perf_stats_container progress').length;
+
+  beforeEach(async () => {
+    world = new MockWorld();
+    await world.init();
+    ui = new GgDebuggerUI();
+  });
+
+  afterEach(() => {
+    ui.setShowDebugControls(world, false);
+    world.dispose();
+  });
+
+  it('keeps the performance stats on screen when the meter is paused', async () => {
+    world.addEntity(new PerformanceMeterEntity());
+    world.addEntity(new BusyEntity('busy'));
+    tick();
+    ui.setShowDebugControls(world, true);
+    expect(statRows()).toBeGreaterThan(1);
+
+    // no tick between the click and the redraw: the paused meter's report stays the same object
+    (document.getElementById('perf_pause_button_id') as HTMLButtonElement).click();
+    await animationFrame();
+    await animationFrame();
+
+    expect(document.getElementById('perf_pause_button_id')!.textContent).toContain('Resume');
+    expect(statRows()).toBeGreaterThan(1);
+  });
+});
