@@ -371,7 +371,9 @@ Status
   the scene around a point into a cube every frame (`facesPerFrame` faces at a time), optionally
   following an entity, and its targets' PBR materials reflect it with the targets left out of the
   capture - so a car reflecting the city it drives through needs no raw three.js `CubeCamera`.
-  Implemented by three.js.
+  Implemented by three.js. Not done: leaving chosen objects out of a probe's capture. A probe
+  captures every render layer, and its inherited `enableRenderLayer`/`disableRenderLayer` don't
+  choose what it captures; they should, as on a camera (every layer by default).
 - ✅ Cross-adapter contract tests (2026-10-15): `packages/core/test/contract/` holds one suite per
   dimension for physics (`describePhysics3dContract`/`describePhysics2dContract`) and one for
   rendering (`describeVisual3dContract`/`describeVisual2dContract`), and every adapter runs its
