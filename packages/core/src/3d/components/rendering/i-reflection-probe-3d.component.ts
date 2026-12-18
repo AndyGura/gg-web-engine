@@ -34,7 +34,7 @@ export type ReflectionProbe3dOptions = {
  * `IDisplayObject3dComponentFactory.createReflectionProbe`; it is added to a world in a
  * `ReflectionProbe3dEntity` (or with `Gg3dWorld.addReflectionProbe`), which can make it follow an
  * entity. Its position is where the cube is drawn from; its rotation is ignored (the cube is aligned
- * with the world's axes).
+ * with the world's axes). It captures every render layer, like a camera that leaves none out.
  *
  * Targets (`addTarget`) are display objects, e.g. a car's chassis: the lit (PBR, `'standart'`)
  * materials in them reflect the captured cube instead of the scene's environment map, and the

@@ -1387,7 +1387,8 @@ once the world moves (a car driving through a city). What to keep when changing 
   `addTarget`, never `environmentMap`, and leaves its targets out of its capture (a probe placed
   inside its car would otherwise capture the car from within). Using it as the whole scene's
   environment would relight everything lit by the environment every frame and feed the capture
-  into itself.
+  into itself. Everything else is captured on every render layer, as a default camera sees it -
+  an adapter's cube cameras must not narrow it to `MAIN_RENDER_LAYER`.
 - **Defaults and validation live in core** (`REFLECTION_PROBE_DEFAULTS`,
   `resolveReflectionProbe3dOptions` and the `assertReflectionProbe*` helpers for an adapter's
   setters): `resolution` and `facesPerFrame` (1 to 6) are whole numbers, `far` exceeds a positive

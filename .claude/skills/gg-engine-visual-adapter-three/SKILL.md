@@ -1,6 +1,6 @@
 ---
 name: gg-engine-visual-adapter-three
-description: Known, already-solved implementation pitfalls specific to packages/three (the three.js 3D rendering adapter) - Y-up-to-Z-up re-orientation of native primitives and sky textures, Object3D.traverse semantics for render layers and shadows, light target/HemisphereLight handling, resourceOwnership on clone, SkeletonUtils.clone for skinned meshes, the LoadGlbOptions.offset wrapper Group, decode-from-blob and prepare() paths, forceContextLoss on renderer dispose, the shared particle/sprite shader (single sprites' per-camera uniforms, depth bias clamped at the near plane, screen-pixel sizing and snapping per viewport and pixel ratio, cached batch sorting), the ground-projected sky's Z-up geometry, draw order and background-matched colors, the reflection probe's per-renderer capture in prepareFrame (faces in turn, targets hidden, shadow maps reused, PMREM refresh), and the jest setup needed for three's ESM-only build (babel-jest transform, moduleNameMapper to three.module.js, @babel peer pins). Use when fixing or extending packages/three itself, not when building a new rendering adapter from scratch (see gg-engine-visual-adapter for the general contract every adapter implements).
+description: Known, already-solved implementation pitfalls specific to packages/three (the three.js 3D rendering adapter) - Y-up-to-Z-up re-orientation of native primitives and sky textures, Object3D.traverse semantics for render layers and shadows, light target/HemisphereLight handling, resourceOwnership on clone, SkeletonUtils.clone for skinned meshes, the LoadGlbOptions.offset wrapper Group, decode-from-blob and prepare() paths, forceContextLoss on renderer dispose, the shared particle/sprite shader (single sprites' per-camera uniforms, depth bias clamped at the near plane, screen-pixel sizing and snapping per viewport and pixel ratio, cached batch sorting), the ground-projected sky's Z-up geometry, draw order and background-matched colors, the reflection probe's per-renderer capture in prepareFrame (faces in turn, every render layer, targets hidden, shadow maps reused, its own PMREM prefilter), and the jest setup needed for three's ESM-only build (babel-jest transform, moduleNameMapper to three.module.js, @babel peer pins). Use when fixing or extending packages/three itself, not when building a new rendering adapter from scratch (see gg-engine-visual-adapter for the general contract every adapter implements).
 ---
 
 # packages/three implementation notes
@@ -446,8 +446,9 @@ geometry is rebuilt (the old one disposed) when `height` or `radius` changes.
 ## Reflection probe
 
 `ThreeReflectionProbeComponent` is an empty `Group` (`nativeMesh`) marking where the cube is
-captured from; per `WebGLRenderer` it keeps a `CubeCamera` and a half-float `WebGLCubeRenderTarget`
-(no mipmaps), since a texture lives in one WebGL context. It joins its scene component in
+captured from; per `WebGLRenderer` it keeps a `CubeCamera`, a half-float `WebGLCubeRenderTarget`
+(no mipmaps), and a `PMREMGenerator` with the prefiltered target it fills, since a texture lives in
+one WebGL context. It joins its scene component in
 `addToWorld` (`ThreeSceneComponent.addReflectionProbe`, resolved with `resolveVisualScene`, so a probe
 in a backdrop captures the backdrop's scene) and leaves in `removeFromWorld`/`dispose`.
 
@@ -455,8 +456,9 @@ in a backdrop captures the backdrop's scene) and leaves in `removeFromWorld`/`di
   and for the same reason (a capture is a render; nesting one inside the frame's `render` call
   breaks three's state). The procedural sky's mesh and a baked background are in the scene by then,
   so the capture has the sky; `lendBackgroundTo` runs later, so backdrops aren't in the capture.
-  `releaseRenderer` frees that renderer's capture; a `webglcontextrestored` on its canvas makes the
-  next capture draw all six faces again.
+  `releaseRenderer` frees that renderer's capture (cube, prefiltered target and generator); a
+  `webglcontextrestored` on its canvas makes the next capture draw all six faces again and
+  prefilter with a new `PMREMGenerator`, into the same target.
 - **The faces are drawn by hand, not with `CubeCamera.update`**, which always draws all six:
   `facesPerFrame` faces in turn from `nextFace` (all six the first time per renderer), saving and
   restoring the render target, active face and mipmap level, `xr.enabled`, and clearing each face
@@ -465,18 +467,26 @@ in a backdrop captures the backdrop's scene) and leaves in `removeFromWorld`/`di
   the capture uses the previous frame's. The cube camera is kept out of the scene graph and placed at
   the probe's world position (`updateWorldMatrix(true, false)` first: in `prepareFrame` the scene's
   matrices are a frame old), never turned: the cube is sampled with world-space reflection vectors,
-  so no Z-up correction applies (unlike sky textures authored Y-up).
+  so no Z-up correction applies (unlike sky textures authored Y-up). Its six cameras get
+  `layers.enableAll()` like the engine's own cameras (`ThreeCameraComponent`): three.js's default
+  of layer 0 alone would leave out anything moved off the main layer, e.g. a first-person
+  character's own mesh on `SELF_VIEW_HIDDEN_RENDER_LAYER`.
 - **Targets are hidden through `nativeMesh.visible` during the capture** and restored to whatever
   they were. Materials are looked up on every capture (only `isMeshStandardMaterial` ones - PBR and
   `'standart'` primitives - the kinds `scene.environment` lights), so a target's `makeUnique` or a
   swapped model is followed; each material's own `envMap`/`envMapIntensity` is remembered the first
-  time and put back when no target uses it any more. After drawing, `texture.needsPMREMUpdate =
-  true`: three's `WebGLEnvironments` prefilters a render-target cube again (PMREM, for roughness)
-  only when its `pmremVersion` moved, lazily, the next time a material is drawn with it. That
-  prefiltering costs far more than drawing a face (measured in `3d/fly-city`: a probe with targets
-  took 15-30% of the frame rate at 2 faces per frame, the same probe with no target almost nothing,
-  and the face count barely mattered), so a capture asks for it only once six faces were drawn
-  since the last one (`facesSincePrefilter`): every frame at `facesPerFrame: 6`, every third at 2.
+  time and put back when no target uses it any more.
+- **The materials reflect the cube prefiltered by the probe itself** (PMREM, for roughness):
+  `PMREMGenerator.fromCubemap` into the capture's own target, whose texture (`isPMREMTexture`)
+  becomes their `envMap`. Handing them the raw cube instead makes the renderer prefilter it
+  itself, lazily on `pmremVersion`, through the path that never registers a dispose listener (see
+  "Procedural sky"): its copy would stay allocated as long as the renderer, after the probe is
+  gone. Prefiltering costs far more than drawing a face (measured in a streamed-city driving demo:
+  a probe with targets took 15-30% of the frame rate at 2 faces per frame, the same probe with no
+  target almost nothing, and the face count barely mattered), so a capture prefilters only once
+  six faces were drawn since the last time (`facesSincePrefilter`) - every frame at
+  `facesPerFrame: 6`, every third at 2 - and never while the probe has no targets. The spec stubs
+  `PMREMGenerator.prototype.fromCubemap`, which needs a WebGL context.
 - Sprites and particles are drawn into the capture with their per-camera hooks run for each cube
   face (`onBeforeRender` gets the face's camera): a glow facing away from the probe skips itself
   there like for any camera.

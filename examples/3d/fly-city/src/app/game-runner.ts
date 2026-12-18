@@ -271,6 +271,9 @@ export class GameRunner {
     // the car is typed against core's interfaces, the probe against this world's adapter
     const chassis = car.raycastVehicle.chassis3D as FlyCityTypeDoc['vTypeDoc']['displayObject'] | null;
     if (chassis) {
+      // every car of a model shares the loaded model's materials: without copies of its own, the
+      // other cars of this model would reflect the street around this one
+      chassis.makeUnique('materials');
       probe.addTarget(chassis);
     }
     this.reflections.attachTo(car, { x: 0, y: 0, z: 1 });

@@ -17,6 +17,7 @@ import {
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
+  PMREMGenerator,
   Scene,
   Texture,
   Vector3,
@@ -37,6 +38,9 @@ type ThreeProbeCapture = {
   complete: boolean;
   /** Faces drawn since the cube was last prefiltered for the materials. */
   facesSincePrefilter: number;
+  pmremGenerator: PMREMGenerator | null;
+  /** The cube prefiltered for roughness (PMREM): what the targets' materials reflect. */
+  pmremTarget: WebGLCubeRenderTarget | null;
   /** Listener for the canvas's `webglcontextrestored`: a restored context has lost the capture. */
   onContextRestored: () => void;
 };
@@ -49,14 +53,14 @@ const isStandardMaterial = (material: Material): material is MeshStandardMateria
 
 /**
  * three.js implementation of `IReflectionProbe3dComponent`: an empty `Group` (`nativeMesh`) marking
- * where the cube is captured from, and per renderer a `CubeCamera` rendering the scene into a
- * half-float `WebGLCubeRenderTarget`. `ThreeSceneComponent.prepareFrame` asks every probe in its
- * scene to {@link capture} before the renderer draws the frame; the capture hides the targets, keeps
- * the shadow maps of the frame before (they are not drawn again for each face), draws
+ * where the cube is captured from, and per renderer a `CubeCamera` rendering the scene (every render
+ * layer) into a half-float `WebGLCubeRenderTarget`. `ThreeSceneComponent.prepareFrame` asks every
+ * probe in its scene to {@link capture} before the renderer draws the frame; the capture hides the
+ * targets, keeps the shadow maps of the frame before (they are not drawn again for each face), draws
  * `facesPerFrame` faces and points the targets' `MeshStandardMaterial`s (PBR, `'standart'`
- * primitives) at the cube - three.js prefilters it for roughness (PMREM) when a material is drawn
- * with it, which this asks for only once all six faces are new: prefiltering costs much more than
- * drawing a face. Materials are looked up again on every capture, so a target's `makeUnique` or a model
+ * primitives) at the cube prefiltered for roughness (PMREM) by a `PMREMGenerator` of its own, into a
+ * target it owns and disposes - only once all six faces are new, since prefiltering costs much more
+ * than drawing a face. Materials are looked up again on every capture, so a target's `makeUnique` or a model
  * swap is followed; the `envMap`/`envMapIntensity` each had before is put back when it stops being a
  * target's, when the probe leaves the world, and on `dispose`.
  */
@@ -200,9 +204,10 @@ export class ThreeReflectionProbeComponent
 
   /**
    * Draws `facesPerFrame` faces of the cube (all six the first time for `renderer`) from the probe's
-   * world position, with the targets hidden, and points the targets' materials at the cube. Does
-   * nothing while the probe is hidden. Called by `ThreeSceneComponent.prepareFrame` for every
-   * renderer drawing the scene, before its frame.
+   * world position, with the targets hidden, and points the targets' materials at the cube,
+   * prefiltered again once all six faces are new. Does nothing while the probe is hidden, and
+   * prefilters nothing while it has no targets. Called by `ThreeSceneComponent.prepareFrame` for
+   * every renderer drawing the scene, before its frame.
    */
   capture(renderer: WebGLRenderer, scene: Scene): void {
     if (!this.nativeMesh.visible) {
@@ -246,13 +251,21 @@ export class ThreeReflectionProbeComponent
       renderer.shadowMap.autoUpdate = shadowAutoUpdate;
       this._targets.forEach((target, i) => (target.nativeMesh.visible = hidden[i]));
     }
-    // three.js prefilters the cube again (PMREM) the next time a material is drawn with it - which
-    // costs far more than drawing a face, so only once all six faces are new
-    if (capture.facesSincePrefilter >= 6) {
-      capture.facesSincePrefilter = 0;
-      capture.cubeTarget.texture.needsPMREMUpdate = true;
+    if (!this._targets.length) {
+      return;
     }
-    this.syncMaterials(capture.cubeTarget.texture);
+    // prefiltering costs far more than drawing a face: only once all six faces are new. Done here
+    // rather than by three.js itself (a raw cube as `envMap` is prefiltered lazily, on its
+    // `pmremVersion`), which would keep its prefiltered copy for as long as the renderer lives
+    if (capture.facesSincePrefilter >= 6 || !capture.pmremTarget) {
+      capture.facesSincePrefilter = 0;
+      capture.pmremGenerator ??= new PMREMGenerator(renderer);
+      capture.pmremTarget = capture.pmremGenerator.fromCubemap(
+        capture.cubeTarget.texture,
+        capture.pmremTarget ?? undefined,
+      );
+    }
+    this.syncMaterials(capture.pmremTarget.texture);
   }
 
   /** Frees the capture made for `renderer`, e.g. once it no longer renders this probe's scene. */
@@ -263,6 +276,8 @@ export class ThreeReflectionProbeComponent
     }
     renderer.domElement?.removeEventListener('webglcontextrestored', capture.onContextRestored);
     capture.cubeTarget.dispose();
+    capture.pmremTarget?.dispose();
+    capture.pmremGenerator?.dispose();
     this.captures.delete(renderer);
     if (this.captures.size === 0) {
       // nothing left to reflect: the materials get back what they had
@@ -285,15 +300,22 @@ export class ThreeReflectionProbeComponent
         generateMipmaps: false,
         minFilter: LinearFilter,
       });
+      const cubeCamera = new CubeCamera(this._near, this._far, cubeTarget);
+      // every render layer, like the engine's own cameras (see `ThreeCameraComponent`)
+      cubeCamera.children.forEach(camera => camera.layers.enableAll());
       const created: ThreeProbeCapture = {
         cubeTarget,
-        cubeCamera: new CubeCamera(this._near, this._far, cubeTarget),
+        cubeCamera,
         nextFace: 0,
         complete: false,
         facesSincePrefilter: 0,
+        pmremGenerator: null,
+        pmremTarget: null,
         onContextRestored: () => {
           created.complete = false;
           created.facesSincePrefilter = 0;
+          created.pmremGenerator?.dispose();
+          created.pmremGenerator = null;
         },
       };
       renderer.domElement?.addEventListener('webglcontextrestored', created.onContextRestored);

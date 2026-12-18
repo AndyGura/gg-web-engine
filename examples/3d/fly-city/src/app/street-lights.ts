@@ -18,8 +18,7 @@ import { DayNight } from './day-night';
 /**
  * How many street lamps actually light their surroundings: the ones nearest the camera. Every light
  * is shaded for each pixel of every lit material, so each costs frame time (16 instead of 8 took
- * 7-25% of the frame rate at 1080p on a desktop GPU); phones get fewer, also because their
- * shaders have room for fewer lights.
+ * 7-25% of the frame rate at 1080p on a desktop GPU).
  */
 const LIT_LAMPS = 8;
 /** Candela of a lit lamp, and how far its light reaches, in meters. */
