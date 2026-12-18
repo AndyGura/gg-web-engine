@@ -87,6 +87,22 @@ describe('ThreeReflectionProbeComponent', () => {
     expect(faces.map(f => f.face)).toEqual([0, 1, 2, 3]);
   });
 
+  it('asks for the cube to be prefiltered again only once all six faces are new', () => {
+    const probe = new ThreeReflectionProbeComponent({ resolution: 16, facesPerFrame: 2 });
+    probe.addTarget(reflective());
+    const { renderer } = fakeRenderer();
+    const scene = new Scene();
+    probe.capture(renderer, scene);
+    const cube = materialsOf(probe.targets[0] as ThreeDisplayObjectComponent)[0].envMap!;
+    const versions = [cube.pmremVersion];
+    for (let i = 0; i < 6; i++) {
+      probe.capture(renderer, scene);
+      versions.push(cube.pmremVersion);
+    }
+    // all six faces at first, then two per frame: a new prefilter every third frame
+    expect(versions).toEqual([1, 1, 1, 2, 2, 2, 3]);
+  });
+
   it('points the PBR materials of its targets at the capture, and gives them back what they had', () => {
     const probe = new ThreeReflectionProbeComponent({ resolution: 16, intensity: 2 });
     const target = reflective();

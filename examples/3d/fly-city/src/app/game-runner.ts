@@ -69,8 +69,8 @@ export class GameRunner {
   /** Exhaust smoke behind the driven car, puffing faster the harder the engine works. */
   private readonly exhaust: ParticleSystem3dEntity<FlyCityTypeDoc['vTypeDoc']>;
   /**
-   * The street around the last car driven, captured from inside it for its paint to reflect - like
-   * NFS Underground's car reflections. Each frame redraws a third of the cube.
+   * The street around the last car driven, captured from inside it for its paint to reflect. Each
+   * frame redraws a third of the cube.
    */
   private readonly reflections: ReflectionProbe3dEntity<FlyCityTypeDoc['vTypeDoc']>;
 
@@ -312,7 +312,7 @@ export class GameRunner {
       state.car.resetTo({ position: nearest.data.position, rotation: Qtrn.O });
       this.gameCameraController.carCameraController.animationFunction = this.gameCameraController.cameraMotionFactory[
         this.gameCameraController.cameraIndex$.getValue()
-      ][0](state.car, state.carType); // reset elastic camera
+      ][0](state.car, state.carType, this.gameCameraController.lookBack); // reset elastic camera
     }
   }
 
@@ -497,6 +497,7 @@ export class GameRunner {
       ['G', 'Spawn a character / back to fly mode', ['freecamera', 'onfoot']],
       ['R', 'Reset car', ['driving']],
       ['H', 'Honk', ['driving']],
+      ['B', 'Look back', ['driving']],
       ['T', 'Skip 2 hours', 'always'],
       ['C', 'Next car camera / camera FOV', ['driving', 'freecamera']],
       ['Z', 'Camera FOV', ['freecamera']],
@@ -576,6 +577,13 @@ export class GameRunner {
       .bind('KeyT')
       .pipe(filter(x => x))
       .subscribe(() => this.dayNight.skip(2));
+
+    // look back while B is held, driving
+    combineLatest(this.state$.pipe(map(s => s.mode === 'driving')), this.world.keyboardInput.bind('KeyB'))
+      .pipe(map(([driving, held]) => driving && held))
+      .subscribe(lookBack => {
+        this.gameCameraController.lookBack = lookBack;
+      });
 
     combineLatest(this.state$.pipe(map(s => s.mode === 'driving')), this.world.keyboardInput.bind('KeyH'))
       .pipe(map(([a, b]) => a && b))

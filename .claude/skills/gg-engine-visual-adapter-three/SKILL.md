@@ -472,7 +472,11 @@ in a backdrop captures the backdrop's scene) and leaves in `removeFromWorld`/`di
   swapped model is followed; each material's own `envMap`/`envMapIntensity` is remembered the first
   time and put back when no target uses it any more. After drawing, `texture.needsPMREMUpdate =
   true`: three's `WebGLEnvironments` prefilters a render-target cube again (PMREM, for roughness)
-  only when its `pmremVersion` moved, lazily, the next time a material is drawn with it.
+  only when its `pmremVersion` moved, lazily, the next time a material is drawn with it. That
+  prefiltering costs far more than drawing a face (measured in `3d/fly-city`: a probe with targets
+  took 15-30% of the frame rate at 2 faces per frame, the same probe with no target almost nothing,
+  and the face count barely mattered), so a capture asks for it only once six faces were drawn
+  since the last one (`facesSincePrefilter`): every frame at `facesPerFrame: 6`, every third at 2.
 - Sprites and particles are drawn into the capture with their per-camera hooks run for each cube
   face (`onBeforeRender` gets the face's camera): a glow facing away from the probe skips itself
   there like for any camera.

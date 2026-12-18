@@ -24,6 +24,8 @@ const FOG_FAR = 225;
  * and are lit by): each bake draws the sky into a cube and prefilters it, too much to do every frame.
  */
 const ENVIRONMENT_STEP_HOURS = 0.1;
+/** Below this sun height street lamps and headlights are in the scene (see `DayNight.nightLights`). */
+const NIGHT_LIGHTS_SUN_HEIGHT = 0.1;
 
 /**
  * The procedural sky with its time of day moving on: background, the light of the sun (or moon),
@@ -57,6 +59,17 @@ export class DayNight {
    */
   get sunHeight(): number {
     return this._sunHeight;
+  }
+
+  /**
+   * Whether the lights of the night (street lamps, headlights) are in the scene at all. By day they
+   * are taken out, not just dimmed: every light in the scene is shaded for each pixel of every lit
+   * material, however dark it is. Adding or removing lights recompiles those materials - a short
+   * hitch - so every night light switches at this one moment, at dusk and at dawn, and is dimmed
+   * on and off from there.
+   */
+  get nightLights(): boolean {
+    return this._sunHeight < NIGHT_LIGHTS_SUN_HEIGHT;
   }
 
   /** Hour of the day, `0` to `24`. */

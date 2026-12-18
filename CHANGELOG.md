@@ -36,7 +36,9 @@ where one exists.
   (standing on its own or following another entity at an `offset`, capturing nothing while that
   entity is out of the world) and `world.addReflectionProbe(options, { attachTo, offset })`. Before
   every frame the probe draws its surroundings into a cube texture, `facesPerFrame` of the six
-  faces at a time; `probe.addTarget(displayObject)` makes that object's PBR materials reflect it
+  faces at a time, and its targets' reflections change once all six are new (the cube's
+  preparation for rough surfaces, the costly part, runs once per full turn);
+  `probe.addTarget(displayObject)` makes that object's PBR materials reflect it
   instead of the scene's environment map and leaves the object out of the capture - a car
   reflecting the street it drives through. `removeTarget`, leaving the world and `dispose` give the
   materials back what they reflected before.
@@ -44,11 +46,13 @@ where one exists.
   as it is drawn, without clouds, stars, sun and moon: fog given the horizon the camera looks at
   fades distant objects into the sky behind them at any time of day.
 - Examples: `3d/fly-city` runs a day-night cycle (a day in five minutes, T skips two hours) on the
-  procedural sky, with fog matching the horizon; street lamps come on at dusk with NFS Underground
-  2-style flares (one sprite batch) and the nearest of them lighting the street; the lambo has
+  procedural sky, with fog matching the horizon; street lamps come on at dusk with flares (one
+  sprite batch) and the nearest of them lighting the street (the lights leave the scene by day); the
+  lambo has
   working head and tail lights (flares faded by the viewing angle, brighter while braking, a
-  headlight beam at night) and reflects the city through a reflection probe. The city tile and the
-  lambo carry new light dummies in their `.meta`.
+  beam from each headlamp at night) and reflects the city through a reflection probe; holding B
+  looks back. The city tile and the lambo carry new light dummies in their `.meta`, which the example
+  loads from its own origin's `/assets` when it is served there (`ng serve` in the repo).
 - core, three: ground-projected skies - an equirectangular panorama drawn on a sphere whose lower
   half is flattened into a ground at the height its camera was, so objects stand on the photo's
   ground instead of floating in front of it. `factory.createGroundProjectedSky({ texture, height,

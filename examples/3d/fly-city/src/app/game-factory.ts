@@ -23,12 +23,33 @@ import { DayNight } from './day-night';
 import { createGlowTexture, StreetLights } from './street-lights';
 import { CarLights } from './car-lights';
 
-const ASSETS = 'https://gg-web-demos.guraklgames.com/assets/fly-city';
+/** The deployed copy of the shared `examples/assets/fly-city` folder. */
+const CDN_ASSETS = 'https://gg-web-demos.guraklgames.com/assets/fly-city';
+/** The same folder on this page's own origin: the deployed demos, and `ng serve` in a repo checkout (see proxy.conf.mjs). */
+const LOCAL_ASSETS = '/assets/fly-city';
+
+/**
+ * Where the models load from: this page's own `/assets` when it serves them - so a model edited in
+ * the repo shows in `ng serve` right away, before it is deployed - and the CDN otherwise (a
+ * standalone copy of this example, e.g. on StackBlitz).
+ */
+async function findAssets(): Promise<string> {
+  try {
+    const response = await fetch(`${LOCAL_ASSETS}/city_tile.meta`, { method: 'HEAD' });
+    // a dev server without the folder answers every path with the app's index.html
+    const html = response.headers.get('content-type')?.includes('text/html');
+    return response.ok && !html ? LOCAL_ASSETS : CDN_ASSETS;
+  } catch {
+    return CDN_ASSETS;
+  }
+}
 
 GgStatic.instance.showStats = true;
 GgStatic.instance.devConsoleEnabled = true;
 
 export class GameFactory {
+  /** Where the models load from, see `findAssets`. */
+  private assets = CDN_ASSETS;
   /** The sky, its time of day and the sun; set up by `initGame`. */
   public dayNight!: DayNight;
   /** Head and tail lights of the cars; set up by `initGame`. */
@@ -50,6 +71,7 @@ export class GameFactory {
     ]
   > {
     await this.world.init();
+    this.assets = await findAssets();
     const renderer = await this.initRenderer(canvas);
     this.dayNight = new DayNight(this.world, renderer, !!this.mp);
     const glow = createGlowTexture(this.world);
@@ -85,7 +107,7 @@ export class GameFactory {
           Array(11)
             .fill(null)
             .map((_, j) => ({
-              path: `${ASSETS}/city_tile`,
+              path: `${this.assets}/city_tile`,
               position: { x: (j - 5) * 75, y: (i - 5) * 75, z: 0 },
               loadOptions: {
                 cachingStrategy: CachingStrategy.Entities,
@@ -126,9 +148,9 @@ export class GameFactory {
                 resources: [{ object3D: wheelMesh }],
               },
             ] = await Promise.all([
-              this.world.loader.loadGgGlbResources(`${ASSETS}/${dummy.car_id}`),
+              this.world.loader.loadGgGlbResources(`${this.assets}/${dummy.car_id}`),
               this.world.loader.loadGgGlbResources(
-                `${ASSETS}/${dummy.car_id.startsWith('truck') ? 'truck_wheel' : 'wheel'}`,
+                `${this.assets}/${dummy.car_id.startsWith('truck') ? 'truck_wheel' : 'wheel'}`,
               ),
             ]);
             if (!chassisBody) {
@@ -220,8 +242,8 @@ export class GameFactory {
         resources: [{ object3D: wheelMesh }],
       },
     ] = await Promise.all([
-      this.world.loader.loadGgGlbResources(`${ASSETS}/lambo/body`),
-      this.world.loader.loadGgGlbResources(`${ASSETS}/lambo/wheel`),
+      this.world.loader.loadGgGlbResources(`${this.assets}/lambo/body`),
+      this.world.loader.loadGgGlbResources(`${this.assets}/lambo/wheel`),
     ]);
     const lambo = this.generateCar(chassisMesh, chassisBody!, chassisDummies, wheelMesh, LAMBO_SPECS);
     lambo.name = 'lambo';

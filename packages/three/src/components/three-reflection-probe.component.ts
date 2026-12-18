@@ -35,6 +35,8 @@ type ThreeProbeCapture = {
   nextFace: number;
   /** Whether all six faces were drawn since the target was made (or its context restored). */
   complete: boolean;
+  /** Faces drawn since the cube was last prefiltered for the materials. */
+  facesSincePrefilter: number;
   /** Listener for the canvas's `webglcontextrestored`: a restored context has lost the capture. */
   onContextRestored: () => void;
 };
@@ -53,7 +55,8 @@ const isStandardMaterial = (material: Material): material is MeshStandardMateria
  * the shadow maps of the frame before (they are not drawn again for each face), draws
  * `facesPerFrame` faces and points the targets' `MeshStandardMaterial`s (PBR, `'standart'`
  * primitives) at the cube - three.js prefilters it for roughness (PMREM) when a material is drawn
- * with it. Materials are looked up again on every capture, so a target's `makeUnique` or a model
+ * with it, which this asks for only once all six faces are new: prefiltering costs much more than
+ * drawing a face. Materials are looked up again on every capture, so a target's `makeUnique` or a model
  * swap is followed; the `envMap`/`envMapIntensity` each had before is put back when it stops being a
  * target's, when the probe leaves the world, and on `dispose`.
  */
@@ -227,6 +230,7 @@ export class ThreeReflectionProbeComponent
     renderer.shadowMap.autoUpdate = false;
     try {
       const faces = capture.complete ? this._facesPerFrame : 6;
+      capture.facesSincePrefilter += faces;
       for (let i = 0; i < faces; i++) {
         renderer.setRenderTarget(capture.cubeTarget, capture.nextFace);
         if (!renderer.autoClear) {
@@ -242,8 +246,12 @@ export class ThreeReflectionProbeComponent
       renderer.shadowMap.autoUpdate = shadowAutoUpdate;
       this._targets.forEach((target, i) => (target.nativeMesh.visible = hidden[i]));
     }
-    // three.js prefilters the cube again (PMREM) the next time a material is drawn with it
-    capture.cubeTarget.texture.needsPMREMUpdate = true;
+    // three.js prefilters the cube again (PMREM) the next time a material is drawn with it - which
+    // costs far more than drawing a face, so only once all six faces are new
+    if (capture.facesSincePrefilter >= 6) {
+      capture.facesSincePrefilter = 0;
+      capture.cubeTarget.texture.needsPMREMUpdate = true;
+    }
     this.syncMaterials(capture.cubeTarget.texture);
   }
 
@@ -282,7 +290,11 @@ export class ThreeReflectionProbeComponent
         cubeCamera: new CubeCamera(this._near, this._far, cubeTarget),
         nextFace: 0,
         complete: false,
-        onContextRestored: () => (created.complete = false),
+        facesSincePrefilter: 0,
+        onContextRestored: () => {
+          created.complete = false;
+          created.facesSincePrefilter = 0;
+        },
       };
       renderer.domElement?.addEventListener('webglcontextrestored', created.onContextRestored);
       this.captures.set(renderer, created);

@@ -705,9 +705,11 @@ following; a path fixed in space is written in global coordinates and mapped wit
   capture - a car reflecting the street it drives through: attach the probe to the car about a meter
   above its origin and add its chassis (`car.raycastVehicle.chassis3D`) as the target.
   `removeTarget` gives the materials back what they reflected before, as does the probe leaving the
-  world; hidden, it captures nothing and its targets keep the last capture. Each capture renders the
-  scene six more times (small views): keep `resolution` (128) and `far` small, and
-  `facesPerFrame: 2` redraws a third of the cube per frame. How much shows depends on the material:
+  world; hidden, it captures nothing and its targets keep the last capture. A capture renders the
+  scene six more times (small views) and then prepares the cube for the materials (filtering it for
+  roughness), which costs more than the views: keep `resolution` (128) and `far` small, and set
+  `facesPerFrame: 2` - a third of the cube per frame, prepared once every third frame; the default
+  `6` does all of it every frame. A probe with no targets costs only its views. How much shows depends on the material:
   non-metallic clear-coated paint reflects a few percent head-on and strongly only at grazing
   angles, while metallic or low-roughness surfaces mirror the surroundings. A material shared by
   several objects (a model loaded once and shown many times) reflects the probe everywhere it is

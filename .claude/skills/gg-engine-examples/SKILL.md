@@ -309,10 +309,13 @@ proxies `/assets` to it; `switch_example_to_local_gg.sh` enables it by adding
 `angular.json` with `proxyConfig` set, for the same standalone-clone reason. Reference the asset
 as `/assets/<subfolder>/<name>` from code.
 
-`3d/fly-city` loads its models from the CDN (`ASSETS` in `game-factory.ts`, the absolute URL), so
-a standalone clone still finds them; the CDN gets an edited model only at the next deploy. To see
-an edited `.glb`/`.meta` locally, point `ASSETS` at `/assets/fly-city` while the example is
-switched (the proxy above serves it) and put the CDN URL back before committing.
+`3d/fly-city` loads its models from its own origin's `/assets/fly-city` when the page serves it -
+the deployed demos, and `ng serve` of a switched example through the proxy above - and from the
+CDN's absolute URL otherwise, i.e. in a standalone clone (`findAssets` in `game-factory.ts` sends a
+`HEAD` for `city_tile.meta` and treats an HTML answer as missing: a dev server without the proxy
+answers every path with `index.html`). So an edited `.glb`/`.meta` shows locally right away, while
+a page reading the CDN gets it only after the next deploy - a model change that only works locally
+is usually that.
 
 ### Editing a `.blend` of an existing asset
 

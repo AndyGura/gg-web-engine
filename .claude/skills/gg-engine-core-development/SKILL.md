@@ -1397,6 +1397,10 @@ once the world moves (a car driving through a city). What to keep when changing 
   gives the targets' materials back what they had. The entity follows a target with the shared
   `Attachment` helper and ticks at `TickOrder.RENDERING - 10`, like `Sprite3dEntity`; the cube is
   world-aligned, so the probe's rotation only turns its attachment offset.
+- **`facesPerFrame` also paces the targets' updates**: the cube is prepared for the materials
+  (prefiltered for roughness, the costly part) once per full turn of six faces, so the docs of the
+  option and of the interface tell apps to lower it for the frame rate - keep them in step with an
+  adapter that prepares the cube differently.
 - No level class: targets are display objects, which a level document has no way to name.
 
 Tests: `test/3d/entities/reflection-probe-3d.entity.spec.ts` (placement, attachment, visibility, the

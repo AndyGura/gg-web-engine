@@ -15,7 +15,12 @@ import {
 import { FlyCityTypeDoc, FlyCityWorld } from './app.component';
 import { DayNight } from './day-night';
 
-/** How many street lamps actually light their surroundings: the ones nearest the camera. */
+/**
+ * How many street lamps actually light their surroundings: the ones nearest the camera. Every light
+ * is shaded for each pixel of every lit material, so each costs frame time (16 instead of 8 took
+ * 7-25% of the frame rate at 1080p on a desktop GPU); phones get fewer, also because their
+ * shaders have room for fewer lights.
+ */
 const LIT_LAMPS = 8;
 /** Candela of a lit lamp, and how far its light reaches, in meters. */
 const LAMP_INTENSITY = 90;
@@ -23,13 +28,20 @@ const LAMP_RANGE = 28;
 const LAMP_LIGHT_COLOR = 0xffc87a;
 /** Half-angle of a lamp's cone of light, which shines straight down. */
 const LAMP_CONE = 1.05;
-/** The flare's tint and opacity: NFS Underground 2's street lamp color (110, 100, 75), brighter for this softer glow. */
+/** The flare's warm sodium-lamp tint and its opacity. */
 const FLARE_COLOR = 0xa59670;
-const FLARE_OPACITY = Math.min(1, (2 * 110) / 255);
-/** How far a flare is drawn towards the camera, so the lamp head never cuts it (NFSU2: 4 m). */
+const FLARE_OPACITY = 0.86;
+/** How far a flare is drawn towards the camera, so the lamp head never cuts it. */
 const FLARE_DEPTH_BIAS = 4;
-/** Flares fade out between these distances (NFSU2: the squares of 32000 and 40000). */
-const FLARE_FADE_START = Math.sqrt(32000);
+/**
+ * A flare's width: this share of the view's width up close, so near lamps glare without covering
+ * the screen, and between these sizes in meters, so far ones shrink with distance.
+ */
+const FLARE_SCREEN_SHARE = 60 / 640;
+const FLARE_MIN_SIZE = 0.06;
+const FLARE_MAX_SIZE = 6;
+/** Flares fade out between these distances, in meters. */
+const FLARE_FADE_START = 180;
 const FLARE_FADE_END = 200;
 /** Every tile of the 11 x 11 grid could be loaded at once, with 17 lamps each. */
 const FLARE_CAPACITY = 11 * 11 * 17;
@@ -62,10 +74,10 @@ export function createGlowTexture(world: FlyCityWorld): FlyCityTypeDoc['vTypeDoc
 /**
  * The city's street lamps at night. Their positions come from the city tile's `is_lamp` dummies
  * (empties under every lamp head in `city_tile.blend`). Every lamp of the loaded tiles gets a flare
- * - all of them in one sprite batch, sized and faded per camera the way NFS Underground 2 does it -
+ * - all of them in one sprite batch, sized and faded per camera -
  * and the lamps nearest the camera are real lights, cones shining down on the street: a fixed
- * number of lights moved from lamp to lamp, so the scene's light count never changes (which would
- * recompile every lit material).
+ * number of lights moved from lamp to lamp, so the scene's light count changes only when they all
+ * leave the scene by day (see `DayNight.nightLights`).
  */
 export class StreetLights {
   /** The lamps of every tile seen so far; only those of loaded tiles are lit. */
@@ -93,8 +105,7 @@ export class StreetLights {
       renderOrder: 100,
     });
     this.flares.batch.onBeforeDraw = (view, sprites) => {
-      // NFSU2: a flare is 60 of 640 pixels across the screen up close, at most 6 m wide further away
-      const pixelsToNfs = view.viewportSize.x / 640;
+      const viewWidth = view.viewportSize.x;
       for (let i = 0; i < sprites.count; i++) {
         const dx = sprites.position[i * 3] - view.cameraPosition.x;
         const dy = sprites.position[i * 3 + 1] - view.cameraPosition.y;
@@ -106,8 +117,8 @@ export class StreetLights {
           sprites.color[i * 4 + 3] = 0;
           continue;
         }
-        const nfsMetersPerPixel = view.metersPerPixel(depth) * pixelsToNfs;
-        const size = 60 * Math.min(0.1, Math.max(0.001, nfsMetersPerPixel));
+        const onScreen = view.metersPerPixel(depth) * viewWidth * FLARE_SCREEN_SHARE;
+        const size = Math.min(FLARE_MAX_SIZE, Math.max(FLARE_MIN_SIZE, onScreen));
         sprites.size[i * 2] = sprites.size[i * 2 + 1] = size;
         writeTintRgba(sprites.color, i * 4, FLARE_COLOR, FLARE_OPACITY * fade * this.brightness[i]);
       }
@@ -175,7 +186,13 @@ export class StreetLights {
     this.flares.batch.changed();
 
     // the nearest lamps light the street; one about to hand its light over to a nearer one is
-    // dimmed down to nothing first, so no light jumps from lamp to lamp
+    // dimmed down to nothing first, so no light jumps from lamp to lamp. By day, none is in the scene
+    const night = this.dayNight.nightLights;
+    for (const light of this.lights) {
+      if (light.light.visible !== night) {
+        light.light.visible = night;
+      }
+    }
     lit.sort((a, b) => a.distance - b.distance);
     const handover = lit.length > LIT_LAMPS ? lit[LIT_LAMPS].distance : Infinity;
     this.lights.forEach((light, i) => {

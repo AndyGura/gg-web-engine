@@ -17,8 +17,10 @@ export type ReflectionProbe3dOptions = {
   far?: number;
   /**
    * How many of the cube's six faces are drawn again per frame, `1` to `6`. Less spreads one
-   * capture over several frames - `2` redraws each face every third frame - for a fraction of the
-   * cost, with reflections that lag that much behind. Default `6`.
+   * capture over several frames - `2` redraws each face every third frame - and the targets'
+   * reflections change once all six faces are new, so the costly preparation of the cube for the
+   * materials (filtering it for rough surfaces) happens that much less often too. Default `6`:
+   * every frame.
    */
   facesPerFrame?: number;
   /** Strength of the reflections on the targets' materials. Default `1`. */
@@ -41,8 +43,10 @@ export type ReflectionProbe3dOptions = {
  * that is hidden (or outside any world) captures nothing, and its targets reflect what it captured
  * last.
  *
- * Drawing the surroundings six times is like rendering six more small views per frame: keep
- * `resolution` and `far` small and lower `facesPerFrame` when the frame rate matters.
+ * A capture costs six more small views of the scene, plus preparing the cube for the materials
+ * (filtering it for rough surfaces), which costs more than the views: keep `resolution` and `far`
+ * small, and lower `facesPerFrame` - it spreads the views over several frames and prepares the cube
+ * only once per full turn - when the frame rate matters.
  */
 export interface IReflectionProbe3dComponent<
   VTypeDoc extends VisualTypeDocRepo3D = VisualTypeDocRepo3D,
