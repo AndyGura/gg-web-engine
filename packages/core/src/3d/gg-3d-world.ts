@@ -37,6 +37,15 @@ import {
   ParticleSystem3dRenderOptions,
 } from './components/rendering/i-particle-system-3d.component';
 import { ParticleSystem3dEntity, ParticleSystem3dOptions } from './entities/particle-system-3d.entity';
+import { Sprite3dEntity, Sprite3dPlacement } from './entities/sprite-3d.entity';
+import { SpriteBatch3dEntity } from './entities/sprite-batch-3d.entity';
+import { ISprite3dComponent, Sprite3dOptions } from './components/rendering/i-sprite-3d.component';
+import { ISpriteBatch3dComponent, SpriteBatch3dOptions } from './components/rendering/i-sprite-batch-3d.component';
+import {
+  GroundProjectedSky3dOptions,
+  IGroundProjectedSky3dComponent,
+} from './components/rendering/i-ground-projected-sky-3d.component';
+import { GroundProjectedSky3dEntity } from './entities/ground-projected-sky-3d.entity';
 import { Backdrop3dEntity } from './entities/backdrop-3d.entity';
 import { Backdrop3dOpts } from './models/backdrop';
 import { findSceneOwner } from './interfaces/i-scene-owner';
@@ -52,6 +61,9 @@ export type VisualTypeDocRepo3D = {
   particleSystem: IParticleSystem3dComponent;
   /** Adapter-specific particle system options, merged into `ParticleSystem3dRenderOptions` (e.g. a custom material). */
   particleSystemExtraOpts: {};
+  sprite: ISprite3dComponent;
+  spriteBatch: ISpriteBatch3dComponent;
+  groundProjectedSky: IGroundProjectedSky3dComponent;
   texture: unknown;
 };
 
@@ -603,6 +615,85 @@ export class Gg3dWorld<
       this.visualScene.factory.createParticleSystem(renderOptions),
       options,
     );
+    this.addEntity(entity);
+    return entity;
+  }
+
+  /**
+   * Creates a sprite (a textured quad facing the camera, see `ISprite3dComponent`) from `options`,
+   * wraps it in a `Sprite3dEntity` and adds it to the world. A sprite following an entity is hidden
+   * while that entity is out of the world; make it the entity's child to remove it with it.
+   *
+   * @example
+   * ```ts
+   * // a name label 24 px tall over a car, drawn over everything, the same size at any distance
+   * const label = world.addSprite(
+   *   { texture: nameTexture, sizeMode: 'screen', size: { x: 96, y: 24 }, anchor: { x: 0.5, y: 1 }, depthTest: false, renderOrder: 1000 },
+   *   { attachTo: car, offset: { x: 0, y: 0, z: 2.5 } },
+   * );
+   * car.addChildren(label); // removed and disposed with the car
+   * label.sprite.opacity = 0.5;
+   * ```
+   * @param placement - What it follows and at which offset; none: it stands at the origin until moved
+   */
+  addSprite(
+    options: Sprite3dOptions<TypeDoc['vTypeDoc']['texture']> = {},
+    placement: Sprite3dPlacement = {},
+  ): Sprite3dEntity<TypeDoc['vTypeDoc']> {
+    if (!this.visualScene) {
+      throw new Error(
+        "Cannot add a sprite to a world without a visual scene: pass a `visualScene` (e.g. @gg-web-engine/three's ThreeSceneComponent) to the Gg3dWorld constructor",
+      );
+    }
+    const entity = new Sprite3dEntity<TypeDoc['vTypeDoc']>(this.visualScene.factory.createSprite(options), placement);
+    this.addEntity(entity);
+    return entity;
+  }
+
+  /**
+   * Creates a sprite batch (many sprites of one texture in a single draw call, see
+   * `ISpriteBatch3dComponent`) from `options`, wraps it in a `SpriteBatch3dEntity` and adds it to
+   * the world. Fill it through the entity's `batch`.
+   */
+  addSpriteBatch(
+    options: SpriteBatch3dOptions<TypeDoc['vTypeDoc']['texture']>,
+  ): SpriteBatch3dEntity<TypeDoc['vTypeDoc']> {
+    if (!this.visualScene) {
+      throw new Error(
+        "Cannot add a sprite batch to a world without a visual scene: pass a `visualScene` (e.g. @gg-web-engine/three's ThreeSceneComponent) to the Gg3dWorld constructor",
+      );
+    }
+    const entity = new SpriteBatch3dEntity<TypeDoc['vTypeDoc']>(this.visualScene.factory.createSpriteBatch(options));
+    this.addEntity(entity);
+    return entity;
+  }
+
+  /**
+   * Creates a ground-projected sky (a panorama drawn on a sphere flattened into a ground, see
+   * `IGroundProjectedSky3dComponent`) from `options`, wraps it in a `GroundProjectedSky3dEntity`
+   * standing at `position` - the point on the ground right below the panorama's camera - and adds
+   * it to the world. In a world with backdrops, add it to the farthest backdrop instead (see the
+   * component's doc).
+   *
+   * @example
+   * ```ts
+   * const panorama = await world.loader.loadTexture('assets/city.jpg', { mapping: 'equirectangular' });
+   * world.addGroundProjectedSky({ texture: panorama, height: 1.7, radius: 200 });
+   * ```
+   */
+  addGroundProjectedSky(
+    options: GroundProjectedSky3dOptions<TypeDoc['vTypeDoc']['texture']>,
+    position: Point3 = Pnt3.O,
+  ): GroundProjectedSky3dEntity<TypeDoc['vTypeDoc']> {
+    if (!this.visualScene) {
+      throw new Error(
+        "Cannot add a ground-projected sky to a world without a visual scene: pass a `visualScene` (e.g. @gg-web-engine/three's ThreeSceneComponent) to the Gg3dWorld constructor",
+      );
+    }
+    const entity = new GroundProjectedSky3dEntity<TypeDoc['vTypeDoc']>(
+      this.visualScene.factory.createGroundProjectedSky(options),
+    );
+    entity.position = position;
     this.addEntity(entity);
     return entity;
   }

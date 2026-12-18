@@ -261,8 +261,9 @@ the add-on actually changed.
    - bumped `packages/core`, published it, and waited for npm to serve the new version;
    - bumped every adapter's own version and its `@gg-web-engine/core` dependency, built each one
      against the *published* core (not the workspace symlink), and published them;
-   - bumped `@gg-web-engine/*` versions in every example listed in `examples/examples.json`, and
-     that file's `version` (the git tag the gallery's StackBlitz links open);
+   - bumped `@gg-web-engine/*` versions in every example listed in `examples/examples.json`, set
+     its `firebase`/`rxjs` pins to the engine packages' peer pins, and bumped that file's `version`
+     (the git tag the gallery's StackBlitz links open);
    - bumped `@gg-web-engine/*` versions in every starter template under `templates/`, set its
      `firebase`/`rxjs` pins to the engine packages' peer pins, and installed and built it against
      the published packages;

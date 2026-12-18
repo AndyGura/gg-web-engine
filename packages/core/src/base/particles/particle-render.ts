@@ -94,6 +94,24 @@ export function createParticleRenderBuffers(capacity: number, dimensions: 2 | 3)
 }
 
 /**
+ * Writes a tint (`0xRRGGBB`, sRGB) and an opacity as the four floats of a `ParticleRenderBuffers
+ * .color` entry - red, green, blue in `0`..`1` (still sRGB) and `opacity` as given - into `target`
+ * from `offset` on. For any array of that layout: the particle and sprite batch buffers, or a
+ * uniform's array of one.
+ */
+export function writeTintRgba(
+  target: { [index: number]: number },
+  offset: number,
+  color: number,
+  opacity: number,
+): void {
+  target[offset] = ((color >> 16) & 0xff) / 255;
+  target[offset + 1] = ((color >> 8) & 0xff) / 255;
+  target[offset + 2] = (color & 0xff) / 255;
+  target[offset + 3] = opacity;
+}
+
+/**
  * Orders the particles of a 3D `buffers` from the farthest to the nearest, for drawing transparent
  * sprites back to front. Depth is measured along `viewDirection` (the way the camera looks) from
  * `viewPoint` (the camera position), both in the space of `buffers.position` - the depth a

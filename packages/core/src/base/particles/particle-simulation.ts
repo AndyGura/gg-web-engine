@@ -2,7 +2,7 @@ import { Point2, Point3 } from '../models/points';
 import { copyParticleVector, MutableParticleVector, normalizedAge, Particle, zeroParticleVector } from './particle';
 import { evaluateParticleCurve, ParticleCurve } from './particle-curve';
 import { FULL_PARTICLE_FRAME, ParticleFrame } from './particle-frames';
-import { createParticleRenderBuffers, ParticleRenderBuffers } from './particle-render';
+import { createParticleRenderBuffers, ParticleRenderBuffers, writeTintRgba } from './particle-render';
 
 /** Tolerance for comparing accumulated step times, so `n` steps of `1/30` reach a lifetime of `n/30`. */
 const TIME_EPSILON = 1e-7;
@@ -481,10 +481,7 @@ export class ParticleSimulation<D extends Point2 | Point3 = Point3, T = any> {
       b.rotation[n] = lerp(p.prevRotation, p.rotation);
       const opacity = lerp(p.prevOpacity, p.opacity) * evaluateParticleCurve(opacityCurve, t, p);
       const c = n * 4;
-      b.color[c] = ((p.tint >> 16) & 0xff) / 255;
-      b.color[c + 1] = ((p.tint >> 8) & 0xff) / 255;
-      b.color[c + 2] = (p.tint & 0xff) / 255;
-      b.color[c + 3] = Math.min(1, Math.max(0, opacity));
+      writeTintRgba(b.color, c, p.tint, Math.min(1, Math.max(0, opacity)));
       const frameIndex = Math.min(frames.length - 1, Math.max(0, Math.round(p.frame) || 0));
       const frame = frames[frameIndex];
       b.uv[c] = frame.x;

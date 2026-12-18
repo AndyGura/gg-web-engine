@@ -1,31 +1,90 @@
 import { GgWorld, IEntity, TickOrder } from '../base';
 import { takeUntil } from 'rxjs';
 
+/**
+ * One row of a {@link PerformanceReport}: label, time in ms and, in the hierarchy view, the row's
+ * nesting depth (0 for a top-level row; absent in the flat view).
+ */
+export type PerformanceReportEntry = [string, number, number?];
+
+export type PerformanceReport = { totalTime: number; entries: PerformanceReportEntry[] };
+
+type MeasuredKey = IEntity | 'PHYSICS_WORLD';
+
+/** Time spent per sample index. */
+type SampleTimes = Map<number, number>;
+
+/**
+ * A subtree of the hierarchy view. `own` is the entity's own tick, `times` its whole subtree's;
+ * `ticks` tells whether the entity does anything on its tick (a plain group does not).
+ */
+type MeterNode = {
+  label: string;
+  ticks: boolean;
+  own: SampleTimes;
+  times: SampleTimes;
+  children: MeterNode[];
+  size: number;
+};
+
+/** A report row being built; `node` is set for a row standing for a subtree in the hierarchy view. */
+type ReportRow = { label: string; value: number; depth: number; node?: MeterNode };
+
 export class PerformanceMeterEntity extends IEntity {
   static readonly entityTypeName: string = 'PerformanceMeterEntity';
   readonly tickOrder: TickOrder | number = Number.MAX_SAFE_INTEGER;
 
   private sampleIndex = 0;
-  private collectedData: Map<IEntity | 'PHYSICS_WORLD', [number, number, number][]> = new Map<
-    IEntity,
+  private collectedData: Map<MeasuredKey, [number, number, number][]> = new Map<
+    MeasuredKey,
     [number, number, number][]
   >();
+  /** Samples whose entity is ticking right now, finished by `tickForwardedTo$`. */
+  private openSamples: Map<MeasuredKey, [number, number, number]> = new Map();
 
-  private _avgReport: { totalTime: number; entries: [string, number][] } = { totalTime: 0, entries: [] };
-  public get avgReport(): { totalTime: number; entries: [string, number][] } {
+  private _avgReport: PerformanceReport = { totalTime: 0, entries: [] };
+  public get avgReport(): PerformanceReport {
     return this._avgReport;
   }
 
-  private _peakReport: { totalTime: number; entries: [string, number][] } = { totalTime: 0, entries: [] };
-  public get peakReport(): { totalTime: number; entries: [string, number][] } {
+  private _peakReport: PerformanceReport = { totalTime: 0, entries: [] };
+  public get peakReport(): PerformanceReport {
     return this._peakReport;
   }
+
+  private _hierarchy: boolean;
+  /**
+   * Group the reports by entity hierarchy: each row is an entity together with everything nested
+   * under it (`name [N]`, N being the number of entities in that subtree), and the heaviest
+   * subtrees are expanded into indented rows of their children while there is room within
+   * `maxRows`. The own tick of an entity that subscribes to its `tick$` is the `name (self)` row
+   * among its children.
+   * Off, every entity is a row of its own. Changing it rebuilds the reports from the collected
+   * samples at once.
+   */
+  public get hierarchy(): boolean {
+    return this._hierarchy;
+  }
+
+  public set hierarchy(value: boolean) {
+    if (this._hierarchy === value) return;
+    this._hierarchy = value;
+    this.buildReports();
+  }
+
+  /**
+   * Stop measuring: the reports keep describing the frames measured before the pause (switching
+   * {@link hierarchy} regroups those same frames) until measuring is resumed.
+   */
+  public paused = false;
 
   constructor(
     private readonly maxSamples = 60,
     private readonly maxRows = 15,
+    hierarchy = false,
   ) {
     super();
+    this._hierarchy = hierarchy;
   }
 
   onSpawned(world: GgWorld<unknown, unknown>) {
@@ -33,19 +92,24 @@ export class PerformanceMeterEntity extends IEntity {
     this.sampleIndex = 0;
     const now = () => (typeof performance === 'undefined' ? Date : performance).now();
     this.world!.tickForwardTo$.pipe(takeUntil(this.onRemoved$)).subscribe(e => {
-      if (e === this) return;
+      if (e === this || this.paused) return;
+      const sample: [number, number, number] = [this.sampleIndex, now(), 0];
       if (!this.collectedData.has(e)) {
-        this.collectedData.set(e, [[this.sampleIndex, now(), 0]]);
+        this.collectedData.set(e, [sample]);
       } else {
-        this.collectedData.get(e)!.push([this.sampleIndex, now(), 0]);
+        this.collectedData.get(e)!.push(sample);
       }
+      this.openSamples.set(e, sample);
     });
+    // finishes a sample even when paused meanwhile, so none is left without its end time
     this.world!.tickForwardedTo$.pipe(takeUntil(this.onRemoved$)).subscribe(e => {
-      if (e === this) return;
-      const report = this.collectedData.get(e)!;
-      report[report.length - 1][2] = now();
+      const sample = this.openSamples.get(e);
+      if (!sample) return;
+      sample[2] = now();
+      this.openSamples.delete(e);
     });
     this.tick$.pipe(takeUntil(this.onRemoved$)).subscribe(() => {
+      if (this.paused) return;
       this.sampleIndex++;
       // remove oldest samples
       const entries = Array.from(this.collectedData.entries());
@@ -57,73 +121,155 @@ export class PerformanceMeterEntity extends IEntity {
           this.collectedData.delete(k);
         }
       }
-
-      // helper functions
-      const label = (e: IEntity | string) => {
-        if (e instanceof IEntity) {
-          if (e.name === '') {
-            return e.constructor.name;
-          } else {
-            return e.name;
-          }
-        } else if (e === 'PHYSICS_WORLD') {
-          return 'Physics simulation';
-        } else {
-          return e;
-        }
-      };
-      const truncateReport = (report: [string, number][]) => {
-        let restSum = 0;
-        let restAmount = 0;
-        for (restAmount; restAmount < report.length - 2; restAmount++) {
-          if (this.maxRows > report.length - restAmount + 1) {
-            restAmount--;
-            break;
-          }
-          restSum += report[report.length - restAmount - 1][1];
-        }
-        if (restAmount > 1) {
-          report = report.slice(0, report.length - restAmount);
-          report.push([`Rest (${restAmount})`, restSum]);
-        }
-        return report;
-      };
-
-      // build avg report
-      let totalTimeAvg = 0;
-      let avgReport = Array.from(this.collectedData.entries())
-        .map(([e, samples]) => {
-          const timeSpentAvg = samples.reduce((prev, [_, start, finish]) => prev + finish - start, 0) / this.maxSamples;
-          totalTimeAvg += timeSpentAvg;
-          return [label(e), timeSpentAvg] as [string, number];
-        })
-        .sort((a, b) => b[1] - a[1]);
-      avgReport = truncateReport(avgReport);
-      this._avgReport = { totalTime: totalTimeAvg, entries: avgReport };
-
-      // build peak report
-      let totalTimePeaks: Map<number, number> = new Map();
-      let peakReport = Array.from(this.collectedData.entries())
-        .map(([e, samples]) => {
-          let peakTime = 0;
-          for (const [sample, start, finish] of samples) {
-            const time = finish - start;
-            peakTime = Math.max(peakTime, time);
-            totalTimePeaks.set(sample, time + (totalTimePeaks.get(sample) || 0));
-          }
-          return [label(e), peakTime] as [string, number];
-        })
-        .sort((a, b) => b[1] - a[1]);
-      peakReport = truncateReport(peakReport);
-      let totalPeak = Array.from(totalTimePeaks.values()).reduce((prev, cur) => Math.max(prev, cur), 0);
-      this._peakReport = { totalTime: totalPeak, entries: peakReport };
+      this.buildReports();
     });
   }
 
   onRemoved() {
     super.onRemoved();
-    this.collectedData = new Map<IEntity | 'PHYSICS_WORLD', [number, number, number][]>();
+    this.collectedData = new Map<MeasuredKey, [number, number, number][]>();
+    this.openSamples = new Map();
     this._avgReport = { totalTime: 0, entries: [] };
     this._peakReport = { totalTime: 0, entries: [] };
   }
+
+  private buildReports() {
+    const ownTimes = new Map<MeasuredKey, SampleTimes>();
+    const totalTimes: SampleTimes = new Map();
+    for (const [key, samples] of this.collectedData) {
+      const times: SampleTimes = new Map();
+      for (const [sample, start, finish] of samples) {
+        times.set(sample, (times.get(sample) || 0) + finish - start);
+      }
+      ownTimes.set(key, times);
+      addTimes(totalTimes, times);
+    }
+    const avg = (times: SampleTimes) => sumTimes(times) / this.maxSamples;
+    const peak = (times: SampleTimes) => Math.max(0, ...times.values());
+    // one forest for both reports: only the measure applied to it differs
+    const roots = this._hierarchy ? buildForest(ownTimes) : null;
+    this._avgReport = { totalTime: avg(totalTimes), entries: this.reportEntries(ownTimes, roots, avg) };
+    this._peakReport = { totalTime: peak(totalTimes), entries: this.reportEntries(ownTimes, roots, peak) };
+  }
+
+  /** The rows of one report: every measured key on its own, or the hierarchy view of `roots`. */
+  private reportEntries(
+    ownTimes: Map<MeasuredKey, SampleTimes>,
+    roots: MeterNode[] | null,
+    measure: (times: SampleTimes) => number,
+  ): PerformanceReportEntry[] {
+    if (!roots) {
+      const rows = Array.from(ownTimes.entries()).map(([key, times]) => ({
+        label: label(key),
+        value: measure(times),
+        depth: 0,
+      }));
+      return truncate(sortRows(rows), this.maxRows, 0).map(row => [row.label, row.value]);
+    }
+
+    const toRows = (items: MeterNode[], depth: number): ReportRow[] =>
+      items.map(node => ({
+        label: node.children.length > 0 ? `${node.label} [${node.size}]` : node.label,
+        value: measure(node.times),
+        depth,
+        node,
+      }));
+    const childRows = (row: ReportRow): ReportRow[] => {
+      const node = row.node!;
+      const rows = toRows(node.children, row.depth + 1);
+      if (node.ticks && node.own.size > 0) {
+        rows.push({ label: `${node.label} (self)`, value: measure(node.own), depth: row.depth + 1 });
+      }
+      return sortRows(rows);
+    };
+
+    // expand the heaviest subtree first, as long as its children fit into the remaining rows
+    const rows = truncate(sortRows(toRows(roots, 0)), this.maxRows, 0);
+    const considered = new Set<ReportRow>();
+    while (true) {
+      let candidate: ReportRow | null = null;
+      for (const row of rows) {
+        if (row.node && row.node.children.length > 0 && !considered.has(row)) {
+          if (!candidate || row.value > candidate.value) candidate = row;
+        }
+      }
+      if (!candidate) break;
+      considered.add(candidate);
+      const children = childRows(candidate);
+      const free = this.maxRows - rows.length;
+      if (free < Math.min(2, children.length)) continue;
+      rows.splice(rows.indexOf(candidate) + 1, 0, ...truncate(children, free, candidate.depth + 1));
+    }
+    return rows.map(row => [row.label, row.value, row.depth]);
+  }
 }
+
+const label = (e: MeasuredKey): string => {
+  if (e instanceof IEntity) {
+    return e.name === '' ? e.constructor.name : e.name;
+  } else if (e === 'PHYSICS_WORLD') {
+    return 'Physics simulation';
+  } else {
+    return e;
+  }
+};
+
+const sortRows = (rows: ReportRow[]): ReportRow[] => rows.sort((a, b) => b.value - a.value);
+
+/**
+ * Keeps at most `maxRows` of `rows` (sorted descending), collapsing the smallest ones into one
+ * "Rest" row. A single leftover row is shown as is rather than as a "Rest (1)".
+ */
+const truncate = (rows: ReportRow[], maxRows: number, depth: number): ReportRow[] => {
+  if (rows.length <= maxRows) return rows;
+  const kept = Math.max(0, maxRows - 1);
+  const hidden = rows.slice(kept);
+  const sum = hidden.reduce((acc, row) => acc + row.value, 0);
+  return [...rows.slice(0, kept), { label: `Rest (${hidden.length})`, value: sum, depth }];
+};
+
+const addTimes = (target: SampleTimes, source: SampleTimes) => {
+  for (const [sample, time] of source) {
+    target.set(sample, (target.get(sample) || 0) + time);
+  }
+};
+
+const sumTimes = (times: SampleTimes) => {
+  let sum = 0;
+  for (const time of times.values()) sum += time;
+  return sum;
+};
+
+/**
+ * The hierarchy view's forest: a node per measured entity and per ancestor of one, each with its
+ * own time and its whole subtree's.
+ */
+const buildForest = (ownTimes: Map<MeasuredKey, SampleTimes>): MeterNode[] => {
+  const nodes = new Map<MeasuredKey, MeterNode>();
+  const roots: MeterNode[] = [];
+  const nodeOf = (key: MeasuredKey): MeterNode => {
+    let node = nodes.get(key);
+    if (!node) {
+      const ticks = key instanceof IEntity && key.tick$.observed;
+      node = { label: label(key), ticks, own: new Map(), times: new Map(), children: [], size: 0 };
+      nodes.set(key, node);
+      const parent = key instanceof IEntity ? key.parent : null;
+      (parent ? nodeOf(parent).children : roots).push(node);
+    }
+    return node;
+  };
+  for (const [key, times] of ownTimes) {
+    nodeOf(key).own = times;
+  }
+  const aggregate = (node: MeterNode) => {
+    addTimes(node.times, node.own);
+    node.size = 1;
+    for (const child of node.children) {
+      aggregate(child);
+      addTimes(node.times, child.times);
+      node.size += child.size;
+    }
+  };
+  roots.forEach(aggregate);
+  return roots;
+};

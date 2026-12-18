@@ -11,6 +11,9 @@ import {
   ThreeParticleSystemComponent,
   ThreeParticleSystemExtraOpts,
 } from './components/three-particle-system.component';
+import { ThreeSpriteComponent } from './components/three-sprite.component';
+import { ThreeSpriteBatchComponent } from './components/three-sprite-batch.component';
+import { ThreeGroundProjectedSkyComponent } from './components/three-ground-projected-sky.component';
 
 export type ThreeVisualTypeDocRepo = {
   factory: ThreeFactory;
@@ -22,6 +25,9 @@ export type ThreeVisualTypeDocRepo = {
   light: ThreeLightComponent;
   particleSystem: ThreeParticleSystemComponent;
   particleSystemExtraOpts: ThreeParticleSystemExtraOpts;
+  sprite: ThreeSpriteComponent;
+  spriteBatch: ThreeSpriteBatchComponent;
+  groundProjectedSky: ThreeGroundProjectedSkyComponent;
   texture: Texture;
 };
 

@@ -12,6 +12,16 @@
         height: 100%;
         overflow: hidden;
         background: #000;
+        /* a long press or a stray drag selects no text and opens no callout menu */
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+      }
+      /* fields the player types into or copies from stay selectable */
+      input,
+      textarea {
+        -webkit-user-select: text;
+        user-select: text;
       }
       #gg {
         display: block; /* the renderer sizes the canvas to the window */

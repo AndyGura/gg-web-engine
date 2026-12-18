@@ -6,6 +6,9 @@ import { AudioSource3dDescriptor } from './components/audio/i-audio-source-3d.co
 import { CharacterController3dOptions } from './models/character-controller-options';
 import { Light3dDescriptor } from './models/lights';
 import { ParticleSystem3dRenderOptions } from './components/rendering/i-particle-system-3d.component';
+import { Sprite3dOptions } from './components/rendering/i-sprite-3d.component';
+import { SpriteBatch3dOptions } from './components/rendering/i-sprite-batch-3d.component';
+import { GroundProjectedSky3dOptions } from './components/rendering/i-ground-projected-sky-3d.component';
 
 export type DisplayObject3dOpts<Tex> = {
   color?: number;
@@ -45,6 +48,29 @@ export abstract class IDisplayObject3dComponentFactory<VTypeDoc extends VisualTy
   abstract createParticleSystem(
     options: ParticleSystem3dRenderOptions<VTypeDoc['texture']> & Partial<VTypeDoc['particleSystemExtraOpts']>,
   ): VTypeDoc['particleSystem'];
+
+  /**
+   * Creates a sprite: a textured quad facing the camera, sized in meters or in pixels (see
+   * `ISprite3dComponent`). Wrap it in a `Sprite3dEntity` (or use `Gg3dWorld.addSprite`) to show it,
+   * on its own or following another entity.
+   */
+  abstract createSprite(options?: Sprite3dOptions<VTypeDoc['texture']>): VTypeDoc['sprite'];
+
+  /**
+   * Creates a sprite batch: up to `options.capacity` sprites of one texture in a single draw call
+   * (see `ISpriteBatch3dComponent`). Wrap it in a `SpriteBatch3dEntity` (or use
+   * `Gg3dWorld.addSpriteBatch`) to show it.
+   */
+  abstract createSpriteBatch(options: SpriteBatch3dOptions<VTypeDoc['texture']>): VTypeDoc['spriteBatch'];
+
+  /**
+   * Creates a ground-projected sky: a panorama drawn on a sphere flattened into a ground (see
+   * `IGroundProjectedSky3dComponent`). Wrap it in a `GroundProjectedSky3dEntity` (or use
+   * `Gg3dWorld.addGroundProjectedSky`) to show it.
+   */
+  abstract createGroundProjectedSky(
+    options: GroundProjectedSky3dOptions<VTypeDoc['texture']>,
+  ): VTypeDoc['groundProjectedSky'];
 
   /**
    * Creates a texture from a canvas the app has drawn on, e.g. a procedurally generated pattern,

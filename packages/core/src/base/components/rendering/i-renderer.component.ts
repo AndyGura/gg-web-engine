@@ -13,6 +13,7 @@ import { IVisualSceneComponent } from './i-visual-scene.component';
  * @property {Point2 | 'fullscreen' | ((pageSize: Point2) => Point2) | Observable<Point2>} size - Specifies the size of the renderer and canvas if set, in CSS pixels. 'fullscreen' by default: the page's visible area, measured with `measureViewport` and followed with `viewportSize$`; the function form maps that same measurement.
  * @property {number | Observable<number>} [forceResolution] - Specifies the pixel resolution (render pixels per CSS pixel). Not set by default, which means "use device resolution". An observable changes it live, e.g. from a game's resolution setting: every value it emits while the renderer entity is in a world is applied with `setResolution`, keeping the renderer's size; until its first value the device resolution is used.
  * @property {boolean} antialias - Specifies whether antialiasing is turned on/off. true by default.
+ * @property {boolean} redrawWhenPaused - Whether the renderer draws one frame while its world is paused when it is added to the world and right after it takes a new size or resolution. A renderer otherwise draws on world ticks only, and a resize clears its canvas, so a paused world (a pause menu, a results screen) would show a blank or stretched canvas until it resumes. Only an active renderer draws. true by default; the renderer entity's `redrawWhenPaused` reads and changes it.
  */
 export type RendererOptions = {
   transparent: boolean;
@@ -20,6 +21,7 @@ export type RendererOptions = {
   size: Point2 | 'fullscreen' | ((pageSize: Point2) => Point2) | Observable<Point2>;
   forceResolution?: number | Observable<number>;
   antialias: boolean;
+  redrawWhenPaused: boolean;
 };
 
 const DEFAULT_RENDERER_OPTIONS: RendererOptions = {
@@ -27,6 +29,7 @@ const DEFAULT_RENDERER_OPTIONS: RendererOptions = {
   background: 0x000000,
   size: 'fullscreen',
   antialias: true,
+  redrawWhenPaused: true,
 };
 
 export abstract class IRendererComponent<

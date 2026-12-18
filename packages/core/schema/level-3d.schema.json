@@ -39,6 +39,8 @@
             "Trigger",
             "Camera",
             "Light",
+            "Sprite",
+            "GroundProjectedSky",
             "Environment",
             "Player",
             "Glb",
@@ -111,6 +113,36 @@
           },
           "then": {
             "$ref": "#/$defs/Light3DEntityJson"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "class": {
+                "const": "Sprite"
+              }
+            },
+            "required": [
+              "class"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/Sprite3DEntityJson"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "class": {
+                "const": "GroundProjectedSky"
+              }
+            },
+            "required": [
+              "class"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/GroundProjectedSky3DEntityJson"
           }
         },
         {
@@ -3145,6 +3177,274 @@
       "additionalProperties": false,
       "description": "Shadow-casting settings for a light that supports shadows (`DIRECTIONAL`, `POINT`, `SPOT`). Every field is optional; an omitted field keeps the adapter's own default."
     },
+    "Sprite3DEntityJson": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "class": {
+          "type": "string",
+          "const": "Sprite"
+        },
+        "config": {
+          "type": "object",
+          "properties": {
+            "blending": {
+              "$ref": "#/$defs/ParticleBlendMode",
+              "description": "How the sprite is combined with what is behind it - see `ParticleBlendMode`. Default `'normal'`.",
+              "default": "normal"
+            },
+            "textureAlpha": {
+              "type": "string",
+              "enum": [
+                "alpha",
+                "brightness"
+              ],
+              "description": "Where a texel's alpha comes from: `'alpha'` (default) is the texture's alpha channel; `'brightness'` is its brightest color channel (as stored in the image) times its alpha - for a glow drawn on an opaque black background, which then becomes transparent."
+            },
+            "alphaTest": {
+              "type": "number",
+              "description": "Fragments whose final alpha is at or below this are discarded (no depth write, no blend). With `depthWrite`, a cut-out sprite (`0.5`) hides what is behind its opaque part only. Default `0`.",
+              "default": 0
+            },
+            "depthTest": {
+              "type": "boolean",
+              "description": "Whether the sprite is hidden behind nearer geometry. Off for a label shown over everything (with a high `renderOrder`, so it is drawn after the rest). Default `true`.",
+              "default": true
+            },
+            "depthWrite": {
+              "type": "boolean",
+              "description": "Whether the sprite writes depth, hiding what is drawn after it. Default `false`.",
+              "default": false
+            },
+            "fog": {
+              "type": "boolean",
+              "description": "Whether scene fog applies to the sprite. Default `true`.",
+              "default": true
+            },
+            "renderOrder": {
+              "type": "number",
+              "description": "Draw order among transparent objects: higher is drawn later (on top). Default `0`.",
+              "default": 0
+            },
+            "billboard": {
+              "type": "string",
+              "enum": [
+                "camera",
+                "vertical"
+              ],
+              "description": "`'camera'` (default): the sprite faces the camera, parallel to the screen. `'vertical'`: it turns only around the world's vertical (`Z`) axis to face the camera and stays upright - trees, signs, flames. Screen-sized sprites always face the camera."
+            },
+            "sizeMode": {
+              "type": "string",
+              "enum": [
+                "world",
+                "screen"
+              ],
+              "description": "What `size` is measured in. `'world'` (default): meters - the sprite gets smaller with distance. `'screen'`: pixels of the renderer's canvas (its CSS size, the unit of `RendererOptions.size`) - the same size on screen at any distance, e.g. a name label."
+            },
+            "size": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/Point2"
+                }
+              ],
+              "description": "Width and height, or one number for both, in meters or pixels (`sizeMode`). Default `1`.",
+              "default": 1
+            },
+            "anchor": {
+              "$ref": "#/$defs/Point2",
+              "description": "The point of the sprite placed at its position, which its `angle` turns it around: fractions of the sprite as its image shows it (`0, 0` the top-left corner, `0.5, 0.5` the center, `0.5, 1` the middle of the bottom edge). Values outside `0`..`1` put the sprite beside its position: `y` = `1 + 4 / height` stands a screen-sized sprite 4 pixels above it. Default the center."
+            },
+            "region": {
+              "$ref": "#/$defs/SpriteRegion",
+              "description": "The part of the texture drawn (an atlas frame). Default the whole image."
+            },
+            "color": {
+              "type": "number",
+              "description": "Tint, `0xRRGGBB` (sRGB), multiplied with the texture. Default white."
+            },
+            "opacity": {
+              "type": "number",
+              "description": "`0`..`1`. Default `1`.",
+              "default": 1
+            },
+            "angle": {
+              "type": "number",
+              "description": "Turn in its own plane in radians, counter-clockwise as seen by the viewer. Default `0`.",
+              "default": 0
+            },
+            "depthBias": {
+              "type": "number",
+              "description": "Meters the sprite is drawn nearer the camera than it is, keeping its place and size on screen: a glow in a lamp stays in front of the lamp's housing, whatever the view angle. It is never pulled nearer than the camera's near plane, so a camera closer than that still sees it. Default `0`.",
+              "default": 0
+            },
+            "pixelSnap": {
+              "type": "boolean",
+              "description": "Screen-sized sprites only: the sprite's edges land on whole pixels, for a crisp pixel font or pixel-art icon. Default `false`.",
+              "default": false
+            },
+            "texture": {
+              "type": "string",
+              "description": "Image URL of the sprite's texture, loaded with the level. None: a plain white quad, tinted."
+            },
+            "textureFilter": {
+              "$ref": "#/$defs/TextureFilter",
+              "description": "How the texture is sampled: `'nearest'` keeps pixel art crisp. Default `'linear'`.",
+              "default": "linear"
+            }
+          },
+          "additionalProperties": false
+        },
+        "position": {
+          "$ref": "#/$defs/Point3",
+          "description": "Position of the entity"
+        },
+        "rotation": {
+          "$ref": "#/$defs/Point4",
+          "description": "Rotation of the entity (quaternion)"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the entity. `loadLevel` sets the generator's returned `IEntity`'s `.name` to this (overriding whatever default the generator gave it), so it can be found afterwards with `GgWorld.getEntityByName`/`IEntity.getChildEntityByName`. Moot if the generator doesn't return an `IEntity` - that result is discarded (with a console warning) before naming is applied. Optional - an entity with no explicit `name` here instead gets one derived from the level's own `levelName` and this entity's position in `entities`, deterministic across every peer loading the same document under the same `levelName` - see `LevelLoader.loadLevel`."
+        },
+        "events": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/EntityEventBinding"
+          },
+          "description": "Maps an observable property name on this entity's generated `IEntity` (e.g. `Trigger3dEntity`'s `\"onEntityEntered\"`) to what should run whenever that observable fires - see `EntityEventBinding`. `createEntity` (and therefore `loadLevel`, which builds every entity through it) subscribes to the observable and triggers a fresh `Blueprint` instance (via its `\"in\"` entry point) with whatever value it emits, each time it fires, and parents the binding directly under this entity - see `LevelLoader.createEntity` and the `gg-engine-level-json` skill's \"Blueprints\" section. Silently ignored (with a console warning) if the binding can't be resolved to a blueprint, or the named property isn't an `Observable`."
+        }
+      },
+      "required": [
+        "class"
+      ],
+      "description": "A `\"Sprite\"` entity."
+    },
+    "ParticleBlendMode": {
+      "type": "string",
+      "enum": [
+        "normal",
+        "additive",
+        "multiply",
+        "subtractive",
+        "premultiplied"
+      ],
+      "description": "How a particle sprite is combined with what is already drawn behind it. Every mode multiplies the texture with the particle's tint, and `alpha` below is the texture's alpha (see `ParticleSystemRenderOptions.textureAlpha`) times the particle's opacity:\n- `'normal'`: `color * alpha + behind * (1 - alpha)` - ordinary transparency.\n- `'additive'`: `color * alpha + behind` - light, fire, sparks; a black background in the texture adds nothing, so an opaque sprite drawn on black needs no alpha channel.\n- `'multiply'`: `behind * mix(1, color, alpha)` - darkens, e.g. soot.\n- `'subtractive'`: `behind * (1 - color * alpha)` - darkens by the sprite's brightness.\n- `'premultiplied'`: `color * opacity + behind * (1 - alpha)` - the texture's color is taken as already weighted by its alpha. With `textureAlpha: 'brightness'` this is a translucency-table look for a grey sprite on an opaque black background: black leaves the background untouched, grey both covers it partly and adds its own brightness.\n\nAnything else (a game's exact palette translucency table, custom blend equations) goes through the rendering adapter's own material hook - see the adapter's particle system options."
+    },
+    "Point2": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "additionalProperties": false
+    },
+    "SpriteRegion": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "additionalProperties": false,
+      "description": "Part of a texture, normalized: `x`, `y` the top-left corner (image coordinates, `y` down), `width`, `height` its size - `{ x: 0, y: 0, width: 1, height: 1 }` is the whole image."
+    },
+    "TextureFilter": {
+      "type": "string",
+      "enum": [
+        "linear",
+        "nearest"
+      ],
+      "description": "How a texture is sampled when drawn bigger or smaller than its own resolution: `linear` smooths between texels (the default, right for photos and painted art), `nearest` picks the closest texel and keeps hard pixel edges (right for pixel art)."
+    },
+    "GroundProjectedSky3DEntityJson": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "class": {
+          "type": "string",
+          "const": "GroundProjectedSky"
+        },
+        "config": {
+          "type": "object",
+          "properties": {
+            "height": {
+              "type": "number",
+              "description": "How high the panorama's camera was above its ground, in meters (a photo taken from a tripod: about `1.7`). A larger value magnifies the ground. Must be positive, and less than `radius / 1.5`."
+            },
+            "radius": {
+              "type": "number",
+              "description": "Radius of the sphere the panorama is drawn on, in meters. The cameras that see it have to stay within it: from outside, the sphere is seen inside out. Must be more than `1.5 * height`: the ground is made of the part of the sphere lower than that below its center, and the larger the radius, the wider the ground. Default `100`.",
+              "default": 100
+            },
+            "resolution": {
+              "type": "number",
+              "description": "How finely the sphere is divided; higher is smoother at the edge of the ground. Default `128`.",
+              "default": 128
+            },
+            "texture": {
+              "type": "string",
+              "description": "Image URL of the equirectangular (2:1) panorama, loaded with the level - the same texture an `\"Environment\"` loads for `{ \"equirectangular\": url }`, so using it there too loads it once."
+            }
+          },
+          "required": [
+            "height",
+            "texture"
+          ],
+          "additionalProperties": false
+        },
+        "position": {
+          "$ref": "#/$defs/Point3",
+          "description": "Position of the entity"
+        },
+        "rotation": {
+          "$ref": "#/$defs/Point4",
+          "description": "Rotation of the entity (quaternion)"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the entity. `loadLevel` sets the generator's returned `IEntity`'s `.name` to this (overriding whatever default the generator gave it), so it can be found afterwards with `GgWorld.getEntityByName`/`IEntity.getChildEntityByName`. Moot if the generator doesn't return an `IEntity` - that result is discarded (with a console warning) before naming is applied. Optional - an entity with no explicit `name` here instead gets one derived from the level's own `levelName` and this entity's position in `entities`, deterministic across every peer loading the same document under the same `levelName` - see `LevelLoader.loadLevel`."
+        },
+        "events": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/EntityEventBinding"
+          },
+          "description": "Maps an observable property name on this entity's generated `IEntity` (e.g. `Trigger3dEntity`'s `\"onEntityEntered\"`) to what should run whenever that observable fires - see `EntityEventBinding`. `createEntity` (and therefore `loadLevel`, which builds every entity through it) subscribes to the observable and triggers a fresh `Blueprint` instance (via its `\"in\"` entry point) with whatever value it emits, each time it fires, and parents the binding directly under this entity - see `LevelLoader.createEntity` and the `gg-engine-level-json` skill's \"Blueprints\" section. Silently ignored (with a console warning) if the binding can't be resolved to a blueprint, or the named property isn't an `Observable`."
+        }
+      },
+      "required": [
+        "class",
+        "config"
+      ],
+      "description": "A `\"GroundProjectedSky\"` entity."
+    },
     "Environment3DEntityJson": {
       "type": "object",
       "additionalProperties": false,
@@ -3411,22 +3711,6 @@
       },
       "additionalProperties": false,
       "description": "The cloud layer of a `ProceduralSky3dOpts`: one layer of noise-generated clouds high above the world, lit by the sun (or the moon at night). All fields are optional."
-    },
-    "Point2": {
-      "type": "object",
-      "properties": {
-        "x": {
-          "type": "number"
-        },
-        "y": {
-          "type": "number"
-        }
-      },
-      "required": [
-        "x",
-        "y"
-      ],
-      "additionalProperties": false
     },
     "ProceduralSkyCirrus3dOpts": {
       "type": "object",
@@ -5333,11 +5617,13 @@
               "Environment",
               "GgCar",
               "Glb",
+              "GroundProjectedSky",
               "Light",
               "MapGraph",
               "Player",
               "Primitive",
               "Sound",
+              "Sprite",
               "Trigger"
             ]
           }

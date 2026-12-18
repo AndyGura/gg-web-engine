@@ -8,14 +8,10 @@
   },
   "private": true,
   "dependencies": {
-    "@angular/animations": "^22.1.4",
-    "@angular/common": "^22.1.4",
-    "@angular/compiler": "^22.1.4",
-    "@angular/core": "^22.1.4",
-    "@angular/forms": "^22.1.4",
-    "@angular/platform-browser": "^22.1.4",
-    "@angular/platform-browser-dynamic": "^22.1.4",
-    "@angular/router": "^22.1.4",
+    "@angular/common": "^22.3.3",
+    "@angular/compiler": "^22.3.3",
+    "@angular/core": "^22.3.3",
+    "@angular/platform-browser": "^22.3.3",
     "@gg-web-engine/ammo": "0.0.92",
     "@gg-web-engine/audio": "0.0.92",
     "@gg-web-engine/core": "0.0.92",
@@ -25,13 +21,13 @@
     "@gg-web-engine/three": "0.0.92",
     "firebase": "12.19.0",
     "rxjs": "7.8.2",
-    "tslib": "^2.3.0",
-    "zone.js": "~0.16.2"
+    "tslib": "^2.9.1",
+    "zone.js": "~0.16.4"
   },
   "devDependencies": {
-    "@angular/build": "^22.1.6",
-    "@angular/cli": "~22.1.6",
-    "@angular/compiler-cli": "^22.1.4",
+    "@angular/build": "^22.3.2",
+    "@angular/cli": "~22.3.2",
+    "@angular/compiler-cli": "^22.3.3",
     "typescript": "~6.0.3"
   }
 }

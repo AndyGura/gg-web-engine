@@ -124,6 +124,12 @@ canvas size and pixel resolution; neither needs the renderer recreated to change
   first value the device resolution is used, so pass a `BehaviorSubject` to start at the setting's
   value.
 
+- `redrawWhenPaused` (true by default): a renderer draws on world ticks only, but while its world is
+  paused it still draws one frame when it is added to the world and right after each new size or
+  resolution (when the renderer is `active`), so a paused game keeps its picture across a window
+  resize or rotation - no app code needed for it. `renderer.redrawWhenPaused` changes it live; turn
+  it off for a renderer the app draws itself while paused.
+
 ```typescript
 const resolution$ = new BehaviorSubject(settings.hiRes ? devicePixelRatio : 1);
 world.addRenderer(camera, canvas, { forceResolution: resolution$ });
@@ -549,7 +555,7 @@ following; a path fixed in space is written in global coordinates and mapped wit
   Pass a string `nameScope` when names must be deterministic (networked spawns, lookups by name), or
   `null` to keep the raw Blender object names for a file loaded exactly once.
 - **Level JSON loading (2D & 3D)**: `world.loader` turns a JSON document of entities into world
-  content, with built-in `"Primitive"`/`"Trigger"`/`"Camera"`/`"Light"`/`"Environment"`/`"ParallaxLayer"`/`"Glb"`/`"GgCar"`/
+  content, with built-in `"Primitive"`/`"Trigger"`/`"Camera"`/`"Light"`/`"Sprite"`/`"GroundProjectedSky"`/`"Environment"`/`"ParallaxLayer"`/`"Glb"`/`"GgCar"`/
   `"MapGraph"`/`"Backdrop"` (all but the first two 3D only) classes and support for app-registered custom classes. Loading resolves to a
   group entity holding everything the level
   produced, so `world.removeEntity(level, true)` tears the whole level back down in one call, and
@@ -614,7 +620,9 @@ following; a path fixed in space is written in global coordinates and mapped wit
 - **Particles (3D)**: `world.addParticleSystem({ capacity, texture?, blending?, textureAlpha?,
   billboard?, sort?, depthWrite?, ... }, { lifetime, gravity, drag, size, frames, sizeOverLife,
   opacityOverLife, rate, bursts, update, onStep, fixedTimeStep, attachTo, offset, space, ... })`
-  returns a `ParticleSystem3dEntity` (one draw call). Spawn with `system.emit(count, (p, ctx) => {
+  returns a `ParticleSystem3dEntity` (one draw call). With `attachTo` an entity, the system is
+  hidden and paused while that entity is out of the world; add it as the entity's child to remove
+  and dispose it with it. Spawn with `system.emit(count, (p, ctx) => {
   p.position = ctx.pointToSim(localPoint); p.velocity = ...; p.size = { x: w, y: h }; ... })` -
   `ctx.pointToSim`/`directionToSim` map points in the attached entity's frame (offset included)
   to where particles live. Every duration is in seconds. Curves are a number, an evenly spread
@@ -634,6 +642,52 @@ following; a path fixed in space is written in global coordinates and mapped wit
   material for anything else - to add GLSL to the built-in vertex shader (a screen-space offset,
   say), use `extendThreeParticleVertexShader(m, { declarations, mainEnd })` there, never a string
   replace on `m.vertexShader`, whose text is not a stable API.
+- **Sprites (3D)**: `world.addSprite(options, { attachTo?, offset? })` returns a `Sprite3dEntity`
+  around one camera-facing textured quad (`entity.sprite`, an `ISprite3dComponent`) - a marker over
+  a car, a name label, a lamp's glow. With `attachTo` it follows that entity at `offset` in its
+  frame every tick (`attachTo()`/`detach()` later), and is hidden while that entity is out of the
+  world; add it as a child (`car.addChildren(marker)`) to show, hide, remove and dispose it with
+  that entity. `size` is meters, or with `sizeMode: 'screen'` CSS pixels of the canvas (the same
+  size at any distance and resolution; `pixelSnap: true` puts the edges on whole device pixels,
+  keeping a pixel font crisp).
+  `anchor` is the point at the position (`{ x: 0.5, y: 1 }` stands it on its bottom edge; `y: 1 +
+  gap / height` lifts it `gap` above, in the size's unit). Tint `color`, `opacity`,
+  `angle`, `region` (an atlas frame) and `depthBias` change live; `blending`, `alphaTest`,
+  `depthTest`/`depthWrite`, `fog`, `renderOrder`, `billboard` (`'vertical'` for trees and signs)
+  and `textureAlpha` are set at creation. A cut-out marker is `{ alphaTest: 0.5, depthWrite: true
+  }`; a label over everything is `{ depthTest: false, renderOrder: 1000 }` (plus a render layer
+  only the main camera enables, to keep it out of a mirror); a lamp glow is `{ blending:
+  'additive', depthBias: 0.5 }` (drawn half a meter nearer, so the lamp's housing doesn't hide it;
+  never nearer than the camera's near plane, so a camera close to the lamp still sees it).
+  `sprite.onBeforeDraw = view => ...` runs before every draw, per camera, with `view.distance`,
+  `depth`, `toCamera`, `cameraDirection`, `metersPerPixel(depth)` - return `{ size, color,
+  opacity, angle, depthBias }` for that draw, or `false` to skip it (fade a glow by the angle the
+  camera sees the lamp at, clamp a size between pixels and meters). Many sprites of one texture
+  (street lights, a track's glows) go in one draw call with `world.addSpriteBatch({ capacity,
+  texture, blending, sort, sizeMode, ... })` (`SpriteBatch3dEntity`): `entity.batch.setSprites([{
+  position, size, color, opacity, angle, region, anchor, depthBias }, ...])`, or write
+  `batch.sprites` (`writeBatchSprite`, or the arrays directly, then `count` and `batch.changed()`);
+  its `onBeforeDraw(view, sprites)` may rewrite them per camera (in the batch's own space and units;
+  `view.metersPerPixel` answers in meters). Positions are relative to the batch entity. A sorted
+  batch is sorted again only when its sprites changed or the camera moved. The `"Sprite"` level
+  class takes the same options with `texture` an image URL.
+- **Ground-projected sky (3D)**: `world.addGroundProjectedSky({ texture, height, radius? },
+  position?)` draws an equirectangular panorama (`loader.loadTexture(url, { mapping:
+  'equirectangular' })`) on a sphere whose lower half is flattened into a ground, so a model
+  standing at `position` stands on the photo's ground instead of floating in front of a
+  `background`. `position` is the ground point under the panorama's camera, `height` how high that
+  camera was (about 1.7 m for a photo from a tripod), `radius` (default 100, more than `1.5 *
+  height`: the ground is the part of the sphere below that) how far cameras may go from it -
+  outside, the sphere is seen inside out. An sRGB panorama is colored as the same texture is as a
+  background (not tone-mapped, scaled by the scene's `backgroundIntensity`). It faces as the same panorama does as the
+  scene's `background` (turn it with the entity's `rotation`), is drawn over the background and
+  under everything else (hiding nothing), and doesn't light anything: set the panorama as the
+  scene's `environmentMap` too for reflections. `entity.sky.texture`/`height`/`radius` change
+  live (raise `radius` before `height`, or the setter throws); `entity.visible = false` hides it. In a world with backdrops, put it in the farthest
+  backdrop instead (`backdrop.addChildren(new GroundProjectedSky3dEntity(factory
+  .createGroundProjectedSky({ texture, height: h * scale, radius: r * scale })))`, positioned in
+  backdrop units): in the world's scene it would cover the backdrops. Level class
+  `"GroundProjectedSky"`.
 - **Particles (2D)**: `world.addParticleSystem({ capacity, texture?, blending?, zIndex? }, options)`
   returns a `ParticleSystem2dEntity` with the same simulation options, callbacks and curves as in
   3D, on `Point2` vectors: sizes, speeds and `gravity` in meters (`{ x: 0, y: 9 }` pulls down
@@ -1062,6 +1116,38 @@ world.addEntity(new MobileControls()); // shown on touch-first devices only; ena
 - An app that embeds the canvas in a page, or uses the Fullscreen API, passes a positioned wrapper
   element as `container`; otherwise the overlay covers the viewport.
 
+## Page CSS for a full-screen game
+
+A game that fills the whole page, phones and tablets especially, makes the page unselectable in its
+global stylesheet. Otherwise a long press on the HUD, a menu or the letterbox around the canvas
+selects text or opens the phone's callout menu (copy/share/look up), and a stray mouse drag
+highlights text outside the canvas:
+
+```css
+html,
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+/* fields the player types into or copies from stay selectable */
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+```
+
+- The engine doesn't apply this itself, because it doesn't own the page: an app that embeds the
+  canvas in a page with text, forms or a chat wants that text selectable. What the engine creates
+  handles itself: the canvas gets `touch-action: none` from `MouseInput`, the loading view and
+  `@gg-web-engine/mobile-controls` are unselectable, and the dev console stays selectable under
+  this rule.
+- Text the player is meant to copy that isn't in an `input` (a room code, an error message) gets
+  `user-select: text` on its own element. `user-select` isn't inherited, but an element left at
+  `auto` under a `none` parent resolves to `none`, so the opt-out has to be on the element (or an
+  ancestor below `body`).
+
 ## Multiplayer
 
 `@gg-web-engine/multiplayer` makes a world shared between 2–8 peers (see its package README for the
@@ -1194,7 +1280,8 @@ handy for a cheat-code hotkey).
 
 Per-world, registered by the base `GgWorld` (so identical for `Gg2dWorld`/`Gg3dWorld`):
 `timescale [float]`, `fps_limit [int]`, `renderers`, `debug_view [0|1] [rendererName]` (physics
-wireframe overlay), `performance [avg|peak] [sampleCount]`, and three **generic, dimension-agnostic
+wireframe overlay), `performance [avg|peak] [sampleCount] [hierarchy]` (`hierarchy` groups
+entities by parent, so the cost of many small entities under one group adds up to one row), and three **generic, dimension-agnostic
 entity commands that need no game-rules knowledge**:
 
 - `entities [nameFilter?]` — list every entity's name and class in the selected world (`children`

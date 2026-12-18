@@ -1150,9 +1150,25 @@ The hooks (see `gg-engine-physics-adapter` for the contract) live on `Rapier3dRi
 - **Far from the origin, Rapier is single precision.** 15-21 km out a coordinate has a 1-2 mm step:
   the frame-switch suite's `far` car drive differs from the near-origin one by ~14 cm in position
   (heading and speed stay within the thresholds), and spawning the car there (switches on the first
-  two ticks, at rest) gives ~12 cm. Near the origin (the `recentred` scenario) it stays under 1 mm.
-  `rapier-3d-frame-switch.spec.ts` passes the measured `farBounds`, and a 2 km box as the ground
-  (no `PLANE`).
+  two ticks, at rest) gives ~12 cm. Near the origin (the `recentred` scenario) it stays around 1 mm.
+  `rapier-3d-frame-switch.spec.ts` passes the measured `farBounds` and drives on the suite's default
+  `PLANE` ground.
+
+## `PLANE` is a half-space collider (3D)
+
+`Rapier3dFactory.createColliderDescr` builds a `PLANE` as `new ColliderDesc(new HalfSpace(new
+Vector3(0, 0, 1)))`: solid below the body's local XY plane, facing its local `+Z`, so the body's
+position and rotation place and tilt it. The pinned `@dimforge/rapier3d-compat` has a `HalfSpace`
+shape class (root export) but no `ColliderDesc.halfspace()` shortcut like its other shapes, so the
+descriptor is built from the shape through `ColliderDesc`'s constructor. Raycasts, the character
+controller, raycast-vehicle wheels and `SurfaceFollowingEntity` (core's per-tick static planes) all
+work against it; regressions: the contract suite's static `PLANE` ground test, `rapier-3d-factory.spec.ts`
+(raycast against a moved, tilted plane), `rapier-3d-surface-following.spec.ts`.
+
+Rapier combines two colliders' friction by averaging them (its default `CoefficientCombineRule`), so
+a body with `friction: 0` on a ground with the default friction still slides with friction. A test
+that wants a frictionless slide sets `friction: 0` on both bodies (`SurfaceFollowingEntity` takes it
+in its `bodyOptions`).
 
 ## Flattening `COMPOUND` shapes into colliders (both packages)
 

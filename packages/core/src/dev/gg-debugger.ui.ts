@@ -2,7 +2,7 @@ import { createInlineTickController, GgWorld, IRendererEntity } from '../base';
 import { animationFrameScheduler, fromEvent, of, Subject, takeUntil } from 'rxjs';
 import Stats from 'stats.js';
 import { repeat } from 'rxjs/operators';
-import { PerformanceMeterEntity } from './performance-meter.entity';
+import { PerformanceMeterEntity, PerformanceReport } from './performance-meter.entity';
 
 type RuntimeDataSnapshot = {
   readonly timeScale: number;
@@ -12,16 +12,19 @@ type RuntimeDataSnapshot = {
     readonly physicsDebugViewActive: boolean;
   }[];
   readonly performanceStatsEnabled: boolean;
+  readonly performanceStatsPaused: boolean;
 };
 
-type PerformanceStatsSnapshot = {
-  readonly totalTime: number;
-  readonly entries: [string, number][];
-} | null;
+type PerformanceStatsSnapshot = PerformanceReport | null;
+
+/** `text` escaped for HTML text and quoted attribute values: an entity name is arbitrary text. */
+const escapeHtml = (text: string): string =>
+  text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 const snapshotEqual = (a: RuntimeDataSnapshot, b: RuntimeDataSnapshot): boolean => {
   if (a.timeScale !== b.timeScale) return false;
   if (a.performanceStatsEnabled !== b.performanceStatsEnabled) return false;
+  if (a.performanceStatsPaused !== b.performanceStatsPaused) return false;
   if (a.renderers.length !== b.renderers.length) return false;
   for (let i = 0; i < a.renderers.length; i++) {
     if (a.renderers[i].name !== b.renderers[i].name) return false;
@@ -38,6 +41,7 @@ const performanceStatsSnapshotEqual = (a: PerformanceStatsSnapshot, b: Performan
     for (let i = 0; i < a.entries.length; i++) {
       if (a.entries[i][0] !== b.entries[i][0]) return false;
       if (a.entries[i][1] !== b.entries[i][1]) return false;
+      if (a.entries[i][2] !== b.entries[i][2]) return false;
     }
   }
   return true;
@@ -119,18 +123,18 @@ export class GgDebuggerUI {
       this.snapshot = this.makeSnapshot();
       this.performanceStatsSnapshot = this.makePerformanceStatsSnapshot();
       this.renderControls(debugControlsContainer);
-      this.renderPerformanceStats();
       of(undefined, animationFrameScheduler)
         .pipe(repeat(), takeUntil(this.debugControlsRemoved$))
         .subscribe(() => {
           const newSnapshot = this.makeSnapshot();
-          if (!snapshotEqual(this.snapshot, newSnapshot)) {
-            this.snapshot = newSnapshot;
-            this.renderControls(debugControlsContainer);
-          }
+          const controlsChanged = !snapshotEqual(this.snapshot, newSnapshot);
+          this.snapshot = newSnapshot;
           const newPerformanceStats = this.makePerformanceStatsSnapshot();
-          if (!performanceStatsSnapshotEqual(this.performanceStatsSnapshot, newPerformanceStats)) {
-            this.performanceStatsSnapshot = newPerformanceStats;
+          const statsChanged = !performanceStatsSnapshotEqual(this.performanceStatsSnapshot, newPerformanceStats);
+          this.performanceStatsSnapshot = newPerformanceStats;
+          if (controlsChanged) {
+            this.renderControls(debugControlsContainer);
+          } else if (statsChanged) {
             this.renderPerformanceStats();
           }
         });
@@ -145,9 +149,11 @@ export class GgDebuggerUI {
     timeScale: 1,
     renderers: [],
     performanceStatsEnabled: false,
+    performanceStatsPaused: false,
   };
 
   perfStatsMode: 'AVG' | 'PEAK' = 'AVG';
+  perfStatsHierarchy: boolean = false;
   private performanceStatsSnapshot: PerformanceStatsSnapshot = null;
 
   private makeSnapshot(): RuntimeDataSnapshot {
@@ -161,6 +167,7 @@ export class GgDebuggerUI {
         physicsDebugViewActive: (r as IRendererEntity<unknown, unknown>).physicsDebugViewActive,
       })),
       performanceStatsEnabled: !!performanceMeter,
+      performanceStatsPaused: !!(performanceMeter as PerformanceMeterEntity | undefined)?.paused,
     };
   }
 
@@ -182,13 +189,14 @@ export class GgDebuggerUI {
   private renderControls(debugControlsContainer: HTMLDivElement) {
     let html: string = '';
     for (const { entity, physicsDebugViewActive } of this.snapshot.renderers) {
+      const name = escapeHtml(entity.name);
       html += `
       <div ${this.css}>
-        <input type='checkbox' name='checkbox' id='physics_debugger_checkbox_id_${entity.name}' onkeydown='event.preventDefault()' value='1'${
+        <input type='checkbox' name='checkbox' id='physics_debugger_checkbox_id_${name}' onkeydown='event.preventDefault()' value='1'${
           physicsDebugViewActive ? ' checked' : ''
         }>
-        <label for='physics_debugger_checkbox_id_${entity.name}' style='user-select: none;'>Physics debugger${
-          this.snapshot.renderers.length > 1 ? ' (' + entity.name + ')' : ''
+        <label for='physics_debugger_checkbox_id_${name}' style='user-select: none;'>Physics debugger${
+          this.snapshot.renderers.length > 1 ? ' (' + name + ')' : ''
         }</label>
       </div>`;
     }
@@ -213,11 +221,21 @@ export class GgDebuggerUI {
             <option value='AVG' ${this.perfStatsMode === 'AVG' ? 'selected' : ''}>Average</option>
             <option value='PEAK' ${this.perfStatsMode === 'PEAK' ? 'selected' : ''}>Peak</option>
           </select>
+          <input type='checkbox' id='perf_hierarchy_checkbox_id' onkeydown='event.preventDefault()' style='margin-left:1rem' value='1'${
+            this.perfStatsHierarchy ? ' checked' : ''
+          }>
+          <label for='perf_hierarchy_checkbox_id' style='user-select: none;' title='Group entities by parent'>Hierarchy</label>
+          <button id='perf_pause_button_id' style='margin-left:auto' title='Freeze the measurements to read them'>${
+            this.snapshot.performanceStatsPaused ? '&#9654; Resume' : '&#10074;&#10074; Pause'
+          }</button>
         </div>`
         : '') +
       `
       <div style='display: contents' id='perf_stats_container'></div>`;
     debugControlsContainer.innerHTML = html;
+    // the stats container was just recreated empty: a report that does not change (a paused meter)
+    // would otherwise never be drawn again
+    this.renderPerformanceStats();
     debugControlsContainer.style.minWidth = '25rem';
     this.viewUpdated$.next();
     for (const { entity } of this.snapshot.renderers) {
@@ -248,7 +266,7 @@ export class GgDebuggerUI {
           if (entity) {
             this.currentWorld!.removeEntity(entity);
           } else if (this.currentWorld) {
-            this.currentWorld.addEntity(new PerformanceMeterEntity());
+            this.currentWorld.addEntity(new PerformanceMeterEntity(undefined, undefined, this.perfStatsHierarchy));
           }
         }
       });
@@ -257,6 +275,25 @@ export class GgDebuggerUI {
         .pipe(takeUntil(this.debugControlsRemoved$), takeUntil(this.viewUpdated$))
         .subscribe(e => {
           this.perfStatsMode = (e.target as HTMLSelectElement).value as 'AVG' | 'PEAK';
+        });
+      fromEvent(document.getElementById('perf_hierarchy_checkbox_id')! as HTMLInputElement, 'change')
+        .pipe(takeUntil(this.debugControlsRemoved$), takeUntil(this.viewUpdated$))
+        .subscribe(e => {
+          this.perfStatsHierarchy = (e.target as HTMLInputElement).checked;
+          const entity = (this.currentWorld?.children || []).find(x => x instanceof PerformanceMeterEntity);
+          if (entity) {
+            (entity as PerformanceMeterEntity).hierarchy = this.perfStatsHierarchy;
+          }
+        });
+      fromEvent(document.getElementById('perf_pause_button_id')! as HTMLButtonElement, 'click')
+        .pipe(takeUntil(this.debugControlsRemoved$), takeUntil(this.viewUpdated$))
+        .subscribe(e => {
+          // a focused button would take the game's Space and Enter
+          (e.currentTarget as HTMLButtonElement).blur();
+          const entity = (this.currentWorld?.children || []).find(x => x instanceof PerformanceMeterEntity);
+          if (entity) {
+            (entity as PerformanceMeterEntity).paused = !(entity as PerformanceMeterEntity).paused;
+          }
         });
     }
   }
@@ -270,20 +307,22 @@ export class GgDebuggerUI {
       const total = this.performanceStatsSnapshot.totalTime;
       const labelCss = `style='user-select:none;width:3.5rem;text-align:left;flex-shrink:0;'`;
       const progressCss = `style='width:11.5rem;margin:4px;flex-shrink:0;'`;
-      const spanCss = `style='user-select:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;width:calc(9.5rem - 8px);'`;
+      const spanCss = (depth: number) =>
+        `style='user-select:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;width:calc(9.5rem - 8px);box-sizing:border-box;padding-left:${depth * 0.75}rem;'`;
       html += `
           <div ${pCss}>
             <label for='stat_progress' ${labelCss}>${total.toFixed(2)}ms</label>
             <progress id='stat_progress' ${progressCss} max='16' value='${total}'></progress>
-            <span ${spanCss}>Total frame time</span>
+            <span ${spanCss(0)}>Total frame time</span>
           </div>`;
-      for (const [i, [name, value]] of this.performanceStatsSnapshot.entries.entries()) {
+      for (const [i, [label, value, depth = 0]] of this.performanceStatsSnapshot.entries.entries()) {
+        const name = escapeHtml(label);
         const strVal = this.perfStatsMode == 'AVG' ? ((value * 100) / total).toFixed(2) + '%' : value.toFixed(2) + 'ms';
         html += `
           <div ${pCss}>
             <label for='stat_progress_${i}' ${labelCss}>${strVal}</label>
             <progress id='stat_progress_${i}' ${progressCss} max='${total}' value='${value}'></progress>
-            <span ${spanCss}>${name}</span>
+            <span ${spanCss(depth)} title='${name}'>${name}</span>
           </div>`;
       }
     }

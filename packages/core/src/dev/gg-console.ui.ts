@@ -60,6 +60,9 @@ List of available commands: `.replace(/ /g, '&nbsp;') + `<span style='color:yell
     main.style.fontWeight = 'bold';
     main.style.color = 'white';
     main.style.textAlign = 'left';
+    // selectable even when the app makes its page unselectable (user-select: none on body)
+    main.style.userSelect = 'text';
+    main.style.webkitUserSelect = 'text';
     document.body.append(main);
     this.elements = {
       main,

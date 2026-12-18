@@ -115,8 +115,9 @@ export type GgConsoleHost = {
     samples: number,
     maxRows: number,
   ) => IEntity & {
-    readonly avgReport: { totalTime: number; entries: [string, number][] };
-    readonly peakReport: { totalTime: number; entries: [string, number][] };
+    hierarchy: boolean;
+    readonly avgReport: { totalTime: number; entries: [string, number, number?][] };
+    readonly peakReport: { totalTime: number; entries: [string, number, number?][] };
   };
 };
 
@@ -1122,23 +1123,28 @@ export abstract class GgWorld<
       async (...args: string[]) => {
         let mode: 'avg' | 'peak' = 'avg';
         let samples = 20;
+        let hierarchy = false;
         for (let arg of args) {
           if (['avg', 'peak'].includes(arg)) {
             mode = arg as any;
+          } else if (arg === 'hierarchy') {
+            hierarchy = true;
           } else if (!isNaN(+arg)) {
             samples = +arg;
           }
         }
         const meter = ggstatic.createPerformanceMeter(samples, 250);
+        meter.hierarchy = hierarchy;
         this.addEntity(meter);
         await lastValueFrom(this.worldClock.tick$.pipe(take(samples)));
         const report = mode === 'avg' ? meter.avgReport : meter.peakReport;
         this.removeEntity(meter);
 
         const renderItems: string[] = report.entries.map(
-          ([name, value]) =>
+          ([name, value, depth = 0]) =>
+            '&nbsp;'.repeat(depth * 2) +
             `<span style='color:lightgray;'>${name}:</span>` +
-            new Array(Math.max(0, 26 - name.length)).join('&nbsp;') +
+            new Array(Math.max(0, 26 - name.length - depth * 2)).join('&nbsp;') +
             `${value.toFixed(2)} ms` +
             (mode === 'avg' ? ` (${((value * 100) / report.totalTime).toFixed(2)}%)` : ''),
         );
@@ -1156,9 +1162,11 @@ export abstract class GgWorld<
         renderItems.unshift(`Performance report (${samples} samples)`);
         return renderItems.join('\n');
       },
-      'args: [ int?, avg|peak? ]; Measure how much time was spent per ' +
-        'entity in world. Arguments are samples amount (20 by default) and "peak" or "avg" choice, both arguments are ' +
-        'optional. "avg" report sorts entities by average time consumed, "peak" records highest value for each entity',
+      'args: [ int?, avg|peak?, hierarchy? ]; Measure how much time was spent per ' +
+        'entity in world. Arguments are samples amount (20 by default) and "peak" or "avg" choice, all arguments are ' +
+        'optional. "avg" report sorts entities by average time consumed, "peak" records highest value for each entity. ' +
+        '"hierarchy" groups entities by parent: each row is an entity with everything nested under it, heaviest ' +
+        'groups expanded into indented rows',
     );
     ggstatic.registerConsoleCommand(
       this,

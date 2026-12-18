@@ -1,6 +1,6 @@
 ---
 name: gg-engine-visual-adapter-three
-description: Known, already-solved implementation pitfalls specific to packages/three (the three.js 3D rendering adapter) - Y-up-to-Z-up re-orientation of native primitives and sky textures, Object3D.traverse semantics for render layers and shadows, light target/HemisphereLight handling, resourceOwnership on clone, SkeletonUtils.clone for skinned meshes, the LoadGlbOptions.offset wrapper Group, decode-from-blob and prepare() paths, forceContextLoss on renderer dispose, and the jest setup needed for three's ESM-only build (babel-jest transform, moduleNameMapper to three.module.js, @babel peer pins). Use when fixing or extending packages/three itself, not when building a new rendering adapter from scratch (see gg-engine-visual-adapter for the general contract every adapter implements).
+description: Known, already-solved implementation pitfalls specific to packages/three (the three.js 3D rendering adapter) - Y-up-to-Z-up re-orientation of native primitives and sky textures, Object3D.traverse semantics for render layers and shadows, light target/HemisphereLight handling, resourceOwnership on clone, SkeletonUtils.clone for skinned meshes, the LoadGlbOptions.offset wrapper Group, decode-from-blob and prepare() paths, forceContextLoss on renderer dispose, the shared particle/sprite shader (single sprites' per-camera uniforms, depth bias clamped at the near plane, screen-pixel sizing and snapping per viewport and pixel ratio, cached batch sorting), the ground-projected sky's Z-up geometry, draw order and background-matched colors, and the jest setup needed for three's ESM-only build (babel-jest transform, moduleNameMapper to three.module.js, @babel peer pins). Use when fixing or extending packages/three itself, not when building a new rendering adapter from scratch (see gg-engine-visual-adapter for the general contract every adapter implements).
 ---
 
 # packages/three implementation notes
@@ -76,7 +76,9 @@ procedural `environmentMap`, and updates their uniforms on every `setEnvironment
   shader applies to the view direction before anything else; the yaw is part of the bake key, so
   a baked sky is redrawn after a switch that turns the world.
 - **The environment map is prefiltered with the component's own `PMREMGenerator.fromCubemap`**
-  into a target it owns and disposes. Handing the raw cube render target to `scene.environment`
+  into a target it owns and disposes (a `WebGLCubeRenderTarget`: three.js's PMREM output is a
+  mipmapped half-float cube, one mip level per roughness step, and `fromCubemap` takes and returns
+  that type). Handing the raw cube render target to `scene.environment`
   makes the renderer prefilter it itself (keyed by `pmremVersion`), but that path never registers a
   dispose listener, so its PMREM target would outlive the sky.
 - **Cloud drift and star twinkle advance on the world clock**: the renderer passes
@@ -283,20 +285,27 @@ position is kept at the rotated `+Z` unit vector instead. `clone()` rebuilds fro
 rather than `Object3D.clone()`, which would leave the clone's `target` pointing at an object outside
 its hierarchy.
 
-## Particle systems
+## Particle systems and sprites
 
-`ThreeParticleSystemComponent` (`components/three-particle-system.component.ts`) extends
-`ThreeDisplayObjectComponent` around one `Mesh` of an `InstancedBufferGeometry`: a unit quad
-(`position.xy` in `-0.5..0.5`, `uv`) plus per-instance `particleCenter`/`particleSize`/
-`particleRotation`/`particleColor`/`particleUv`/`particleAnchor`/`particleExtra` attributes (`DynamicDrawUsage`,
-`addUpdateRange` over the live count), `instanceCount` = particles drawn (three skips the draw call
-at `0`). Not named `instanceColor`: three.js gives that name a meaning of its own for
-`InstancedMesh`. `frustumCulled = false` (the bounds change every frame), `raycast` is a no-op, and
-the `castShadow`/`receiveShadow` setters are ignored. The `ShaderMaterial`
-(`createThreeParticleMaterial`, shaders exported as `THREE_PARTICLE_VERTEX_SHADER`/
-`THREE_PARTICLE_FRAGMENT_SHADER`) switches features with defines (`GG_USE_MAP`,
-`GG_BILLBOARD_VERTICAL`, `GG_TEXTURE_ALPHA_BRIGHTNESS`, `GG_PREMULTIPLIED_INPUT`, `GG_FOG_FADE`);
-the `material` extra option receives it and returns the material to use. App code that adjusts
+Particles, sprite batches and single sprites are drawn by one shader pair in
+`components/three-sprite-shader.ts` (`THREE_PARTICLE_VERTEX_SHADER`/`THREE_PARTICLE_FRAGMENT_SHADER`,
+built into a `ShaderMaterial` by `createThreeSpriteMaterial`; `createThreeParticleMaterial` is that
+for particle options). `ThreeSpriteInstancesComponent` (`components/three-sprite-instances.ts`)
+holds what particles and batches share: it extends `ThreeDisplayObjectComponent` around one `Mesh`
+of an `InstancedBufferGeometry` - a unit quad (`position.xy` in `-0.5..0.5`, `uv`) plus
+per-instance `particleCenter`/`particleSize`/`particleRotation`/`particleColor`/`particleUv`/
+`particleAnchor`/`particleExtra` attributes (and `particleDepthBias` for a batch;
+`DynamicDrawUsage`, `addUpdateRange` over the live count), `instanceCount` = quads drawn (three
+skips the draw call at `0`) - and the per-camera fill (`prepareForCamera(camera, renderer)`: the
+subclass's `beforeUpload` hook, then the sort and upload). `ThreeParticleSystemComponent` and
+`ThreeSpriteBatchComponent` subclass it; `ThreeSpriteComponent` is a plain `Mesh` (see "Sprites"
+below). Not named `instanceColor`: three.js gives that name a meaning of its own for
+`InstancedMesh`. `frustumCulled = false` (the bounds change every frame, and the quads are made in
+the shader), `raycast` is a no-op, and the `castShadow`/`receiveShadow` setters are ignored. The
+material switches features with defines (`GG_USE_MAP`, `GG_BILLBOARD_VERTICAL`,
+`GG_TEXTURE_ALPHA_BRIGHTNESS`, `GG_PREMULTIPLIED_INPUT`, `GG_FOG_FADE`, and for sprites
+`GG_SCREEN_SIZE`, `GG_PIXEL_SNAP`, `GG_DEPTH_BIAS`, `GG_SINGLE_SPRITE`); a particle system's
+`material` extra option receives it and returns the material to use. App code that adjusts
 the built-in vertex shader goes through `extendThreeParticleVertexShader`, which inserts GLSL before
 the two marker comments of `THREE_PARTICLE_VERTEX_HOOKS` (file scope after the declarations, and
 the end of `main()`); keep both markers, at those places, in any rewrite of the shader - they are
@@ -340,6 +349,99 @@ sorted vs unsorted overlap, atlas regions (both axes), rotation of a non-square 
 billboards, fog fade, local space, anchors (bottom/top-left/per frame, with a rotation, on both
 billboard modes) and code inserted at the hooks. Repeat that for any shader change: a GLSL error only shows up
 in a real context.
+
+### Sprites
+
+- **A single sprite keeps its look in uniforms, written in the mesh's own `onBeforeRender`.**
+  `GG_SINGLE_SPRITE` turns the `particle*` attributes into uniforms of the same names, so one shader
+  body serves both. Uniforms (unlike attributes) can be set there: `WebGLRenderer.renderObject`
+  calls `onBeforeRender` first and computes `modelViewMatrix` and uploads the material afterwards,
+  and the component also sets `uniformsNeedUpdate`. That hook is also where the draw hook runs, per
+  camera, and where `setSpriteDrawUniforms` writes the per-draw uniforms (see "Screen size" and
+  "Depth bias" below). A draw left out by the hook gets an empty draw range, put back in
+  `onAfterRender` - the object is already in the render list by then, so `visible` can't be used.
+  The quad's center uniform stays at the origin: the mesh's position is the anchor point.
+- **A batch's hook runs in the scene hook**, before its sort and upload, for the reason particles
+  sort there (attributes are uploaded before any `Object3D.onBeforeRender`). The view it gets is in
+  the batch's own space (camera position and direction through the inverse world matrix), the space
+  of its buffers. Sizes and depth biases stay meters under a batch's scale (the shader adds them in
+  view space), so `ThreeSpriteView.unitScale` - the world length of one own-space unit along the
+  view, `1 / |M⁻¹ · worldDirection|`, measured before `transformDirection` normalizes it - turns
+  the hook's own-space depths into meters in `metersPerPixel`.
+- **Sorting is cached per camera pose**: `prepareForCamera` keeps the own-space camera position and
+  direction it last sorted for, and sorts and uploads again only when the buffers are dirty (new
+  particles, `changed()`, a hook that ran) or that pose differs. A static batch under a parked
+  camera then costs nothing per frame. An unsorted upload clears the cache. Two cameras drawing the
+  same batch in one frame still re-sort for each other, as before.
+- **Depth bias scales the view-space quad towards the camera** (`ggDepthBias`: by `biased / depth`
+  for a perspective projection, detected as `projectionMatrix[2][3] == -1.0`, which keeps every
+  vertex on its own view ray, i.e. the same place and size on screen; along `z` for an orthographic
+  one), computed from the anchor's depth and applied in all three placements (camera-facing,
+  vertical, screen-sized). `biased` is `depth - bias` clamped to just beyond the near plane
+  (`uCameraNear`, the camera's `near`, plus a 0.1% and 1e-5 margin - an orthographic near can be 0
+  or negative) and never beyond `depth` itself. Clamping to 0 instead would collapse the quad onto
+  the eye (`w = 0`) or in front of the near plane, so a glow would vanish whenever the camera came
+  within `bias + near` of it. The near plane is a uniform, not derived from `projectionMatrix`: the
+  formula differs with a reversed depth buffer.
+- **Screen size**: `uViewport` is the viewport being drawn in drawing-buffer pixels
+  (`renderer.getCurrentViewport`, which follows `setViewport` and the render target - an
+  `EffectComposer` pass included) and `uPixelRatio` the renderer's pixel ratio, both written by
+  `setSpriteDrawUniforms` per draw. The anchor is projected, then the corner (CSS pixels, times
+  `uPixelRatio`) is added in clip space as `offset * 2 / uViewport * w`. `GG_PIXEL_SNAP` rounds
+  the unturned sprite's top-left corner to a whole drawing-buffer pixel: snapping CSS pixels would put
+  edges on half device pixels at a ratio of 1.5. The pixel ratio is the renderer's even inside a
+  render target (where three's own `setViewport` counts target pixels): the composer's targets are
+  canvas size times that ratio, and dividing by 1 there would draw labels at half size on a high-DPI
+  screen. `renderer.getSize` (the whole canvas) is the wrong source for both. `ThreeSpriteView`
+  reports the same viewport in CSS pixels (`/ getPixelRatio()`).
+
+The jest specs (`test/components/three-particle-system.component.spec.ts`,
+`test/components/three-sprite.component.spec.ts`) cover material options, the scene hook, sorting
+order (anchors included), the shader hooks, uniforms, the draw hook (view values, overrides, a
+skipped draw) and clone. The sprite shader was verified the same way as the particle one, in
+`chrome-headless-shell` from the Playwright browser cache (`~/Library/Caches/ms-playwright/
+chromium_headless_shell-*`, run with `--use-angle=swiftshader --enable-unsafe-swiftshader
+--virtual-time-budget=5000 --dump-dom file://.../page.html` on a page bundled with esbuild, aliasing
+`three` to one `three.module.js` so the page and the adapter share a copy, writing its results as
+JSON into the DOM): world and screen sizes in pixels, anchors, pixel snapping, depth bias in front
+of a wall in each placement, the hook's resize and skip, and a batch with a biased sprite.
+
+## Ground-projected sky
+
+`ThreeGroundProjectedSkyComponent` is a single `Mesh` with a `MeshBasicMaterial({ map, depthWrite:
+false, fog: false })`. Its geometry (`createGroundProjectedSkyGeometry`) is three's
+`GroundedSkybox` geometry ported rather than the addon class used: a `SphereGeometry` mirrored in
+`z` (seen from inside), its lower half pulled in to a flat floor at `-height`, then turned
+`rotateX(PI / 2)` and lifted by `height` in the geometry itself. Baking the Z-up turn and the lift
+into the geometry leaves the mesh's own transform to the display object's setters, which overwrite
+it (see "Z-up world on a Y-up library"); a `GroundedSkybox` would have needed a wrapper node. The
+geometry is rebuilt (the old one disposed) when `height` or `radius` changes.
+
+- **Orientation**: the floor is made by scaling vertices towards the sphere's center, so every
+  vertex keeps the direction it has from the panorama's camera, and the sphere's UVs are an
+  equirectangular panorama's (`u = 0.5` on three's `+X`, `v = 1` at `+Y`). With the geometry's
+  `rotateX(PI / 2)` that equals the background's sampling at `Rx(PI/2)^T * direction`, so the sky
+  lines up with the same texture as `background`. The spec checks every vertex's UV against three's
+  `equirectUv` of that direction. Verified in headless Chromium (the setup described under
+  "Sprites"): from the sky's center, the sky and the same panorama as background render the same
+  (mean channel difference 2-5 of 255, from filtering along a checker's edges), in the world, after
+  a frame switch with a yaw, and in a 1/16 backdrop.
+- **Draw order**: `renderOrder` is `-Number.MAX_SAFE_INTEGER + 1`, right after a dynamic procedural
+  sky's box (the lowest safe integer), so with no depth write it is drawn over the background and
+  under everything else. `frustumCulled` is off and `raycast` a no-op; the shadow setters are
+  ignored.
+- **Colors match the background's**: three.js's `WebGLBackground` sets `toneMapped =
+  getTransfer(colorSpace) !== SRGBTransfer` and scales by `scene.backgroundIntensity`. The sky's
+  `MeshBasicMaterial` does the same: `toneMapped` from the map's color space (constructor and
+  `texture` setter, with `needsUpdate` - it is a program define) and `color.setScalar(scene
+  .backgroundIntensity)` in the mesh's `onBeforeRender`, which runs before three.js refreshes the
+  material's uniforms (`_currentMaterialId` is reset at the end of every `render`, so the sky's
+  first draw in a render always refreshes). Under ACES/AgX tone mapping a default
+  `MeshBasicMaterial` would draw an sRGB panorama darker and less saturated than the same
+  background.
+- `clone()` builds a new sky from `skyOptions` (its own geometry and material, the texture shared)
+  rather than sharing with `resourceOwnership: 'none'`: a copy's `height`/`radius` setters replace
+  and dispose its geometry, which must never be the original's.
 
 ## Loading and `prepare()`
 
@@ -468,14 +570,15 @@ on a Node version that supports native `require(esm)` outside jest. The `jest` b
   install` inside `packages/three`, which isn't a supported workflow anyway.
 
 Pin `@babel/core` and `@babel/plugin-transform-modules-commonjs` to the same `^7.x` major, not
-`^8.x` - `ts-jest@29.4.12` (this package's other test dependency) declares a peerOptional
-`@babel/core@">=7.0.0-beta.0 <8"`. `babel-jest`'s own peer range accepts either major, so nothing
-forces 8.x, and mixing majors doesn't fail every install: the root `packages/*` workspace install
-resolves it with just an "ERESOLVE overriding peer dependency" warning (a hoisted `@babel/core@7.x`
-from elsewhere in the graph papers over it), but `etc/publish_new_version.sh` installs each adapter
-standalone (`npm i --workspaces=false`, no hoisting to fall back on) and the same conflict is a hard
-`ERESOLVE` failure there - which once shipped `three` to npm without a `dist/` at all (see
-`gg-engine-release`'s "Known failure modes"). Local `npm run build`/`npm run test` passing is not
+`^8.x`. `babel-jest` and `ts-jest` accept Babel 8, but `babel-jest` brings `babel-preset-jest`, whose
+`babel-preset-current-node-syntax` (1.2.0) is a set of Babel 7 syntax plugins each declaring a peer
+`@babel/core@^7.0.0-0`: with `@babel/core` 8 a standalone install of this package overrides those
+peers (15 "ERESOLVE overriding peer dependency" warnings) - it installs and the specs pass, but it
+rests on peers npm reports as broken. Move to 8 once that preset's plugins accept it. Peer
+conflicts here matter beyond warnings: `etc/publish_new_version.sh` installs each adapter
+standalone (`npm i --workspaces=false`, no hoisting to fall back on), where a peer range that no
+version satisfies is a hard `ERESOLVE` failure - which once shipped `three` to npm without a `dist/`
+at all (see `gg-engine-release`'s "Known failure modes"). Local `npm run build`/`npm run test` passing is not
 sufficient to catch this; when adding a devDependency, check its range against every other test
 devDependency's peer constraints, or run a clean standalone install (`rm -rf node_modules
 package-lock.json && npm i --workspaces=false` inside the package) to reproduce the release script's

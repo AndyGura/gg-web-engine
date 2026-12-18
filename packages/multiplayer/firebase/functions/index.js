@@ -1,15 +1,16 @@
 // Backstop sweep for the multiplayer signaling database: every node a client writes is removed by
 // onDisconnect() in the common case; this removes whatever a crashed/killed client left behind.
 const { onSchedule } = require('firebase-functions/v2/scheduler');
-const admin = require('firebase-admin');
+const { initializeApp } = require('firebase-admin/app');
+const { getDatabase } = require('firebase-admin/database');
 
-admin.initializeApp();
+initializeApp();
 
 const MAX_AGE_MS = 10 * 60 * 1000;
 
 exports.sweepStaleRooms = onSchedule('every 10 minutes', async () => {
   const cutoff = Date.now() - MAX_AGE_MS;
-  const roomsRef = admin.database().ref('gg-rooms');
+  const roomsRef = getDatabase().ref('gg-rooms');
   const rooms = (await roomsRef.get()).val() || {};
   const updates = {};
   for (const [roomId, room] of Object.entries(rooms)) {

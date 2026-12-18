@@ -90,8 +90,11 @@ never let one be the last dependency) - the release script's version bump matche
 with the comma. `rxjs` is that last dependency: every engine package pins it at the same exact
 version (a dependency of core, a peer of the others), the example lists that same version, and npm
 installs one copy with no `overrides` block (an example that never imports `rxjs` still keeps the
-line, for the comma). The `overrides` fix under "Dependency-version-skew pitfalls" below is only for
-the mid-upgrade case it describes.
+line, for the comma). `firebase` (in the multiplayer examples) works the same way: the example pins
+the version the *published* `@gg-web-engine/multiplayer` declares as its peer, even when
+`packages/multiplayer` already moved to a newer one - the release script's `sync_peer_pins` moves
+the example along with the release that publishes it. The `overrides` fix under
+"Dependency-version-skew pitfalls" below is only for the mid-upgrade case it describes.
 
 ## tsconfig `target`
 
@@ -669,6 +672,9 @@ AndyGura/gg-web-engine/templates/<name> my-game` (`3d-character`, `2d-platformer
   just-published packages and deletes the install again.
 - **Dev console only in development**: `GgStatic` is touched only inside `if (import.meta.env.DEV)`,
   which Rollup drops from the production bundle.
+- **Full-screen game page CSS** in each `index.html`: `html, body` unselectable with no touch
+  callout, `input`/`textarea` selectable again - the rule `gg-engine-app-development` recommends
+  ("Page CSS for a full-screen game"). A new template copies it.
 - **An `AGENTS.md` per template** pointing coding agents at the engine guide (the core package's
   `AGENTS.md`, `llms-full.txt`, and the `gg-engine-app-development` skill on GitHub).
 - Same API rules as examples: `npm run lint:examples` and `npm run validate:levels` scan `templates/` too.

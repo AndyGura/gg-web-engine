@@ -17,7 +17,6 @@ import {
   Vector3,
   WebGLCubeRenderTarget,
   WebGLRenderer,
-  WebGLRenderTarget,
 } from 'three';
 
 /**
@@ -312,7 +311,7 @@ type ThreeSkyBake = {
   /** `ThreeProceduralSky.bakeKey` the cube was drawn with, `null` to draw it again. */
   bakedKey: string | null;
   pmremGenerator: PMREMGenerator | null;
-  pmremTarget: WebGLRenderTarget | null;
+  pmremTarget: WebGLCubeRenderTarget | null;
   pmremValid: boolean;
   /** Listener for the canvas's `webglcontextrestored`: a restored context has lost every bake. */
   onContextRestored: () => void;

@@ -187,6 +187,38 @@ Every adapter component class then `implements I<Thing>Component<<Lib>VisualType
   uploaded for that draw. Particles never cast or receive shadows. Put a library-specific escape
   hatch (a custom material/shader) into the TypeDoc's `particleSystemExtraOpts`, merged into the
   options. `ThreeParticleSystemComponent` is the reference implementation.
+- **Sprites (3D)**: `createSprite(options?)` returns the TypeDoc's `sprite` member, an
+  `ISprite3dComponent`: one camera-facing quad (`billboard: 'vertical'` turns around world `Z`
+  only), drawn with its `anchor` point at the display object's position, sized in meters or, with
+  `sizeMode: 'screen'`, in pixels of the renderer's canvas (its CSS size, whatever the resolution -
+  always camera-facing then), measured within the viewport actually being drawn (a part of the
+  canvas, an offscreen pass at the canvas's resolution); `pixelSnap` puts the edges on whole
+  pixels of the drawing buffer, not CSS pixels. The display object's own rotation and scale never
+  turn or size it - only `angle` and `size`. `depthBias` draws it that many meters nearer the
+  camera at the same place and size on screen (perspective: the quad scaled towards the camera;
+  orthographic: moved along the view axis), but never nearer than the camera's near plane, where
+  it would be clipped. `region`, tint (sRGB), opacity and every material option
+  mean what they do for particles. `onBeforeDraw` must run for every camera that draws the sprite,
+  with that camera (a mirror's included), right before the draw, and what it returns applies to
+  that draw only; `false` draws nothing for that camera. `createSpriteBatch(options)` returns the
+  `spriteBatch` member, an `ISpriteBatch3dComponent`: the same per sprite, for `capacity` sprites
+  in one draw call, read from the batch's own `sprites` buffers (`ParticleRenderBuffers` plus
+  `depthBias`) after `changed()`/`setSprites`, sorted back to front per camera unless `sort:
+  false`, its `onBeforeDraw` called per camera (with the view in the batch's own space, whose
+  `metersPerPixel` still answers in meters for a scaled batch) before sorting and uploading. Sprites never cast or receive shadows and are not raycast targets.
+  `ThreeSpriteComponent`/`ThreeSpriteBatchComponent` are the reference implementations.
+- **Ground-projected sky (3D)**: `createGroundProjectedSky(options)` returns the TypeDoc's
+  `groundProjectedSky` member, an `IGroundProjectedSky3dComponent`: the equirectangular `texture`
+  on a sphere of `radius` whose lower half is flattened into a ground `height` below its center,
+  the ground at the display object's position (local `z = 0`, the sphere up to `height + radius`).
+  Fill the options in with core's `resolveGroundProjectedSky3dOptions` and check the `height`/
+  `radius` setters with `assertGroundProjectedSkySize` and `assertGroundProjectedSkyShape` (the
+  radius more than `1.5 * height`, against the other value as it stands). Seen from its center at
+  no rotation it must show exactly what the same texture shows as the scene's `background` (center
+  towards `+X`), colors included: the same intensity and tone mapping as the background. Draw
+  it before everything else in its scene but a shader-drawn sky, unlit, without writing depth or
+  fog, never casting or receiving shadows, never a raycast target; `clone()` shares only the
+  texture. `ThreeGroundProjectedSkyComponent` is the reference implementation.
 - **Scene environment (3D)**: `IVisualScene3dComponent.environment`/`setEnvironment(partial)` -
   merge semantics (an absent field is untouched, `null` clears it) over `background` (color or
   texture), `environmentMap` and `fog` (`LINEAR`/`EXPONENTIAL`). Sky textures come from the loader's
@@ -314,7 +346,10 @@ Every adapter component class then `implements I<Thing>Component<<Lib>VisualType
   subscribes to an observable `forceResolution` and calls it; the canvas's CSS size must not follow
   the resolution. A renderer whose native init is async defers it like `resizeRenderer`. `size`
   is resolved by `IRendererEntity` too (`'fullscreen'` through core's `viewportSize$`), so an
-  adapter only implements `resizeRenderer`.
+  adapter only implements `resizeRenderer`. While the world is paused (and the `redrawWhenPaused`
+  option is on), `IRendererEntity` calls `render()` once the renderer is added to the world and
+  right after `resizeRenderer`/`setResolution`, so both must apply the change synchronously (or
+  queue it ahead of a deferred `render()`, as an async-init renderer does).
 - **Physics debug view** (optional but expected for parity with `three`/`pixi`): renders
   wireframes/bounds for the physics world's `children`, toggled via the dev console/debugger UI in
   `packages/core/src/dev/`.

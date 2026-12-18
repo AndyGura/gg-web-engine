@@ -57,14 +57,14 @@
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
-    "@types/node": "^26.4.0",
+    "@types/node": "^26.6.12",
     "@types/stats.js": "^0.17.4",
     "ajv": "8.20.0",
-    "jest": "^30.5.0",
-    "jest-environment-jsdom": "^30.5.0",
-    "prettier": "^3.9.6",
-    "ts-jest": "^29.4.12",
-    "ts-json-schema-generator": "2.9.0",
+    "jest": "^30.5.2",
+    "jest-environment-jsdom": "^30.5.2",
+    "prettier": "^3.10.3",
+    "ts-jest": "^29.4.15",
+    "ts-json-schema-generator": "2.10.0",
     "typescript": "~6.0.3"
   },
   "jest": {
@@ -77,9 +77,17 @@
     "setupFiles": [
       "<rootDir>/test/jest.polyfills.ts"
     ],
+    "setupFilesAfterEnv": [
+      "<rootDir>/test/jest.matchers.ts"
+    ],
     "testRegex": "\\.spec\\.ts$",
     "transform": {
-      "^.+\\.(t|j)s$": "ts-jest"
+      "^.+\\.(t|j)s$": [
+        "ts-jest",
+        {
+          "tsconfig": "tsconfig.spec.json"
+        }
+      ]
     },
     "collectCoverageFrom": [
       "**/*.ts",

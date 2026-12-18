@@ -708,6 +708,25 @@ describe('GgWorld', () => {
         expect(result).toContain('Performance report (2 samples)');
         expect(result).toContain('Peak Frame time');
       });
+
+      it('groups entities by parent with the "hierarchy" argument, indenting nested rows', async () => {
+        await world.init();
+        const commands = collectConsoleCommands(world);
+        const group = new GroupEntity();
+        group.name = 'level';
+        const child = new GgEntityMock();
+        child.name = 'prop';
+        group.addChildren(child);
+        world.addEntity(group);
+
+        const resultPromise = commands.get('performance')!('hierarchy', '2');
+        (world.worldClock as any)._tick$.next([0, 16]);
+        (world.worldClock as any)._tick$.next([16, 16]);
+        const result = await resultPromise;
+
+        expect(result).toContain('level [2]:');
+        expect(result).toContain(`&nbsp;&nbsp;<span style='color:lightgray;'>prop:</span>`);
+      });
     });
 
     describe('entities', () => {

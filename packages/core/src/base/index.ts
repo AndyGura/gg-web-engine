@@ -78,6 +78,8 @@ export * from './models/texture-options';
 export * from './math/box';
 export * from './math/point2';
 export * from './math/point3';
+export * from './math/line2';
+export * from './math/line3';
 export * from './math/quaternion';
 export * from './math/numbers';
 export * from './math/matrix4';

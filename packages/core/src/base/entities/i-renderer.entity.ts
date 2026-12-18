@@ -59,6 +59,19 @@ export abstract class IRendererEntity<D, R, VTypeDoc extends VisualTypeDocRepo<D
     this.renderer.camera.rotation = value;
   }
 
+  /**
+   * Whether this renderer draws one frame while its world is paused when it is added to the world
+   * and right after it takes a new size or resolution (only while it is `active`): proxies to the
+   * `redrawWhenPaused` renderer option, true by default.
+   */
+  get redrawWhenPaused(): boolean {
+    return this.rendererOptions.redrawWhenPaused;
+  }
+
+  set redrawWhenPaused(value: boolean) {
+    this.rendererOptions.redrawWhenPaused = value;
+  }
+
   /** get flag whether renderer shows physics debugger view */
   get physicsDebugViewActive(): boolean {
     return this.renderer.physicsDebugViewActive;
@@ -108,7 +121,10 @@ export abstract class IRendererEntity<D, R, VTypeDoc extends VisualTypeDocRepo<D
           filter(value => typeof value === 'number' && value > 0 && isFinite(value)),
           distinctUntilChanged(),
         )
-        .subscribe(value => this.renderer.setResolution(value));
+        .subscribe(value => {
+          this.renderer.setResolution(value);
+          this.redrawIfPaused();
+        });
     }
     this._rendererSize$
       .pipe(
@@ -118,9 +134,23 @@ export abstract class IRendererEntity<D, R, VTypeDoc extends VisualTypeDocRepo<D
       .subscribe(size => {
         if (size) {
           this.renderer.resizeRenderer(size);
+          this.redrawIfPaused();
         }
       });
     super.onSpawned(world);
+    this.redrawIfPaused();
+  }
+
+  /**
+   * Draws one frame when `redrawWhenPaused` is on, this renderer is active and its world is paused:
+   * called once the entity is spawned and after each new size or resolution. The size and
+   * resolution applied while spawning are drawn by the call at the end of `onSpawned` (before it
+   * the world isn't set, so those calls draw nothing).
+   */
+  protected redrawIfPaused(): void {
+    if (this.rendererOptions.redrawWhenPaused && this.active && this.world?.isPaused) {
+      this.renderer.render();
+    }
   }
 
   /**

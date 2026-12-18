@@ -337,6 +337,11 @@ it, so the app's own reference is the only thing that can pull it into a build. 
   its loader, or an adapter; a console command is a second way to reach it. An app that never touches
   `GgStatic` must lose nothing but the console.
 
+The debugger panel (`gg-debugger.ui.ts`) builds its markup as template strings assigned to
+`innerHTML`. App data put into them - an entity's name, from level JSON or anywhere - goes through
+the file's `escapeHtml`, attribute values included: a name with an apostrophe ends a single-quoted
+attribute early, and one with markup in it is markup.
+
 What keeps `dev/` out of an app's bundle is `"sideEffects": ["./dist/index.js"]` in
 `packages/core/package.json`: a bundler drops every module whose exports go unused, and with it
 stats.js. Without the field webpack keeps every module (stats.js, every entity class with a static
@@ -1218,8 +1223,7 @@ from `cross(up, normal)`, which flips sign with a nearly flat road's tiny tilt -
 first step "moved" it from the world origin. The chassis box got every bit of that velocity on any
 contact (landing, bottoming out, a tilted car). Raycast wheels never noticed, since Bullet's wheel
 ground object is always a fixed body - only the chassis contacts did. Moving a static body every
-tick is fine on both Ammo and Rapier (a teleport, no velocity). Note Rapier3d has no `PLANE` shape,
-so `SurfaceFollowingEntity` only works on Ammo today.
+tick is fine on both Ammo and Rapier (a teleport, no velocity).
 
 ## Particle systems: simulation in core, the adapter only draws (`base/particles/`)
 
@@ -1264,7 +1268,15 @@ clockwise as seen by the viewer in 3D, the 2D world's own sign in 2D - what a 2D
   return `MutableParticleVector<D>`.
 - **The emitter transform is read at `emit()` time**, not only on the entity's tick
   (`syncAttachment` in `emit`), so an app emitting from its own tick, before the particle system
-  ticks, spawns at the target's current position. The entity ticks at `TickOrder.RENDERING - 10`,
+  ticks, spawns at the target's current position.
+- **Following is one helper, `Attachment<D, R>`** (`base/entities/attachment.ts`, internal - not
+  exported from the package root): target, offset, the placement function per dimension, and
+  `away` - the target is an entity outside any world. Its `update()` returns `null` then, without
+  reading the target (a removed entity may be disposed, its body freed), and calls the follower's
+  `onAwayChanged`, which re-runs `updateVisibility`: `ParticleSystem3dEntity`/`2dEntity` and
+  `Sprite3dEntity` hide while their target is away, and the particle systems skip their whole
+  update (nothing moves, ages or spawns). Following never ties lifetimes: removing with the target
+  is `addChildren`, which the docs and examples show. A new follower entity uses the same helper. The entity ticks at `TickOrder.RENDERING - 10`,
   after every controller and physics sync, right before the renderers.
 - **World vs local space**: in world space the component stays at the origin and particles carry
   world positions; in local space the entity copies the emitter transform onto the component
@@ -1286,6 +1298,82 @@ overflow, motion, death on the exact step, step order, fixed step with the same 
 FPS, interpolation) and `test/3d/entities/particle-system-3d.entity.spec.ts` /
 `test/2d/entities/particle-system-2d.entity.spec.ts` (world ticks, attachment with offset, local
 space, a fixed step on the world clock) with a mock component.
+
+## Sprites and sprite batches (3D): the adapter draws, core places
+
+`ISprite3dComponent` (`3d/components/rendering/i-sprite-3d.component.ts`) and
+`ISpriteBatch3dComponent` (`i-sprite-batch-3d.component.ts`) are created by the 3D factory's
+`createSprite`/`createSpriteBatch` (`VisualTypeDocRepo3D.sprite`/`spriteBatch`) and wrapped by
+`Sprite3dEntity`/`SpriteBatch3dEntity` (`Gg3dWorld.addSprite`/`addSpriteBatch`, the `"Sprite"`
+level class). What to keep when changing them:
+
+- **The look options mirror the particles'.** `SpriteMaterial3dOptions` (fixed at creation) reuses
+  `ParticleBlendMode`, `textureAlpha`, `alphaTest`, depth test/write, fog, `renderOrder` and
+  `billboard`, and adds `sizeMode`; a batch's buffers are `ParticleRenderBuffers` plus `depthBias`
+  (`createSpriteBatchBuffers`, `writeBatchSprite`), the same anchor and region conventions (image
+  coordinates, `y` down). A change to one of these means the same to particles and sprites.
+- **Screen-sized means pixels of the renderer's canvas** - its CSS size, the unit of
+  `RendererOptions.size` - not device pixels: the same label size at any `setResolution`.
+  `SpriteView.viewportSize` is in that unit too, for the area actually being drawn (a part of the
+  canvas when an app draws a view there). `pixelSnap` snaps to device (drawing-buffer) pixels, the
+  only grid that makes edges crisp at a fractional pixel ratio.
+- **A batch's draw hook works in the batch's own space, but `metersPerPixel` answers in meters**:
+  sprite sizes and depth biases are meters whatever the batch's scale, while the depths a hook
+  measures from `view.cameraPosition` are in the batch's units, so the view converts.
+- **`depthBias` never pulls a sprite past the camera's near plane** - beyond its own depth it would
+  be clipped and vanish as the camera comes close, the opposite of what the bias is for.
+- **The draw hook is per camera, never per tick.** `onBeforeDraw` exists because a glow's size and
+  opacity depend on the camera it is seen from, and a mirror or a reflection draws the same sprite
+  from another one in the same frame. `SpriteView`/`SpriteDrawView` objects are reused between
+  calls (documented as read-during-the-call), so a hook allocates nothing per draw. A sprite's
+  hook returns overrides for that draw only; a batch's hook writes its buffers, in the batch's own
+  space.
+- **`Sprite3dEntity` ticks at `TickOrder.RENDERING - 10`**, like `ParticleSystem3dEntity`, so an
+  attached sprite reads its target after every controller and physics sync. A sprite's rotation
+  only turns the attachment `offset`, never the quad. Neither entity adopts the component's `name`
+  (an adapter may name its native mesh; two sprites would then collide on it).
+
+Tests: `test/3d/entities/sprite-3d.entity.spec.ts` (attachment, frame switch, visibility,
+`writeBatchSprite`, the world helpers, the `"Sprite"` level class); `test/contract/visual-3d
+.contract.ts` checks every 3D adapter's sprites and batches read back and clone alike.
+
+## Ground-projected sky (3D): a display object, not an environment setting
+
+`IGroundProjectedSky3dComponent` (`3d/components/rendering/i-ground-projected-sky-3d.component.ts`,
+the factory's `createGroundProjectedSky`, `VisualTypeDocRepo3D.groundProjectedSky`) is wrapped by
+`GroundProjectedSky3dEntity` (`Gg3dWorld.addGroundProjectedSky`, the `"GroundProjectedSky"` level
+class). It is an entity rather than a kind of `Environment3dOpts.background` because it has a place
+and a size: its position is the ground point under the panorama's camera (a model viewer keeps it
+under the model), its `radius` bounds where cameras may go. What to keep when changing it:
+
+- **Defaults and validation live in core** (`resolveGroundProjectedSky3dOptions`, the
+  `DEFAULT_GROUND_PROJECTED_SKY_*` constants, `assertGroundProjectedSkySize` and
+  `assertGroundProjectedSkyShape` for an adapter's setters), so every adapter fills in and refuses
+  the same values. The radius must exceed `GROUND_PROJECTED_SKY_MIN_RADIUS_PER_HEIGHT` (1.5) times
+  the height: the ground bends into the sphere from `1.5 * height` below its center, so a smaller
+  sphere has no ground and its bottom floats above the ground point. Each setter checks against the
+  other value as it stands, so raising both means radius first.
+- **`GroundProjectedSky3dEntity` (like `Sprite3dEntity`/`SpriteBatch3dEntity`) starts from its
+  component's pose**: the cached `position`/`rotation` that `onFrameSwitch` maps are read from the
+  component in the constructor, so a sky moved before it was wrapped keeps its place.
+- **At no rotation it lines up with the same panorama as the scene's `background`** (center
+  towards `+X`). Seen from its center (`position + height` up), it shows exactly the background's
+  image; an adapter has to keep that, since apps use the panorama for both (`environmentMap` for
+  lighting, this for what is seen).
+- **It is drawn first in its scene and hides nothing** (no depth write), so in the world's scene it
+  covers every backdrop drawn before the world. In a world with backdrops it goes into the
+  farthest backdrop, in backdrop units; the backdrop camera's mapping is a uniform scale plus a
+  shift, so the projection looks the same. The component's and entity's docs say this - keep them
+  in step with any change to backdrop drawing.
+- **The level class loads its texture with `{ mapping: 'equirectangular' }`**, the key an
+  `"Environment"`'s `{ "equirectangular": url }` uses, so a level using one panorama for both loads
+  it once. It has no live serializer: a texture can't be traced back to its URL, so it serializes
+  through its spawn record.
+
+Tests: `test/3d/entities/ground-projected-sky-3d.entity.spec.ts` (options, frame switch,
+visibility, the world helper, a backdrop child, the level class and its shared texture); the visual
+contract suite checks every 3D adapter reads the settings back, lays the ground flat at the
+position with the sphere above it (Z up) and clones independently.
 
 ## `GgCarEntity`: whole-car forces, a tunable gearbox, and hooks
 
@@ -1991,7 +2079,14 @@ Pitfalls met building it:
 into `resizeRenderer` calls and an observable `forceResolution` into `setResolution` calls (values
 that are not a positive finite number are dropped, repeats skipped), both ended by `_onRemoved$`,
 so an adapter only implements the two methods and an entity removed and added again subscribes
-afresh. `'fullscreen'` and the function form follow `viewportSize$()`
+afresh. After each applied size or resolution, and once at the end of `onSpawned`,
+`redrawIfPaused()` calls `renderer.render()` when the `redrawWhenPaused` renderer option (true by
+default, proxied live by the entity's `redrawWhenPaused` accessor) is on, the entity is `active` and
+its world `isPaused`: a renderer draws on ticks only and a canvas resize clears it, so a paused
+world would otherwise show a blank or stretched canvas. It draws synchronously, relying on both
+adapter methods applying the change at once (pixi queues a pre-init resize and render in order).
+The calls made while spawning draw nothing, since `world` is only set by `super.onSpawned`; the
+call after it draws the size and resolution applied then. `'fullscreen'` and the function form follow `viewportSize$()`
 (`base/components/rendering/viewport.ts`): `measureViewport()` reads `window.visualViewport` times
 its `scale` (a pinch zoom must not shrink the canvas) and falls back to `innerWidth`/`innerHeight`
 where it is missing - jsdom has none, and a spec stubs one with an `EventTarget` carrying
@@ -2287,6 +2382,15 @@ story intact for adapters. Both `Pnt2` and `Pnt3` expose named axis constants �
 each namespace's own `O` origin) — use those instead of spelling out a unit-vector literal when the
 value represents a world axis or up-vector, not an arbitrary position.
 
+Line segments are plain `{ start, end }` data too (`Line2`/`Line3`, `GgLine<T>` in
+`base/models/geometry-nodes.ts`, next to `GgBox`), with `Ln2`/`Ln3` (`base/math/line2.ts`,
+`line3.ts`) as their helpers: `dir`, `len`/`lenSq`, `lerp(line, t)`, and the closest-point queries
+`closestParam`/`closestPoint`/`dist(line, p, clampToSegment = true)`. A position on a line is the
+parameter `t` (`0` at `start`, `1` at `end`); `clampToSegment: false` answers for the infinite line
+through the two ends, and a zero-length line answers `t = 0` (its `start`), never `NaN`. Projecting a
+point onto a polyline (a route, a rail, a path made of segments) goes through these rather than
+another local copy of the projection.
+
 `Qtrn.mult(a, b)` is the Hamilton product: rotating by it applies `b` first, then `a`
 (`Pnt3.rot(v, Qtrn.mult(a, b))` equals `Pnt3.rot(Pnt3.rot(v, b), a)`), and `combineRotations(q1, q2,
 ...)` multiplies left to right, so its last argument is applied first. Placing a pose given in a
@@ -2348,7 +2452,14 @@ npm test        # jest + ts-jest + jsdom
 
 Never hand-edit `src/version.ts` — it's generated. Tests live under `test/`, mirroring `src/`
 paths, with shared fakes in `test/mocks/` (`body.mock.ts`, `object.mock.ts`, `world.mock.ts`,
-`raycast-vehicle.mock.ts`). New core logic should get a `.spec.ts` there, not in an adapter
+`raycast-vehicle.mock.ts`). Custom jest matchers shared by every spec (`toBeAround`) are registered
+and declared (`declare global { namespace jest ... }`) in `test/jest.matchers.ts`, a
+`setupFilesAfterEnv` entry. ts-jest type-checks each spec, and does so against
+`tsconfig.spec.json` (the jest `transform` option), whose `include` covers `test/`: that is what puts
+the matcher declaration into every spec's program. Under the library's own `tsconfig.json`, which
+excludes `test/`, the declaration was seen only when ts-jest happened to compile the setup file in
+the same run, so any spec changed since the last run failed with `Property 'toBeAround' does not
+exist` once the setup file came from jest's cache (and passed with `--no-cache`). New core logic should get a `.spec.ts` there, not in an adapter
 package, unless it's genuinely adapter-specific behavior.
 
 `test/contract/` holds the shared adapter contract suites (`describePhysics3dContract`,
@@ -2380,7 +2491,10 @@ properties, not just this one.
 - **`typescript` is pinned below major 7.** TS 7 is the native (Go-ported) compiler; `ts-jest`
   declares `peerDependencies.typescript: ">=4.3 <7"` and does not support it yet. Every package's
   jest-based tests would fail to even transform if bumped to 7 — stay on the latest TS 6.x release
-  until `ts-jest` adds TS 7 support.
+  until `ts-jest` adds TS 7 support. The other blockers: `ts-json-schema-generator` (the level
+  schema) declares `typescript` `>=5.9 <7`, the Angular example's `@angular/build` `>=6.0 <6.1`, and
+  TS 7's package has no classic compiler API, which the webpack examples' `ts-loader` calls. Keep
+  every `package.json` under `packages/`, `examples/`, `templates/` and `e2e/` on the same `~6.0.x`.
 - **`tsconfig.base.json` needs `"ignoreDeprecations": "6.0"`.** TS 6 turns `moduleResolution: "node"`
   (classic/node10), bare `baseUrl` (without `paths`), and `esModuleInterop: false` into hard errors
   by default — this repo still relies on all three. `ignoreDeprecations` silences them for now; TS 7
