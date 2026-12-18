@@ -287,6 +287,11 @@ version number**. Fix the cause, then cut the next attempt as `[pre-release] [X.
 Packages that did publish at the failed version are harmless leftovers on npm. The gaps in the
 tag history (e.g. `0.0.41`–`0.0.47`, `0.0.67`–`0.0.69`) are exactly this.
 
+The Blender add-on steps run after everything else (npm, the release commit and tag, the docs
+deploy). If only they fail, the engine release is complete, and rerunning the job would fail at
+`npm publish`. Build the add-on zip and regenerate the extensions index with a local Blender, then
+push them to `gh-pages`'s `blender-extensions/`; the `gg-engine-release` skill has the commands.
+
 The `gg-engine-release` skill records the pipeline's known failure modes (first-time publish of a
 new package, `set -e` and `&&`-chains, npm propagation timing) and should be read in full before
 changing `etc/publish_new_version.sh` or `release_action.yml`.

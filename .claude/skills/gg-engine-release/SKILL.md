@@ -121,6 +121,29 @@ Ubuntu NN.04`). Nothing is published by then, so the same version number can be 
 trigger commit. Before changing the runner, check the Python version is listed for it in
 `https://raw.githubusercontent.com/actions/python-versions/main/versions-manifest.json`.
 
+## The Blender add-on steps run last
+
+`release_action.yml` builds and deploys the Blender add-on after everything else: npm publishing,
+the `X.Y.Z release` commit and tag, and the docs deploy. If only those steps fail, the engine
+release is complete. Don't cut a new version, and don't rerun the job: it would start again from
+`npm publish`, which rejects the existing version. The runner downloads Blender from
+`download.blender.org` in "Install Blender". That server can answer the runner with a 403 while
+the same URL answers 200 from a desktop, and the job then fails within a second (`curl: (22)`).
+
+Publish the add-on by hand instead, on a machine with Blender 4.2+ (any newer Blender builds the
+same zip):
+
+1. `blender --command extension build --source-dir=gg_web_engine_exporter --output-dir=<dir>`
+   from `blender-addon/` (on macOS the binary is `/Applications/Blender.app/Contents/MacOS/Blender`).
+2. `git clone --depth 1 --branch gh-pages` the repo, copy its `blender-extensions/` (every zip
+   published so far and `index.json`) into a fresh repo directory, add the new zip, and run
+   `blender --command extension server-generate --repo-dir=<repo dir>`. A warning about
+   duplicates for `gg_web_engine_exporter` is expected: every version shares one id.
+3. Copy the repo directory back into the clone's `blender-extensions/`, commit and push
+   `gh-pages`. Pages serves the new `index.json` within a few minutes.
+
+The examples gallery doesn't depend on the add-on, so the post-release steps go ahead either way.
+
 ## Known failure modes when a package is new to the release
 
 A package's first-ever appearance in a release (freshly added to `libs`, e.g. `audio`) hits two
