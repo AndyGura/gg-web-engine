@@ -11,6 +11,7 @@ import {
   Point3,
   Qtrn,
   RaycastVehicle3dEntity,
+  ReflectionProbe3dEntity,
   Renderer3dEntity,
   TickOrder,
   Trigger3dEntity,
@@ -23,6 +24,8 @@ import { GameAudio } from './game-audio';
 import { HttpClient } from '@angular/common/http';
 import { FlyCityTypeDoc, FlyCityWorld } from './app.component';
 import { Multiplayer } from './multiplayer';
+import { DayNight } from './day-night';
+import { CarLights } from './car-lights';
 
 // Blockman is shared with the player-character examples (source: examples/assets/characters).
 const PLAYER_MODEL_PATH = '/assets/characters/blockman';
@@ -65,6 +68,11 @@ export class GameRunner {
   private drivenCarPosition: Point3 = Pnt3.O;
   /** Exhaust smoke behind the driven car, puffing faster the harder the engine works. */
   private readonly exhaust: ParticleSystem3dEntity<FlyCityTypeDoc['vTypeDoc']>;
+  /**
+   * The street around the last car driven, captured from inside it for its paint to reflect. Each
+   * frame redraws a third of the cube.
+   */
+  private readonly reflections: ReflectionProbe3dEntity<FlyCityTypeDoc['vTypeDoc']>;
 
   get controlCar$(): Observable<GgCarEntity | null> {
     return this.state$.pipe(map(x => (x.mode === 'driving' ? x.car : null)));
@@ -76,15 +84,25 @@ export class GameRunner {
     public readonly renderer: Renderer3dEntity<FlyCityTypeDoc['vTypeDoc']>,
     public readonly cityMapGraph: MapGraph3dEntity<FlyCityTypeDoc>,
     public readonly mapBounds: Trigger3dEntity<FlyCityTypeDoc['pTypeDoc']>,
+    public readonly dayNight: DayNight,
+    private readonly carLights: CarLights,
     /** set in multiplayer mode */
     public readonly mp: Multiplayer | null = null,
   ) {
     this.gameCameraController = new GameCameraController(this.world, this.renderer);
+    this.reflections = this.world.addReflectionProbe({ resolution: 128, far: 80, facesPerFrame: 2, intensity: 1.5 });
+    this.reflections.visible = false; // until there is a car to reflect in
+    // a car has its lights on while somebody drives it
+    this.carLights.isDriven = car => {
+      const state = this.state$.getValue();
+      return (state.mode === 'driving' && state.car === car) || !!this.mp?.net.possessorOf(car);
+    };
     if (this.mp) {
       this.setupMultiplayer(this.mp);
     }
     this.state$.subscribe(state => {
       this.gameCameraController.state = state;
+      this.carLights.drivenCar = state.mode === 'driving' ? state.car : null;
       if (this.handling) {
         if (state.mode === 'driving') {
           this.handling.car = state.car;
@@ -230,6 +248,7 @@ export class GameRunner {
   private takeCar(car: GgCarEntity) {
     this.roam(car);
     this.drivenCarPosition = car.position;
+    this.reflectIn(car);
     // whatever else removes the car (falling off the map, another peer despawning it): don't keep
     // driving a disposed entity - fly free, then get back on foot where the car was
     car.onRemoved$
@@ -241,6 +260,24 @@ export class GameRunner {
         this.state$.next({ mode: 'freecamera' });
         this.spawnAndControl(Pnt3.add(this.drivenCarPosition, { x: 0, y: 0, z: 2 })).then();
       });
+  }
+
+  /** Makes `car` the one reflecting the street, captured from a meter above its chassis' origin. */
+  private reflectIn(car: GgCarEntity) {
+    const probe = this.reflections.probe;
+    for (const target of probe.targets) {
+      probe.removeTarget(target);
+    }
+    // the car is typed against core's interfaces, the probe against this world's adapter
+    const chassis = car.raycastVehicle.chassis3D as FlyCityTypeDoc['vTypeDoc']['displayObject'] | null;
+    if (chassis) {
+      // every car of a model shares the loaded model's materials: without copies of its own, the
+      // other cars of this model would reflect the street around this one
+      chassis.makeUnique('materials');
+      probe.addTarget(chassis);
+    }
+    this.reflections.attachTo(car, { x: 0, y: 0, z: 1 });
+    this.reflections.visible = true;
   }
 
   /** A car left behind belongs to the tile it now stands on, and unloads with that one. */
@@ -278,7 +315,7 @@ export class GameRunner {
       state.car.resetTo({ position: nearest.data.position, rotation: Qtrn.O });
       this.gameCameraController.carCameraController.animationFunction = this.gameCameraController.cameraMotionFactory[
         this.gameCameraController.cameraIndex$.getValue()
-      ][0](state.car, state.carType); // reset elastic camera
+      ][0](state.car, state.carType, this.gameCameraController.lookBack); // reset elastic camera
     }
   }
 
@@ -463,6 +500,8 @@ export class GameRunner {
       ['G', 'Spawn a character / back to fly mode', ['freecamera', 'onfoot']],
       ['R', 'Reset car', ['driving']],
       ['H', 'Honk', ['driving']],
+      ['B', 'Look back', ['driving']],
+      ['T', 'Skip 2 hours', 'always'],
       ['C', 'Next car camera / camera FOV', ['driving', 'freecamera']],
       ['Z', 'Camera FOV', ['freecamera']],
       ['X', 'Toggle help', 'always'],
@@ -537,6 +576,18 @@ export class GameRunner {
       .pipe(filter(x => x))
       .subscribe(() => this.resetMyCar());
 
+    this.world.keyboardInput
+      .bind('KeyT')
+      .pipe(filter(x => x))
+      .subscribe(() => this.dayNight.skip(2));
+
+    // look back while B is held, driving
+    combineLatest(this.state$.pipe(map(s => s.mode === 'driving')), this.world.keyboardInput.bind('KeyB'))
+      .pipe(map(([driving, held]) => driving && held))
+      .subscribe(lookBack => {
+        this.gameCameraController.lookBack = lookBack;
+      });
+
     combineLatest(this.state$.pipe(map(s => s.mode === 'driving')), this.world.keyboardInput.bind('KeyH'))
       .pipe(map(([a, b]) => a && b))
       .subscribe(honk => {
@@ -545,6 +596,7 @@ export class GameRunner {
   }
 
   stopGame() {
+    this.carLights.drivenCar = null;
     this.world.dispose();
     this.audio.disposeAudio();
   }

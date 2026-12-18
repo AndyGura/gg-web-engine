@@ -46,6 +46,11 @@ import {
   IGroundProjectedSky3dComponent,
 } from './components/rendering/i-ground-projected-sky-3d.component';
 import { GroundProjectedSky3dEntity } from './entities/ground-projected-sky-3d.entity';
+import {
+  IReflectionProbe3dComponent,
+  ReflectionProbe3dOptions,
+} from './components/rendering/i-reflection-probe-3d.component';
+import { ReflectionProbe3dEntity, ReflectionProbe3dPlacement } from './entities/reflection-probe-3d.entity';
 import { Backdrop3dEntity } from './entities/backdrop-3d.entity';
 import { Backdrop3dOpts } from './models/backdrop';
 import { findSceneOwner } from './interfaces/i-scene-owner';
@@ -64,6 +69,7 @@ export type VisualTypeDocRepo3D = {
   sprite: ISprite3dComponent;
   spriteBatch: ISpriteBatch3dComponent;
   groundProjectedSky: IGroundProjectedSky3dComponent;
+  reflectionProbe: IReflectionProbe3dComponent;
   texture: unknown;
 };
 
@@ -694,6 +700,38 @@ export class Gg3dWorld<
       this.visualScene.factory.createGroundProjectedSky(options),
     );
     entity.position = position;
+    this.addEntity(entity);
+    return entity;
+  }
+
+  /**
+   * Creates a reflection probe (the surroundings drawn into a cube texture every frame for its
+   * targets' materials to reflect, see `IReflectionProbe3dComponent`) from `options`, wraps it in a
+   * `ReflectionProbe3dEntity` and adds it to the world. A probe following an entity captures nothing
+   * while that entity is out of the world; make it the entity's child to remove it with it.
+   *
+   * @example
+   * ```ts
+   * // the car reflects the street around it, captured from 1 m above the chassis' origin
+   * const reflections = world.addReflectionProbe({ far: 60 }, { attachTo: car, offset: { x: 0, y: 0, z: 1 } });
+   * reflections.probe.addTarget(car.object3D!);
+   * car.addChildren(reflections); // removed and disposed with the car
+   * ```
+   * @param placement - What it follows and at which offset; none: it stands at the origin until moved
+   */
+  addReflectionProbe(
+    options: ReflectionProbe3dOptions = {},
+    placement: ReflectionProbe3dPlacement = {},
+  ): ReflectionProbe3dEntity<TypeDoc['vTypeDoc']> {
+    if (!this.visualScene) {
+      throw new Error(
+        "Cannot add a reflection probe to a world without a visual scene: pass a `visualScene` (e.g. @gg-web-engine/three's ThreeSceneComponent) to the Gg3dWorld constructor",
+      );
+    }
+    const entity = new ReflectionProbe3dEntity<TypeDoc['vTypeDoc']>(
+      this.visualScene.factory.createReflectionProbe(options),
+      placement,
+    );
     this.addEntity(entity);
     return entity;
   }

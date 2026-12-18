@@ -597,10 +597,16 @@ following; a path fixed in space is written in global coordinates and mapped wit
   `mode: 'BAKED'` draws it into a cube texture (`bakeResolution` per side) only when a setting
   changes - nearly free per frame, clouds stand still. As `environmentMap` it is always baked, and
   re-baked (and prefiltered) on each change, so animating a lighting sky every frame costs a bake per
-  frame. The sky doesn't light anything directly: point a `DIRECTIONAL` light at it with
+  frame: pass a new `environmentMap` only every so often (a tenth of an in-game hour) and the
+  `background` every tick. The sky doesn't light anything directly: point a `DIRECTIONAL` light at it with
   `proceduralSkyBodies(sky)`, which returns `sunDirection`, `moonDirection` and `sunLight: { color,
-  intensity }` (`intensity` `0..1`, dimmed at dusk and under overcast). Don't reach for the adapter's native light classes
+  intensity }` (`intensity` `0..1`, dimmed at dusk and under overcast; `sunDirection.z` below `0`
+  is night - when to switch street lights on). Don't reach for the adapter's native light classes
   (`THREE.DirectionalLight` on `nativeScene`) - that ties the game to one renderer.
+  `proceduralSkyColor(sky, direction)` is the sky's air in a direction as drawn (`0xRRGGBB`, without
+  clouds, stars, sun and moon): give fog the horizon the camera looks at
+  (`{ x: forward.x, y: forward.y, z: 0 }`) and distant objects fade into the sky behind them at any
+  time of day, instead of into a fixed color that stands out at night.
 - **Distant scenery (3D backdrops, a "3D skybox")**: `await world.addBackdrop({ scale, anchor,
   anchorInBackdrop, frustum })` returns a `Backdrop3dEntity`, a miniature scene every renderer draws
   behind the world from the world camera mapped through `anchorInBackdrop + scale * (P - anchor)`
@@ -669,7 +675,10 @@ following; a path fixed in space is written in global coordinates and mapped wit
   (street lights, a track's glows) go in one draw call with `world.addSpriteBatch({ capacity,
   texture, blending, sort, sizeMode, ... })` (`SpriteBatch3dEntity`): `entity.batch.setSprites([{
   position, size, color, opacity, angle, region, anchor, depthBias }, ...])`, or write
-  `batch.sprites` (`writeBatchSprite`, or the arrays directly, then `count` and `batch.changed()`);
+  `batch.sprites` (`writeBatchSprite`, or the arrays directly, then `count` and `batch.changed()`;
+  the arrays start zeroed, so before writing only positions, fill every entry once with
+  `writeBatchSprite` - a zero `region` samples one corner texel and a zero `anchor` is the top-left
+  corner, which makes a glow texture's sprites invisible);
   its `onBeforeDraw(view, sprites)` may rewrite them per camera (in the batch's own space and units;
   `view.metersPerPixel` answers in meters). Positions are relative to the batch entity. A sorted
   batch is sorted again only when its sprites changed or the camera moved. The `"Sprite"` level
@@ -691,6 +700,23 @@ following; a path fixed in space is written in global coordinates and mapped wit
   .createGroundProjectedSky({ texture, height: h * scale, radius: r * scale })))`, positioned in
   backdrop units): in the world's scene it would cover the backdrops. Level class
   `"GroundProjectedSky"`.
+- **Reflection probe (3D, dynamic reflections)**: `world.addReflectionProbe({ resolution?, near?,
+  far?, facesPerFrame?, intensity? }, { attachTo?, offset? })` returns a `ReflectionProbe3dEntity`
+  whose `probe` draws the surroundings into a cube texture before every frame;
+  `probe.addTarget(displayObject)` makes that object's PBR materials (`'standart'` primitives, loaded
+  models) reflect it instead of the scene's `environmentMap`, and leaves the object out of the
+  capture - a car reflecting the street it drives through: attach the probe to the car about a meter
+  above its origin and add its chassis (`car.raycastVehicle.chassis3D`) as the target.
+  `removeTarget` gives the materials back what they reflected before, as does the probe leaving the
+  world; hidden, it captures nothing and its targets keep the last capture. A capture renders the
+  scene six more times (small views) and then prepares the cube for the materials (filtering it for
+  roughness), which costs more than the views: keep `resolution` (128) and `far` small, and set
+  `facesPerFrame: 2` - a third of the cube per frame, prepared once every third frame; the default
+  `6` does all of it every frame. A probe with no targets costs only its views. How much shows depends on the material:
+  non-metallic clear-coated paint reflects a few percent head-on and strongly only at grazing
+  angles, while metallic or low-roughness surfaces mirror the surroundings. A material shared by
+  several objects (a model loaded once and shown many times) reflects the probe everywhere it is
+  used.
 - **Particles (2D)**: `world.addParticleSystem({ capacity, texture?, blending?, zIndex? }, options)`
   returns a `ParticleSystem2dEntity` with the same simulation options, callbacks and curves as in
   3D, on `Point2` vectors: sizes, speeds and `gravity` in meters (`{ x: 0, y: 9 }` pulls down

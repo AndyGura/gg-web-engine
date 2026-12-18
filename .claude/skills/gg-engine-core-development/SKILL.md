@@ -1375,6 +1375,39 @@ visibility, the world helper, a backdrop child, the level class and its shared t
 contract suite checks every 3D adapter reads the settings back, lays the ground flat at the
 position with the sphere above it (Z up) and clones independently.
 
+## Reflection probe (3D): dynamic reflections on chosen targets
+
+`IReflectionProbe3dComponent` (`3d/components/rendering/i-reflection-probe-3d.component.ts`, the
+factory's `createReflectionProbe`, `VisualTypeDocRepo3D.reflectionProbe`) is wrapped by
+`ReflectionProbe3dEntity` (`Gg3dWorld.addReflectionProbe`). It draws the scene around a point into a
+cube every frame for the materials of its targets to reflect - what an `environmentMap` can't do
+once the world moves (a car driving through a city). What to keep when changing it:
+
+- **Targets, not the scene**: a probe changes only the materials of the display objects added with
+  `addTarget`, never `environmentMap`, and leaves its targets out of its capture (a probe placed
+  inside its car would otherwise capture the car from within). Using it as the whole scene's
+  environment would relight everything lit by the environment every frame and feed the capture
+  into itself. Everything else is captured on every render layer, as a default camera sees it -
+  an adapter's cube cameras must not narrow it to `MAIN_RENDER_LAYER`.
+- **Defaults and validation live in core** (`REFLECTION_PROBE_DEFAULTS`,
+  `resolveReflectionProbe3dOptions` and the `assertReflectionProbe*` helpers for an adapter's
+  setters): `resolution` and `facesPerFrame` (1 to 6) are whole numbers, `far` exceeds a positive
+  `near`, `intensity` is at least 0. `resolution` is fixed at creation; the rest is live.
+- **Visibility is the off switch**: a hidden probe (or one following an entity that left the
+  world) captures nothing and its targets keep the last capture; leaving the world (or `dispose`)
+  gives the targets' materials back what they had. The entity follows a target with the shared
+  `Attachment` helper and ticks at `TickOrder.RENDERING - 10`, like `Sprite3dEntity`; the cube is
+  world-aligned, so the probe's rotation only turns its attachment offset.
+- **`facesPerFrame` also paces the targets' updates**: the cube is prepared for the materials
+  (prefiltered for roughness, the costly part) once per full turn of six faces, so the docs of the
+  option and of the interface tell apps to lower it for the frame rate - keep them in step with an
+  adapter that prepares the cube differently.
+- No level class: targets are display objects, which a level document has no way to name.
+
+Tests: `test/3d/entities/reflection-probe-3d.entity.spec.ts` (placement, attachment, visibility, the
+world helper, option validation); the visual contract suite checks every 3D adapter reads the
+settings back, refuses invalid ones, adds each target once and clones without targets.
+
 ## `GgCarEntity`: whole-car forces, a tunable gearbox, and hooks
 
 `GgCarEntity`'s tick is `updateEngine(delta)` (rpm), `applyResistance(delta)` (air drag and
@@ -2298,8 +2331,12 @@ Changing any of these is a breaking change for every adapter package — grep
   (see "Scene ownership and backdrops"), plus the 3D loader's
   `loadTexture`/`loadCubeTexture`/`disposeTexture` (`VisualTypeDocRepo3D` has a `light` member for the former).
   `models/procedural-sky.ts` holds the shader-drawn sky's settings (`ProceduralSky3dOpts`, an
-  alternative `background`/`environmentMap` value), their defaults and `proceduralSkyBodies`, the
-  sun/moon/star positions and sunlight every adapter and app derive from the same settings
+  alternative `background`/`environmentMap` value), their defaults, `proceduralSkyBodies` (the
+  sun/moon/star positions and sunlight every adapter and app derive from the same settings) and
+  `proceduralSkyColor` (the air's color in a direction, as drawn: for fog that matches the horizon).
+  Both are CPU ports of the three adapter's sky shader (`ATMOSPHERE_GLSL`, the fragment shader's
+  twilight, airglow, ground and `1 - exp(-color * exposure)`, then linear to sRGB with no tone
+  mapping): a change to that shader's air changes these two the same way, or fog stops matching
 - `IDisplayObject2dComponent.zIndex`, `IParallaxLayer2dComponent` and the 2D scene's
   `environment`/`setEnvironment` (`VisualTypeDocRepo2D` has a `parallaxLayer` member for the
   layer). `resolveParallaxLayer2dOpts` fills in `ParallaxLayer2dOpts` defaults, so every adapter

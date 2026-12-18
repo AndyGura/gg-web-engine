@@ -329,5 +329,43 @@ export function describeVisual3dContract(
         sky.dispose();
       });
     });
+
+    describe('reflection probe', () => {
+      it('reads its settings back, defaults filled in, and refuses settings it cannot draw', () => {
+        const probe = factory.createReflectionProbe({ far: 60 });
+        expect(probe.probeOptions).toEqual({ resolution: 128, near: 0.5, far: 60, facesPerFrame: 6, intensity: 1 });
+        probe.near = 1;
+        probe.far = 40;
+        probe.facesPerFrame = 2;
+        probe.intensity = 0.5;
+        expect(probe.probeOptions).toEqual({ resolution: 128, near: 1, far: 40, facesPerFrame: 2, intensity: 0.5 });
+        expect(() => (probe.far = 0.5)).toThrow();
+        expect(() => (probe.facesPerFrame = 0)).toThrow();
+        expect(() => (probe.intensity = -1)).toThrow();
+        expect(() => factory.createReflectionProbe({ resolution: 0 })).toThrow();
+        probe.dispose();
+      });
+
+      it('adds and removes targets, each once, and clones without them', () => {
+        const probe = factory.createReflectionProbe({ resolution: 16 });
+        const target = factory.createPrimitive(
+          { shape: 'BOX', dimensions: { x: 1, y: 1, z: 1 } },
+          { shading: 'standart' },
+        );
+        probe.addTarget(target);
+        probe.addTarget(target);
+        expect(probe.targets).toEqual([target]);
+        probe.position = { x: 1, y: 2, z: 3 };
+        const copy = probe.clone();
+        expect(copy.targets).toEqual([]);
+        expect(copy.probeOptions).toEqual(probe.probeOptions);
+        expect(copy.position).toEqual({ x: 1, y: 2, z: 3 });
+        probe.removeTarget(target);
+        expect(probe.targets).toEqual([]);
+        copy.dispose();
+        probe.dispose();
+        target.dispose();
+      });
+    });
   });
 }

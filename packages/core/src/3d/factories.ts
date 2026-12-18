@@ -9,6 +9,7 @@ import { ParticleSystem3dRenderOptions } from './components/rendering/i-particle
 import { Sprite3dOptions } from './components/rendering/i-sprite-3d.component';
 import { SpriteBatch3dOptions } from './components/rendering/i-sprite-batch-3d.component';
 import { GroundProjectedSky3dOptions } from './components/rendering/i-ground-projected-sky-3d.component';
+import { ReflectionProbe3dOptions } from './components/rendering/i-reflection-probe-3d.component';
 
 export type DisplayObject3dOpts<Tex> = {
   color?: number;
@@ -71,6 +72,14 @@ export abstract class IDisplayObject3dComponentFactory<VTypeDoc extends VisualTy
   abstract createGroundProjectedSky(
     options: GroundProjectedSky3dOptions<VTypeDoc['texture']>,
   ): VTypeDoc['groundProjectedSky'];
+
+  /**
+   * Creates a reflection probe: a point the surroundings are drawn from into a cube texture every
+   * frame, for the materials of its targets to reflect (see `IReflectionProbe3dComponent`). Wrap it
+   * in a `ReflectionProbe3dEntity` (or use `Gg3dWorld.addReflectionProbe`) to capture, on its own
+   * or following another entity.
+   */
+  abstract createReflectionProbe(options?: ReflectionProbe3dOptions): VTypeDoc['reflectionProbe'];
 
   /**
    * Creates a texture from a canvas the app has drawn on, e.g. a procedurally generated pattern,

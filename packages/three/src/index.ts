@@ -12,6 +12,7 @@ export * from './components/three-sprite.component';
 export * from './components/three-sprite-batch.component';
 export * from './components/three-sprite-view';
 export * from './components/three-ground-projected-sky.component';
+export * from './components/three-reflection-probe.component';
 export * from './components/three-procedural-sky';
 export * from './three-factory';
 export * from './three-loader';

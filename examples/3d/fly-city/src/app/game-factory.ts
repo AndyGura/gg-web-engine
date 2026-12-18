@@ -19,13 +19,42 @@ import { CAR_SPECS, LAMBO_SPECS, TRUCK_SPECS } from './car-specs';
 import { FlyCityTypeDoc, FlyCityWorld } from './app.component';
 import { takeUntil } from 'rxjs/operators';
 import { Multiplayer } from './multiplayer';
+import { DayNight } from './day-night';
+import { createGlowTexture, StreetLights } from './street-lights';
+import { CarLights } from './car-lights';
 
-const ASSETS = '/assets/fly-city';
+/** The deployed copy of the shared `examples/assets/fly-city` folder. */
+const CDN_ASSETS = 'https://gg-web-demos.guraklgames.com/assets/fly-city';
+/** The same folder on this page's own origin: the deployed demos, and `ng serve` in a repo checkout (see proxy.conf.mjs). */
+const LOCAL_ASSETS = '/assets/fly-city';
+
+/**
+ * Where the models load from: this page's own `/assets` when it serves them - so a model edited in
+ * the repo shows in `ng serve` right away, before it is deployed - and the CDN otherwise (a
+ * standalone copy of this example, e.g. on StackBlitz).
+ */
+async function findAssets(): Promise<string> {
+  try {
+    const response = await fetch(`${LOCAL_ASSETS}/city_tile.meta`, { method: 'HEAD' });
+    // a dev server without the folder answers every path with the app's index.html
+    const html = response.headers.get('content-type')?.includes('text/html');
+    return response.ok && !html ? LOCAL_ASSETS : CDN_ASSETS;
+  } catch {
+    return CDN_ASSETS;
+  }
+}
 
 GgStatic.instance.showStats = true;
 GgStatic.instance.devConsoleEnabled = true;
 
 export class GameFactory {
+  /** Where the models load from, see `findAssets`. */
+  private assets = CDN_ASSETS;
+  /** The sky, its time of day and the sun; set up by `initGame`. */
+  public dayNight!: DayNight;
+  /** Head and tail lights of the cars; set up by `initGame`. */
+  public carLights!: CarLights;
+
   constructor(
     public readonly world: FlyCityWorld,
     /** set in multiplayer mode */
@@ -42,10 +71,16 @@ export class GameFactory {
     ]
   > {
     await this.world.init();
+    this.assets = await findAssets();
     const renderer = await this.initRenderer(canvas);
-    this.addLights();
-    this.setupSkybox();
+    this.dayNight = new DayNight(this.world, renderer, !!this.mp);
+    const glow = createGlowTexture(this.world);
+    this.carLights = new CarLights(this.world, this.dayNight, glow);
     const cityMapGraph = this.setupMapGraph(renderer);
+    const streetLights = new StreetLights(this.world, cityMapGraph, renderer, this.dayNight, glow);
+    cityMapGraph.chunkLoaded$.subscribe(([{ meta }, { position }, node]) =>
+      streetLights.addTile(node, position, meta.dummies),
+    );
     await firstValueFrom(cityMapGraph.initialLoadComplete$.pipe(filter(x => !!x)));
     const mapBounds = this.createMapBounds();
     return [renderer, cityMapGraph, mapBounds];
@@ -64,26 +99,6 @@ export class GameFactory {
     return renderer;
   }
 
-  private addLights() {
-    this.world.addLight({ type: 'DIRECTIONAL', intensity: 3 }, { x: 200, y: 150, z: 120 }, Pnt3.O);
-    this.world.addLight({ type: 'DIRECTIONAL', color: 0xaaaaff, intensity: 0.4 }, { x: -200, y: -150, z: 20 }, Pnt3.O);
-  }
-
-  private async setupSkybox() {
-    // the city streams in 3 tiles (225m) around the camera: fade buildings into the sky's horizon
-    // color before that distance, so tiles don't pop in at the edge
-    this.world.visualScene.setEnvironment({ fog: { type: 'LINEAR', color: 0xabeafc, near: 80, far: 225 } });
-    const sky = await this.world.visualScene.loader.loadCubeTexture({
-      px: `${ASSETS}/sky_px.png`,
-      nx: `${ASSETS}/sky_nx.png`,
-      py: `${ASSETS}/sky_py.png`,
-      ny: `${ASSETS}/sky_ny.png`,
-      pz: `${ASSETS}/sky_pz.png`,
-      nz: `${ASSETS}/sky_nz.png`,
-    });
-    this.world.visualScene.setEnvironment({ background: sky });
-  }
-
   private setupMapGraph(renderCursor: IEntity & IPositionable3d): MapGraph3dEntity<FlyCityTypeDoc> {
     const mapGraph = MapGraph.fromMapSquareGrid(
       Array(11)
@@ -92,7 +107,7 @@ export class GameFactory {
           Array(11)
             .fill(null)
             .map((_, j) => ({
-              path: 'https://gg-web-demos.guraklgames.com/assets/fly-city/city_tile',
+              path: `${this.assets}/city_tile`,
               position: { x: (j - 5) * 75, y: (i - 5) * 75, z: 0 },
               loadOptions: {
                 cachingStrategy: CachingStrategy.Entities,
@@ -133,12 +148,9 @@ export class GameFactory {
                 resources: [{ object3D: wheelMesh }],
               },
             ] = await Promise.all([
+              this.world.loader.loadGgGlbResources(`${this.assets}/${dummy.car_id}`),
               this.world.loader.loadGgGlbResources(
-                'https://gg-web-demos.guraklgames.com/assets/fly-city/' + dummy.car_id,
-              ),
-              this.world.loader.loadGgGlbResources(
-                'https://gg-web-demos.guraklgames.com/assets/fly-city/' +
-                  (dummy.car_id.startsWith('truck') ? 'truck_wheel' : 'wheel'),
+                `${this.assets}/${dummy.car_id.startsWith('truck') ? 'truck_wheel' : 'wheel'}`,
               ),
             ]);
             if (!chassisBody) {
@@ -230,8 +242,8 @@ export class GameFactory {
         resources: [{ object3D: wheelMesh }],
       },
     ] = await Promise.all([
-      this.world.loader.loadGgGlbResources('https://gg-web-demos.guraklgames.com/assets/fly-city/lambo/body'),
-      this.world.loader.loadGgGlbResources('https://gg-web-demos.guraklgames.com/assets/fly-city/lambo/wheel'),
+      this.world.loader.loadGgGlbResources(`${this.assets}/lambo/body`),
+      this.world.loader.loadGgGlbResources(`${this.assets}/lambo/wheel`),
     ]);
     const lambo = this.generateCar(chassisMesh, chassisBody!, chassisDummies, wheelMesh, LAMBO_SPECS);
     lambo.name = 'lambo';
@@ -247,7 +259,7 @@ export class GameFactory {
     wheelMesh: FlyCityTypeDoc['vTypeDoc']['displayObject'] | null,
     specs: Omit<GgCarProperties, 'wheelOptions'>,
   ): GgCarEntity {
-    return new GgCarEntity(
+    const car = new GgCarEntity(
       {
         wheelOptions: chassisDummies
           .filter(x => x.name.startsWith('wheel_'))
@@ -271,5 +283,8 @@ export class GameFactory {
       chassisMesh,
       this.world.physicsWorld.factory.createRaycastVehicle(chassisBody),
     );
+    // a model with light dummies (the lambo) gets working head and tail lights
+    this.carLights.addTo(car, chassisDummies);
+    return car;
   }
 }
