@@ -221,3 +221,112 @@ export function proceduralSkyBodies(sky: ProceduralSky3dOpts): ProceduralSkyBodi
     starRotation: Qtrn.fromAngle(Pnt3.norm(Pnt3.cross(sunrise, peak)), angle),
   };
 }
+
+/** Zenith optical depth of a clear atmosphere per channel (Rayleigh), as the sky shader models it. */
+const RAYLEIGH: readonly number[] = [0.0465, 0.108, 0.265];
+const SUN_ILLUMINANCE = 9;
+const MOON_ILLUMINANCE = 0.12;
+
+const smoothstep = (edge0: number, edge1: number, x: number): number => {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+};
+
+const airMass = (cosZenith: number): number => {
+  const c = Math.max(0, Math.min(1, cosZenith));
+  return 1 / (c + 0.025 * Math.exp(-11 * c));
+};
+
+const henyeyGreenstein = (cosTheta: number, g: number): number =>
+  (1 - g * g) / (4 * Math.PI * Math.pow(1 + g * g - 2 * g * cosTheta, 1.5));
+
+/** Light of a source in direction `l` scattered towards a viewer looking along `v`, per channel. */
+function inscatter(v: Point3, l: Point3, illuminance: number, mie: number, haze: number): number[] {
+  const altitude = 1 - v.z;
+  const cosTheta = Pnt3.dot(v, l);
+  const rayleighPhase = (3 / (16 * Math.PI)) * (1 + cosTheta * cosTheta);
+  const miePhase = henyeyGreenstein(cosTheta, 0.8 - 0.1 * haze);
+  const fade = smoothstep(-0.12, 0.02, l.z);
+  return RAYLEIGH.map(rayleigh => {
+    const tau = rayleigh + mie;
+    const viewTransmittance = Math.exp(-tau * airMass(v.z));
+    const lightTransmittance = Math.exp(-tau * airMass(l.z) * (0.3 + 0.7 * altitude * altitude * altitude));
+    const scatter = (rayleigh * rayleighPhase + mie * miePhase) / tau;
+    const multiple = (rayleigh * 0.03 + mie * 0.04) / tau;
+    return illuminance * fade * lightTransmittance * (scatter + multiple) * (1 - viewTransmittance);
+  });
+}
+
+/** The glow left after sunset (and before sunrise) in direction `v`, per channel. */
+function twilight(v: Point3, l: Point3): number[] {
+  if (l.z < -0.22 || l.z > 0.12) {
+    return [0, 0, 0];
+  }
+  const below = smoothstep(-0.22, -0.02, l.z) * (1 - smoothstep(-0.02, 0.12, l.z));
+  const flatLength = (p: Point3) => Math.hypot(p.x + 1e-5, p.y + 1e-5);
+  const facing = Math.max(
+    ((v.x + 1e-5) * (l.x + 1e-5) + (v.y + 1e-5) * (l.y + 1e-5)) / (flatLength(v) * flatLength(l)),
+    0,
+  );
+  const blue = [0.012, 0.022, 0.055].map(c => c * (0.6 + 0.4 * v.z));
+  const band = [0.09, 0.03, 0.008].map(c => c * facing * facing * Math.exp(-v.z * 7));
+  const strength = below * smoothstep(-0.22, -0.05, l.z) * 4;
+  return blue.map((c, i) => (c + band[i]) * strength);
+}
+
+const srgbToLinear = (c: number): number => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+const linearToSrgb = (c: number): number => (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+
+/**
+ * The color of a procedural sky's air seen in `direction` (any length; the world is Z-up), as
+ * `0xRRGGBB` the way it is drawn on screen: sunlight and moonlight scattered by the atmosphere,
+ * the twilight glow, and the `groundColor` below the horizon - without the clouds, cirrus, stars
+ * and the sun and moon discs. For fog that fades distant objects into the sky behind them, as the
+ * time of day changes: the horizon in the direction the camera looks
+ * (`{ x: forward.x, y: forward.y, z: 0 }`) is the color they fade into. A thick cloud layer
+ * (`clouds.coverage` and `density` near `1`) covers the horizon with its own color, which this
+ * leaves out.
+ *
+ * @example
+ * ```ts
+ * const horizon = proceduralSkyColor(sky, { x: forward.x, y: forward.y, z: 0 });
+ * world.visualScene.setEnvironment({ fog: { type: 'LINEAR', color: horizon, near: 80, far: 225 } });
+ * ```
+ */
+export function proceduralSkyColor(sky: ProceduralSky3dOpts, direction: Point3): number {
+  const { haze, exposure, groundColor, moon } = resolveProceduralSky(sky);
+  const { sunDirection: sun, moonDirection } = proceduralSkyBodies(sky);
+  const length = Pnt3.len(direction);
+  const v = length > 0 ? Pnt3.scalarMult(direction, 1 / length) : Pnt3.Z;
+  const up = Pnt3.norm({ x: v.x, y: v.y, z: Math.max(v.z, 0) });
+  const mie = 0.005 + 0.3 * haze * haze;
+  const moonUp = smoothstep(-0.12, 0.02, moonDirection.z) * moon;
+  const sunLight = inscatter(up, sun, SUN_ILLUMINANCE, mie, haze);
+  const moonLight = moonUp > 0 ? inscatter(up, moonDirection, MOON_ILLUMINANCE * moon, mie, haze) : [0, 0, 0];
+  const glow = twilight(up, sun);
+  let color = [0.0006, 0.0009, 0.0018].map(
+    (airglow, i) => sunLight[i] + moonLight[i] + glow[i] + airglow * (1 + 2 * (1 - up.z)),
+  );
+  if (v.z < 0) {
+    // the ground, lit by the sun and moon through the air and by the sky overhead
+    const sunUp = smoothstep(-0.12, 0.02, sun.z);
+    const zenithSun = inscatter(Pnt3.Z, sun, SUN_ILLUMINANCE, mie, haze);
+    const zenithMoon = inscatter(Pnt3.Z, moonDirection, MOON_ILLUMINANCE * moon, mie, haze);
+    const zenithGlow = twilight(Pnt3.Z, sun);
+    const ground = [(groundColor >> 16) & 0xff, (groundColor >> 8) & 0xff, groundColor & 0xff];
+    const mix = smoothstep(0, 0.015 + 0.1 * haze, -v.z);
+    color = color.map((c, i) => {
+      const tau = RAYLEIGH[i] + mie;
+      const cloudSun = SUN_ILLUMINANCE * sunUp * Math.exp(-tau * airMass(sun.z) * 0.6);
+      const cloudMoon = MOON_ILLUMINANCE * moonUp * Math.exp(-tau * airMass(moonDirection.z) * 0.6);
+      const ambient = zenithSun[i] + zenithMoon[i] + zenithGlow[i];
+      const light = (cloudSun * Math.max(sun.z, 0) + cloudMoon * Math.max(moonDirection.z, 0)) * 0.08 + ambient * 0.6;
+      return c + (srgbToLinear(ground[i] / 255) * light - c) * mix;
+    });
+  }
+  const [r, g, b] = color.map(c => {
+    const shown = linearToSrgb(Math.max(0, 1 - Math.exp(-c * exposure)));
+    return Math.max(0, Math.min(255, Math.round(shown * 255)));
+  });
+  return (r << 16) | (g << 8) | b;
+}

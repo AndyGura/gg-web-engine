@@ -18,6 +18,7 @@ import { ThreeRendererComponent } from './three-renderer.component';
 import { ThreeVisualTypeDocRepo } from '../types';
 import { ThreeComposerRendererComponent } from './three-composer-renderer.component';
 import { ThreeProceduralSky } from './three-procedural-sky';
+import type { ThreeReflectionProbeComponent } from './three-reflection-probe.component';
 
 /**
  * The three.js visual scene of a `Gg3dWorld`: pass a new one as `visualScene`. Its `factory`
@@ -113,6 +114,18 @@ export class ThreeSceneComponent implements IVisualScene3dComponent<ThreeVisualT
   private environmentSky: ThreeProceduralSky | null = null;
   /** Pixels per cube side of a procedural sky baked for image-based lighting. */
   private static readonly ENVIRONMENT_SKY_RESOLUTION = 128;
+  /** The reflection probes in this scene, captured before every frame (see `prepareFrame`). */
+  private readonly reflectionProbes: Set<ThreeReflectionProbeComponent> = new Set();
+
+  /** @internal called by a `ThreeReflectionProbeComponent` entering this scene's world */
+  addReflectionProbe(probe: ThreeReflectionProbeComponent): void {
+    this.reflectionProbes.add(probe);
+  }
+
+  /** @internal called by a `ThreeReflectionProbeComponent` leaving it */
+  removeReflectionProbe(probe: ThreeReflectionProbeComponent): void {
+    this.reflectionProbes.delete(probe);
+  }
   public get environment(): Readonly<Environment3dOpts<Texture>> {
     return this._environment;
   }
@@ -238,6 +251,10 @@ export class ThreeSceneComponent implements IVisualScene3dComponent<ThreeVisualT
     if (this.environmentSky) {
       scene.environment = this.environmentSky.bakeEnvironment(renderer, ThreeSceneComponent.ENVIRONMENT_SKY_RESOLUTION);
     }
+    // after the sky is in place, so the probes capture it
+    for (const probe of this.reflectionProbes) {
+      probe.capture(renderer, scene);
+    }
   }
 
   /** What `lendBackgroundTo` moved, for `takeBackgroundBack` to put back. */
@@ -320,6 +337,9 @@ export class ThreeSceneComponent implements IVisualScene3dComponent<ThreeVisualT
   releaseRenderer(renderer: WebGLRenderer): void {
     this.backgroundSky?.releaseRenderer(renderer);
     this.environmentSky?.releaseRenderer(renderer);
+    for (const probe of this.reflectionProbes) {
+      probe.releaseRenderer(renderer);
+    }
   }
 
   // Mirrors `AmmoWorldComponent.lockedCollisionGroups`/`registerCollisionGroup` exactly - see that

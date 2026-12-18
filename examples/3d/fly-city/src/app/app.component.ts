@@ -52,6 +52,13 @@ export class AppComponent implements AfterViewInit {
   mpStatus: string = '';
   copied: boolean = false;
 
+  /** The in-game time of day, `HH:MM`. */
+  get clock(): string {
+    const hours = this.runner?.dayNight.timeOfDay ?? 0;
+    const minutes = Math.floor((hours % 1) * 60);
+    return `${String(Math.floor(hours)).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+  }
+
   /** Which controls legend to show - 'entering' (walking to a car, no player control) reuses the on-foot legend, since F (cancel) is still live. */
   get legendMode(): 'freecamera' | 'onfoot' | 'driving' {
     const mode = this.runner?.state$.getValue().mode ?? 'freecamera';
@@ -98,7 +105,16 @@ export class AppComponent implements AfterViewInit {
     }
     await factory.spawnLambo();
 
-    this.runner = new GameRunner(this.http, this.world, renderer, cityMapGraph, mapBounds, this.mp);
+    this.runner = new GameRunner(
+      this.http,
+      this.world,
+      renderer,
+      cityMapGraph,
+      mapBounds,
+      factory.dayNight,
+      factory.carLights,
+      this.mp,
+    );
     await this.runner.audio.initAudio();
     this.runner.setupKeyBindings();
 
@@ -140,6 +156,9 @@ export class AppComponent implements AfterViewInit {
     this.runner.state$.subscribe(() => {
       this.cdr.markForCheck();
     });
+    // the clock in the legend: an in-game minute passes every fifth of a second
+    const clockTimer = setInterval(() => this.cdr.markForCheck(), 250);
+    this.world.disposed$.subscribe(() => clearInterval(clockTimer));
 
     if (this.mp) {
       const mp = this.mp;

@@ -69,7 +69,7 @@
     {
       "dir": "3d/fly-city",
       "title": "Fly city",
-      "description": "Driving through a streamed city: cars with exhaust smoke, map graph, audio and multiplayer. An Angular app.",
+      "description": "Driving through a streamed city around the clock: a day-night cycle with street lights, car lights and reflections, exhaust smoke, map graph, audio and multiplayer. An Angular app.",
       "visual": ["three"],
       "physics": ["ammo", "rapier3d"],
       "entryFile": "src/app/app.component.ts"

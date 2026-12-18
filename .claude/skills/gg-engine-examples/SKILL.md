@@ -309,6 +309,25 @@ proxies `/assets` to it; `switch_example_to_local_gg.sh` enables it by adding
 `angular.json` with `proxyConfig` set, for the same standalone-clone reason. Reference the asset
 as `/assets/<subfolder>/<name>` from code.
 
+`3d/fly-city` loads its models from the CDN (`ASSETS` in `game-factory.ts`, the absolute URL), so
+a standalone clone still finds them; the CDN gets an edited model only at the next deploy. To see
+an edited `.glb`/`.meta` locally, point `ASSETS` at `/assets/fly-city` while the example is
+switched (the proxy above serves it) and put the CDN URL back before committing.
+
+### Editing a `.blend` of an existing asset
+
+Empties (dummies), curves and rigid bodies live only in the `.meta` sidecar, so a change to them
+needs no new `.glb`: open the `.blend` headless (`/Applications/Blender.app/Contents/MacOS/Blender
+--background file.blend --python script.py`), make the change, save, and write the `.meta` alone
+with `json.dump(exporter.collect_scene_metadata(), f)` (import `exporter` from
+`blender-addon/gg_web_engine_exporter`). Re-exporting the `.glb` with a newer Blender than the one
+that made it can change materials: Blender 5.2's glTF exporter wrote the lambo's glass
+(`fly-city/lambo/body`, exported by 4.1) without its `KHR_materials_transmission`/sheen/alpha blend,
+i.e. opaque. When a `.glb` does have to be exported again, diff its glTF JSON chunk (materials,
+`extensionsUsed`) against the old one first. Check the texture nodes' image paths too: a `.blend`
+whose images point at another machine's absolute paths exports without its textures, silently
+(the lambo's pointed at the author's old project folder; they are `//assets/...` now).
+
 ### An asset that belongs to just one example (not shared/CDN-deployed): bundle it via webpack directly
 
 Not every example asset needs the `examples/assets` CDN treatment above - a texture/atlas/image
@@ -489,7 +508,9 @@ you can confirm live from this tool.
 
 Playwright from this environment (`page.keyboard`, Chromium with `--use-gl=swiftshader
 --enable-unsafe-swiftshader`) does deliver real key events to the page, unlike the background
-automation tab above, so a game can be played with real input. A Playwright installed fresh (in the scratchpad, say)
+automation tab above, so a game can be played with real input. On macOS, headless Chromium also
+runs on the GPU with `--use-gl=angle --use-angle=metal --enable-gpu --ignore-gpu-blocklist`:
+`3d/fly-city` ran at 60 fps that way, against SwiftShader's 7-20. A Playwright installed fresh (in the scratchpad, say)
 may expect a newer Chromium build than `~/Library/Caches/ms-playwright` holds; pass the cached
 build's binary as `chromium.launch({ executablePath })` instead of downloading another. Serving a
 built `dist/` with `python3 -m http.server` is enough for an example that loads no shared assets.
@@ -499,7 +520,9 @@ the character has left the ledge). For a route that has to be exact, freeze the 
 console (`timescale 0`) and advance it with `step 16` between key presses: deterministic and still
 the real input path. In an app built on `ScreenManager`, a new game screen brings a new world while
 the console keeps the disposed one selected; re-select it with `worlds` / `world NAME` before any
-per-world command.
+per-world command. To frame a screenshot from a script, a `FreeCameraController` (fly mode) keeps
+its own yaw and pitch and rewrites the renderer's rotation every tick, so a rotation set from the
+script is lost (the position stays): set the controller's `active = false` first.
 
 ## Formatting
 

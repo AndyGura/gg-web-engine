@@ -9,6 +9,7 @@ import {
   Sprite3dOptions,
   SpriteBatch3dOptions,
   GroundProjectedSky3dOptions,
+  ReflectionProbe3dOptions,
   Qtrn,
   Shape3DMeshDescriptor,
 } from '@gg-web-engine/core';
@@ -38,6 +39,7 @@ import { ThreeVisualTypeDocRepo } from './types';
 import { ThreeCameraComponent } from './components/three-camera.component';
 import { ThreeLightComponent } from './components/three-light.component';
 import { ThreeGroundProjectedSkyComponent } from './components/three-ground-projected-sky.component';
+import { ThreeReflectionProbeComponent } from './components/three-reflection-probe.component';
 import { applyTextureOptions } from './utils/texture-options';
 import {
   ThreeParticleSystemComponent,
@@ -233,6 +235,10 @@ export class ThreeFactory extends IDisplayObject3dComponentFactory<ThreeVisualTy
 
   createGroundProjectedSky(options: GroundProjectedSky3dOptions<Texture>): ThreeGroundProjectedSkyComponent {
     return new ThreeGroundProjectedSkyComponent(options);
+  }
+
+  createReflectionProbe(options: ReflectionProbe3dOptions = {}): ThreeReflectionProbeComponent {
+    return new ThreeReflectionProbeComponent(options);
   }
 
   createTextureFromCanvas(canvas: HTMLCanvasElement, options: LoadTextureOptions = {}): Texture {

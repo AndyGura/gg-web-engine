@@ -1,6 +1,6 @@
 ---
 name: gg-engine-visual-adapter-three
-description: Known, already-solved implementation pitfalls specific to packages/three (the three.js 3D rendering adapter) - Y-up-to-Z-up re-orientation of native primitives and sky textures, Object3D.traverse semantics for render layers and shadows, light target/HemisphereLight handling, resourceOwnership on clone, SkeletonUtils.clone for skinned meshes, the LoadGlbOptions.offset wrapper Group, decode-from-blob and prepare() paths, forceContextLoss on renderer dispose, the shared particle/sprite shader (single sprites' per-camera uniforms, depth bias clamped at the near plane, screen-pixel sizing and snapping per viewport and pixel ratio, cached batch sorting), the ground-projected sky's Z-up geometry, draw order and background-matched colors, and the jest setup needed for three's ESM-only build (babel-jest transform, moduleNameMapper to three.module.js, @babel peer pins). Use when fixing or extending packages/three itself, not when building a new rendering adapter from scratch (see gg-engine-visual-adapter for the general contract every adapter implements).
+description: Known, already-solved implementation pitfalls specific to packages/three (the three.js 3D rendering adapter) - Y-up-to-Z-up re-orientation of native primitives and sky textures, Object3D.traverse semantics for render layers and shadows, light target/HemisphereLight handling, resourceOwnership on clone, SkeletonUtils.clone for skinned meshes, the LoadGlbOptions.offset wrapper Group, decode-from-blob and prepare() paths, forceContextLoss on renderer dispose, the shared particle/sprite shader (single sprites' per-camera uniforms, depth bias clamped at the near plane, screen-pixel sizing and snapping per viewport and pixel ratio, cached batch sorting), the ground-projected sky's Z-up geometry, draw order and background-matched colors, the reflection probe's per-renderer capture in prepareFrame (faces in turn, targets hidden, shadow maps reused, PMREM refresh), and the jest setup needed for three's ESM-only build (babel-jest transform, moduleNameMapper to three.module.js, @babel peer pins). Use when fixing or extending packages/three itself, not when building a new rendering adapter from scratch (see gg-engine-visual-adapter for the general contract every adapter implements).
 ---
 
 # packages/three implementation notes
@@ -442,6 +442,40 @@ geometry is rebuilt (the old one disposed) when `height` or `radius` changes.
 - `clone()` builds a new sky from `skyOptions` (its own geometry and material, the texture shared)
   rather than sharing with `resourceOwnership: 'none'`: a copy's `height`/`radius` setters replace
   and dispose its geometry, which must never be the original's.
+
+## Reflection probe
+
+`ThreeReflectionProbeComponent` is an empty `Group` (`nativeMesh`) marking where the cube is
+captured from; per `WebGLRenderer` it keeps a `CubeCamera` and a half-float `WebGLCubeRenderTarget`
+(no mipmaps), since a texture lives in one WebGL context. It joins its scene component in
+`addToWorld` (`ThreeSceneComponent.addReflectionProbe`, resolved with `resolveVisualScene`, so a probe
+in a backdrop captures the backdrop's scene) and leaves in `removeFromWorld`/`dispose`.
+
+- **Captured in `ThreeSceneComponent.prepareFrame`, after the sky is set up**, like the sky's bake
+  and for the same reason (a capture is a render; nesting one inside the frame's `render` call
+  breaks three's state). The procedural sky's mesh and a baked background are in the scene by then,
+  so the capture has the sky; `lendBackgroundTo` runs later, so backdrops aren't in the capture.
+  `releaseRenderer` frees that renderer's capture; a `webglcontextrestored` on its canvas makes the
+  next capture draw all six faces again.
+- **The faces are drawn by hand, not with `CubeCamera.update`**, which always draws all six:
+  `facesPerFrame` faces in turn from `nextFace` (all six the first time per renderer), saving and
+  restoring the render target, active face and mipmap level, `xr.enabled`, and clearing each face
+  when the app turned `autoClear` off. `renderer.shadowMap.autoUpdate` is off during the capture -
+  six more renders would each draw every shadow map again; the frame's own render draws them, so
+  the capture uses the previous frame's. The cube camera is kept out of the scene graph and placed at
+  the probe's world position (`updateWorldMatrix(true, false)` first: in `prepareFrame` the scene's
+  matrices are a frame old), never turned: the cube is sampled with world-space reflection vectors,
+  so no Z-up correction applies (unlike sky textures authored Y-up).
+- **Targets are hidden through `nativeMesh.visible` during the capture** and restored to whatever
+  they were. Materials are looked up on every capture (only `isMeshStandardMaterial` ones - PBR and
+  `'standart'` primitives - the kinds `scene.environment` lights), so a target's `makeUnique` or a
+  swapped model is followed; each material's own `envMap`/`envMapIntensity` is remembered the first
+  time and put back when no target uses it any more. After drawing, `texture.needsPMREMUpdate =
+  true`: three's `WebGLEnvironments` prefilters a render-target cube again (PMREM, for roughness)
+  only when its `pmremVersion` moved, lazily, the next time a material is drawn with it.
+- Sprites and particles are drawn into the capture with their per-camera hooks run for each cube
+  face (`onBeforeRender` gets the face's camera): a glow facing away from the probe skips itself
+  there like for any camera.
 
 ## Loading and `prepare()`
 

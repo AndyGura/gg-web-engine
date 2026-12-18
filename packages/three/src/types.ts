@@ -14,6 +14,7 @@ import {
 import { ThreeSpriteComponent } from './components/three-sprite.component';
 import { ThreeSpriteBatchComponent } from './components/three-sprite-batch.component';
 import { ThreeGroundProjectedSkyComponent } from './components/three-ground-projected-sky.component';
+import { ThreeReflectionProbeComponent } from './components/three-reflection-probe.component';
 
 export type ThreeVisualTypeDocRepo = {
   factory: ThreeFactory;
@@ -28,6 +29,7 @@ export type ThreeVisualTypeDocRepo = {
   sprite: ThreeSpriteComponent;
   spriteBatch: ThreeSpriteBatchComponent;
   groundProjectedSky: ThreeGroundProjectedSkyComponent;
+  reflectionProbe: ThreeReflectionProbeComponent;
   texture: Texture;
 };
 

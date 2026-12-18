@@ -366,7 +366,12 @@ Status
   lined up with the same panorama as the background and drawn before the rest of its scene - in
   the world, or in the farthest backdrop when there are backdrops - so a model viewer or a showroom
   standing a car on a photographed street needs no raw three.js `GroundedSkybox`. Implemented by
-  three.js.
+  three.js. 2026-12-18: reflection probes are behind core too: `IReflectionProbe3dComponent`
+  (`factory.createReflectionProbe`, `ReflectionProbe3dEntity`/`world.addReflectionProbe`) captures
+  the scene around a point into a cube every frame (`facesPerFrame` faces at a time), optionally
+  following an entity, and its targets' PBR materials reflect it with the targets left out of the
+  capture - so a car reflecting the city it drives through needs no raw three.js `CubeCamera`.
+  Implemented by three.js.
 - ✅ Cross-adapter contract tests (2026-10-15): `packages/core/test/contract/` holds one suite per
   dimension for physics (`describePhysics3dContract`/`describePhysics2dContract`) and one for
   rendering (`describeVisual3dContract`/`describeVisual2dContract`), and every adapter runs its

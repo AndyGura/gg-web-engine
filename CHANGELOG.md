@@ -31,6 +31,24 @@ where one exists.
 
 ### Added
 
+- core, three: reflection probes - dynamic reflections. `factory.createReflectionProbe({
+  resolution, near, far, facesPerFrame, intensity })` (a display object), `ReflectionProbe3dEntity`
+  (standing on its own or following another entity at an `offset`, capturing nothing while that
+  entity is out of the world) and `world.addReflectionProbe(options, { attachTo, offset })`. Before
+  every frame the probe draws its surroundings into a cube texture, `facesPerFrame` of the six
+  faces at a time; `probe.addTarget(displayObject)` makes that object's PBR materials reflect it
+  instead of the scene's environment map and leaves the object out of the capture - a car
+  reflecting the street it drives through. `removeTarget`, leaving the world and `dispose` give the
+  materials back what they reflected before.
+- core: `proceduralSkyColor(sky, direction)` - the color of a procedural sky's air in a direction
+  as it is drawn, without clouds, stars, sun and moon: fog given the horizon the camera looks at
+  fades distant objects into the sky behind them at any time of day.
+- Examples: `3d/fly-city` runs a day-night cycle (a day in five minutes, T skips two hours) on the
+  procedural sky, with fog matching the horizon; street lamps come on at dusk with NFS Underground
+  2-style flares (one sprite batch) and the nearest of them lighting the street; the lambo has
+  working head and tail lights (flares faded by the viewing angle, brighter while braking, a
+  headlight beam at night) and reflects the city through a reflection probe. The city tile and the
+  lambo carry new light dummies in their `.meta`.
 - core, three: ground-projected skies - an equirectangular panorama drawn on a sphere whose lower
   half is flattened into a ground at the height its camera was, so objects stand on the photo's
   ground instead of floating in front of it. `factory.createGroundProjectedSky({ texture, height,

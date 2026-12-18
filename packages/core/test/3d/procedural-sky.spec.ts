@@ -3,6 +3,7 @@ import {
   PROCEDURAL_SKY_CIRRUS_DEFAULTS,
   PROCEDURAL_SKY_DEFAULTS,
   proceduralSkyBodies,
+  proceduralSkyColor,
   ProceduralSky3dOpts,
   Pnt3,
   resolveProceduralSky,
@@ -85,5 +86,25 @@ describe('procedural sky', () => {
     expect(evening.color & 0xff).toBeLessThan(0x60);
     expect(night.intensity).toBe(0);
     expect(overcast.intensity).toBeLessThan(0.2);
+  });
+
+  it('colors the air: a pale horizon under a blue zenith at noon, warm towards the setting sun, dark at night, ground below', () => {
+    const rgb = (color: number) => [(color >> 16) & 0xff, (color >> 8) & 0xff, color & 0xff];
+    const sky = (timeOfDay: number): ProceduralSky3dOpts => ({ type: 'PROCEDURAL', timeOfDay, sunAzimuth: 0 });
+    const [nr, ng, nb] = rgb(proceduralSkyColor(sky(12), { x: 0, y: 1, z: 0 }));
+    expect(Math.min(nr, ng, nb)).toBeGreaterThan(150);
+    const [zr, , zb] = rgb(proceduralSkyColor(sky(12), Pnt3.Z));
+    expect(zb - zr).toBeGreaterThan(nb - nr); // deeper blue overhead than along the horizon
+    // at 18:00 the sun sets a quarter turn clockwise of its noon direction (+X): towards -Y
+    const [tr, , tb] = rgb(proceduralSkyColor(sky(18), { x: 0, y: -1, z: 0 }));
+    const [ar, , ab] = rgb(proceduralSkyColor(sky(18), { x: 0, y: 1, z: 0 }));
+    expect(tr / Math.max(tb, 1)).toBeGreaterThan(ar / Math.max(ab, 1));
+    const night = rgb(proceduralSkyColor(sky(0), { x: 1, y: 0, z: 0 }));
+    expect(Math.max(...night)).toBeLessThan(40);
+    expect(proceduralSkyColor(sky(12), { x: 0, y: 0, z: 0 })).toBe(proceduralSkyColor(sky(12), Pnt3.Z));
+    // straight down: the ground color, lit; a darker ground gives a darker color
+    const ground = (groundColor: number) =>
+      rgb(proceduralSkyColor({ ...sky(12), groundColor }, Pnt3.nZ)).reduce((a, b) => a + b);
+    expect(ground(0x202020)).toBeLessThan(ground(0xa0a0a0));
   });
 });
