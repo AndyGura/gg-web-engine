@@ -11,6 +11,7 @@ sources:
   - packages/core/src/3d/models/shapes.ts
   - packages/core/src/2d/models/shapes.ts
   - packages/core/src/3d/factories.ts
+  - packages/three/src/three-factory.ts
   - packages/core/src/3d/gg-3d-world.ts
   - packages/core/src/2d/gg-2d-world.ts
   - packages/core/src/base/gg-world.ts
@@ -163,6 +164,8 @@ const hammer = world.addPrimitiveRigidBody(
 );
 ```
 
+{/* known-bug: three has no CONVEX_HULL mesh (createPrimitive throws). Rewrite this paragraph with the fix: https://trello.com/c/jxloGMzO */}
+
 Every physics backend builds every shape. Not every renderer draws them: `addPrimitiveRigidBody`
 asks the visual factory for the same shape, and `@gg-web-engine/three` has no `CONVEX_HULL` mesh,
 so give such a body its own mesh through `Entity3d`.
@@ -195,7 +198,7 @@ world.addPrimitiveRigidBody(
 default. <Api name="BodyType" /> decides how the body moves:
 
 - `'dynamic'`: gravity, forces and collisions move it, according to its `mass` in kg. Always give
-  a dynamic body its mass: the backends don't agree on a default.
+  a dynamic body its mass: the backends don't agree on a default. {/* known-bug: on Ammo a dynamic body without `mass` never moves. Rewrite this item with the fix (default 1 kg): https://trello.com/c/8Vwa6Cuq */}
 - `'static'`: never moves; level geometry.
 - `'kinematic_pos'`: you move it by writing `position`/`rotation`; nothing pushes it, and it
   pushes the dynamic bodies in its way. Moving platforms, doors.
@@ -359,12 +362,15 @@ for (let i = 0; i < 20; i++) {
 }
 ```
 
+{/* known-bug: default collision groups differ by backend and between code and level JSON. Rewrite this aside with the fix (main group only everywhere): https://trello.com/c/46G2ea7S */}
+
 <Aside type="caution" title="Defaults differ">
-A body created without groups is in the main group only on Rapier, and in every group on Ammo and
-matter-js. Everything collides with everything either way, but a body in a group of its own meets
-such default bodies on Ammo and matter-js, not on Rapier. Give both sides explicit groups, as above,
-when a game runs on more than one backend. When adding a group to a body that has some, add to its
-list instead of replacing it, or it stops colliding with the level.
+A body created in code without groups is in the main group only on Ammo and Rapier, and in every
+group on matter-js. A body from a level JSON is in every group on Rapier and matter-js, and in the
+main group only on Ammo. Everything collides with everything either way, but a body in a group of
+its own meets default bodies only where those are in every group. Give both sides explicit groups,
+as above, when a game runs on more than one backend. When adding a group to a body that has some,
+add to its list instead of replacing it, or it stops colliding with the level.
 </Aside>
 
 Groups can't keep two particular bodies apart while both still collide with the rest of the world.
@@ -481,7 +487,7 @@ classes behind each contract:
 - **Ammo vs Rapier (3D).** CCD sweeps a sphere on Ammo, the real shape on Rapier. Rapier has native
   position- and velocity-driven kinematic bodies; Ammo moves `kinematic_vel` bodies itself once per
   `simulate()`. Default collision groups differ (above), and a ray without filters counts as the
-  main group on Ammo, so it misses bodies that don't interact with that group. On Ammo, a trigger
+  main group on Ammo, so it misses bodies that don't interact with that group. {/* known-bug: default groups and unfiltered Ammo rays. Drop the two sentences before this comment with the fix: https://trello.com/c/46G2ea7S */} On Ammo, a trigger
   and a body that are both `MESH` or `PLANE` overlap whenever their bounding boxes do.
 - **matter-js vs Rapier (2D).** matter-js has no CCD and no kinematic bodies: both kinematic types
   become static bodies, which don't carry what rests on them. Its bodies sleep only when told to.

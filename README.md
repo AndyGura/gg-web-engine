@@ -321,7 +321,7 @@ import less than everything, so their bundles tree-shake below these sums.
 | `@gg-web-engine/three` | 31.2 kB | 186.5 kB `three` |
 | `@gg-web-engine/pixi` | 8.7 kB | 278.1 kB `pixi.js` |
 | `@gg-web-engine/rapier3d` | 13.3 kB | 1.57 MB `@dimforge/rapier3d-compat`, WebAssembly inlined as base64 |
-| `@gg-web-engine/ammo` | 652.0 kB | Bullet, compiled to WebAssembly, ships inside the package |
+| `@gg-web-engine/ammo` | 652.0 kB | Bullet, compiled to JavaScript, ships inside the package |
 | `@gg-web-engine/rapier2d` | 10.0 kB | 1.22 MB `@dimforge/rapier2d-compat`, WebAssembly inlined as base64 |
 | `@gg-web-engine/matter` | 9.1 kB | 27.1 kB `matter-js` |
 | `@gg-web-engine/audio` | 13.5 kB | - |

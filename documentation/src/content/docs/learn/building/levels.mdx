@@ -363,6 +363,8 @@ Anything else (a child an entity created for itself, an entity built in code wit
 serializer) makes `serializeEntity` log a warning and return `undefined`. `serializeLevel` covers the
 level's children that the loader built and skips the rest silently.
 
+{/* known-bug: serializeEntity drops `events` for "Primitive", "Trigger" and "Light". Rewrite this paragraph with the fix: https://trello.com/c/RUsdqFQV */}
+
 Bindings are not fully round-tripped. Entries from sources 2 and 3 keep their `events`; entries read
 from live state (`"Primitive"`, `"Trigger"`, `"Light"`) come back without them, so re-add those
 bindings before loading a saved level. The level's `blueprints` map isn't rebuilt either, which is

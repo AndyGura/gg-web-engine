@@ -1,8 +1,8 @@
 /**
- * The bundled Ammo.js (Bullet compiled to WebAssembly) module, for calling Bullet's API directly
- * on the native objects the components expose (`nativeBody`, `dynamicAmmoWorld`, ...). Its classes
- * are usable once `AmmoWorldComponent.init()` (run by `world.init()`) has resolved; every world in
- * the page shares this one instance.
+ * The bundled Ammo.js (Bullet compiled to JavaScript by Emscripten) module, for calling Bullet's
+ * API directly on the native objects the components expose (`nativeBody`, `dynamicAmmoWorld`,
+ * ...). Its classes are usable once `AmmoWorldComponent.init()` (run by `world.init()`) has
+ * resolved; every world in the page shares this one instance.
  */
 export { default as Ammo } from './ammo.js/ammo';
 

@@ -187,7 +187,7 @@ export interface TriggerSettings extends Omit<Primitive2DShapeSettings, 'shape'>
  * given as an image URL. Creates a `ParallaxLayer2dEntity`; a no-op without a visual scene.
  */
 export interface ParallaxLayer2DSettings {
-  /** URL of the layer's image, loaded with `factory.loadTexture`. */
+  /** URL of the layer's image, loaded with `world.loader.loadTexture`. */
   texture: string;
   /**
    * How fast the layer moves relative to the world as the camera moves, per axis (a single number

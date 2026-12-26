@@ -162,8 +162,14 @@ point.
   JSDoc) needs no edit there - but every public symbol needs a doc comment (PR CI fails when a
   package has more undocumented ones than at the last release). Its guides
   (`documentation/src/content/docs`) are written by hand: a change that alters behavior a guide
-  describes updates that guide in the same change (its `sources` front matter lists the files it
-  covers; `node documentation/scripts/check-docs.mjs --stale` finds them). `documentation/site`
+  describes updates that guide in the same change. That includes bug fixes: a guide may describe a
+  bug or its workaround, and such a passage carries a `{/* known-bug: ... */}` comment naming it.
+  Before finishing any change to `packages/`, `examples/`, `templates/` or `blender-addon/`, run
+  `node documentation/scripts/check-docs.mjs --stale`: it lists each guide whose `sources` front
+  matter covers a changed file (uncommitted changes included) and that the change hasn't edited,
+  with the guide's known-bug passages. Re-read each listed guide against the change, rewrite what
+  is no longer true (a fixed bug's passage loses its comment), and when nothing needs rewriting,
+  set its `verified` to the current commit. `documentation/site`
   and `documentation/.generated` are build output and not committed; `documentation/data` (API
   snapshots per release, written by the release job; `showcase.json`) is.
 - **`GgStatic` and everything under `packages/core/src/dev` is a debug-only shadow API** (dev

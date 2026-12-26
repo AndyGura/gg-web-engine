@@ -14,8 +14,11 @@ satisfy.
 
 ## The `removeFromWorld(dispose)` contract, Ammo specifics
 
-Ammo is WASM/Bullet with manually-tracked native handles (`Ammo.destroy(...)` per allocation) - the
-leak `gg-engine-physics-adapter`'s general contract section warns about was real here:
+Ammo is Bullet compiled by Emscripten with manually-tracked native handles (`Ammo.destroy(...)` per
+allocation). The bundled `src/ammo.js/ammo.js` is the JavaScript output (`-s WASM=0`, wasm2js), not
+WebAssembly; its objects still live in Emscripten's own heap, which is what "WASM memory" means
+below. The `ammo.wasm.*` pair next to it is built but never imported. The leak
+`gg-engine-physics-adapter`'s general contract section warns about was real here:
 `AmmoCharacterControllerComponent.removeFromWorld` only called `removeCollisionObject` and never
 freed the ghost object or its capsule shape. Fixed by having `AmmoBodyComponent.removeFromWorld` call
 `this.dispose()` when `dispose` is `true` (every Ammo body/trigger/character-controller subclass

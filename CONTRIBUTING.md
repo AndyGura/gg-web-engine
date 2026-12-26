@@ -204,10 +204,14 @@ A change that alters behavior without updating them is incomplete.
   symbols than at the last release. The `gg-engine-docs` skill has the style rules.
 - **The guides** (`documentation/src/content/docs`) — each lists the source files it describes in
   its `sources` front matter. If your change alters behavior a guide describes, update the guide
-  and set its `verified` commit; `node documentation/scripts/check-docs.mjs --stale` lists the
-  guides whose sources changed. Guide code blocks are compiled against the packages and guide links
-  to API symbols must resolve, so a rename that breaks a guide fails CI. The Introduction guide is
-  also the pitch of `llms-full.txt`: keep its pitch and install lines in step with the README.
+  in the same change; bug fixes included, since a guide may describe a bug or its workaround
+  (such a passage has a `{/* known-bug: ... */}` comment; the fix rewrites it and removes the
+  comment). `node documentation/scripts/check-docs.mjs --stale` lists the guides whose sources your
+  change touches (uncommitted changes included) and that it hasn't edited, with their known-bug
+  passages; for one that needs no rewrite, set its `verified` to the current commit. Guide code
+  blocks are compiled against the packages and guide links to API symbols must resolve, so a
+  rename that breaks a guide fails CI. The Introduction guide is also the pitch of
+  `llms-full.txt`: keep its pitch and install lines in step with the README.
 - **`examples/examples.json`** — a new example gets topic `tags` from the vocabulary at the top of
   the file, and a screenshot: `node documentation/scripts/capture-banners.mjs` captures it from
   the built example.

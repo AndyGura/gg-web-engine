@@ -777,9 +777,9 @@ plus every gameplay field `CharacterController3dEntity` itself takes (`walkSpeed
 `gravity`, `airControlFactor`) and the underlying mover's tuning (`offset`, `maxStepHeight`,
 `minStepWidth`, `maxSlopeClimbAngleRad`, `snapToGroundDistance`, `up`, `ownCollisionGroups`,
 `interactWithCollisionGroups`, `pushMass`) - see that class's own doc for defaults. `pushMass`
-(default 80) only sizes how hard the character shoves a dynamic body it walks into - not every
-backend implements pushing (`packages/ammo` and `packages/rapier3d` do; the 2D adapters don't), so on
-one that doesn't it's accepted but has no effect. Leave `gravity` out entirely to have the character follow `physicsWorld.gravity`
+(default 80) only sizes how hard the character shoves a dynamic body it walks into; every physics
+adapter (`ammo`, `rapier3d`, `rapier2d`, `matter`) pushes with the same `pushMass` formula, and
+the 2D `"Player"` takes the same setting. Leave `gravity` out entirely to have the character follow `physicsWorld.gravity`
 live (including a runtime change via the `gravity` dev-console command); only set it to give this
 character a gravity scale different from the rest of the world. `display` (optional,
 `DisplayObject3dOpts`) builds a matching capsule mesh via `visualScene.factory.createCapsule`; omit

@@ -261,6 +261,8 @@ for (const piece of debris) {
 // with the level: clinks.dispose();
 ```
 
+{/* known-bug: 2D pool voices aren't panned or attenuated after play(). Rewrite this paragraph with the fix: https://trello.com/c/mFeY06mC */}
+
 Pool voices are never added to a world. In 3D that changes nothing, since the browser's panner
 places them; a 2D scene pans and attenuates only sources that are in a world, so in 2D place
 repeated sounds with `AudioSource2dEntity.playOneShot` instead.

@@ -243,7 +243,7 @@ import { Rapier2dGgWorld } from '@gg-web-engine/rapier2d';
 declare const world: TypedGg2dWorld<PixiGgWorld, Rapier2dGgWorld>;
 declare const renderer: Renderer2dEntity;
 // ---cut---
-const atlas = await world.visualScene.factory.loadTexture('assets/hero.png', { filter: 'nearest' });
+const atlas = await world.loader.loadTexture('assets/hero.png', { filter: 'nearest' });
 const sprite = world.visualScene.factory.createAnimatedSprite(atlas, {
   frameWidth: 48,
   frameHeight: 72,
@@ -356,7 +356,7 @@ everywhere, the contact resolution is not.
   the bodies then react with each engine's friction and solver.
 - A raycast reaching a character's capsule reports the character's component as `hitBody` on Ammo,
   a hit without `hitBody` on Rapier, and nothing on matter-js, whose capsule isn't part of the
-  matter world. Test hits on characters in your own code when they matter.
+  matter world. Test hits on characters in your own code when they matter. {/* known-bug: rays at character capsules differ by backend. Rewrite this item with the fix (a hit with the character as `hitBody` everywhere): https://trello.com/c/46G2ea7S */}
 
 <ExampleCards dirs={['3d/player-character', '3d/portal-room', '3d/tower-climb', '2d/player-character', '2d/platformer']} />
 

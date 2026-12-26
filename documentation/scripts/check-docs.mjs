@@ -8,8 +8,9 @@
 //    every root-relative Markdown link (`/learn/...`, `/api/...`) points at a page of the site.
 // 3. No package has more public symbols without a doc comment than at the last release
 //    (data/api-history.json), and no doc comment links to a symbol that doesn't resolve.
-// 4. Guides whose `sources` changed since the commit in their `verified` front matter are listed
-//    (a warning, not a failure): an agent or a person re-reads them against the code.
+// 4. Guides whose `sources` changed since the commit in their `verified` front matter, uncommitted
+//    changes included, without the guide being edited in the same commit are listed with their
+//    `known-bug:` comments (a warning, not a failure): an agent or a person re-reads them against the code.
 //
 //   node scripts/check-docs.mjs                 all checks
 //   node scripts/check-docs.mjs --only FILE...  checks 1 and 2 for these guides only, plus MDX syntax
@@ -47,21 +48,41 @@ function frontmatter(text) {
 }
 
 // ---------------------------------------------------------------- 4. stale guides
+// A source change counts as checked when the same commit also edits the guide (for uncommitted
+// changes: when the guide has uncommitted edits too), which is the rule "update the guide in the
+// same change". A stale guide is listed with its `known-bug:` comments, the passages a bug fix rewrites.
 function staleGuides(files) {
+  const git = args => execFileSync('git', args, { cwd: REPO_ROOT, encoding: 'utf8' });
   for (const file of files) {
-    const fm = frontmatter(readFileSync(file, 'utf8'));
+    const text = readFileSync(file, 'utf8');
+    const fm = frontmatter(text);
     if (!fm.sources?.length) continue;
     const rel = relative(REPO_ROOT, file);
     if (!fm.verified) {
       warnings.push(`${rel}: has sources but no \`verified\` commit`);
       continue;
     }
+    const changed = new Set();
     try {
-      const changed = execFileSync('git', ['diff', '--name-only', `${fm.verified}..HEAD`, '--', ...fm.sources], { cwd: REPO_ROOT, encoding: 'utf8' }).trim();
-      if (changed) warnings.push(`${rel}: sources changed since ${fm.verified.slice(0, 7)}:\n    ${changed.split('\n').join('\n    ')}`);
+      // one NUL-led record per commit: the files it touched among the guide and its sources
+      for (const commit of git(['log', '--format=%x00', '--name-only', `${fm.verified}..HEAD`, '--', rel, ...fm.sources]).split('\0').slice(1)) {
+        const names = commit.split('\n').filter(Boolean);
+        if (!names.includes(rel)) names.forEach(n => changed.add(n));
+      }
     } catch {
       warnings.push(`${rel}: verified commit ${fm.verified} is not in this checkout's history`);
+      continue;
     }
+    if (!git(['status', '--porcelain', '--', rel]).trim()) {
+      for (const n of git(['diff', '--name-only', 'HEAD', '--', ...fm.sources]).split('\n').filter(Boolean)) changed.add(n);
+      for (const n of git(['ls-files', '--others', '--exclude-standard', '--', ...fm.sources]).split('\n').filter(Boolean)) changed.add(n);
+    }
+    if (!changed.size) continue;
+    const bugs = text.split('\n').flatMap((line, i) => (line.includes('known-bug:') ? [`line ${i + 1}: ${line.trim()}`] : []));
+    warnings.push(
+      `${rel}: sources changed since ${fm.verified.slice(0, 7)} without an edit to the guide:\n    ${[...changed].join('\n    ')}` +
+        (bugs.length ? `\n  its known-bug passages:\n    ${bugs.join('\n    ')}` : ''),
+    );
   }
 }
 

@@ -95,6 +95,8 @@ The helpers are classes of static functions working on those plain objects:
 | <Api name="Box" /> | `{ min, max }` boxes | `clone`, `expandByPoint` |
 | Functions | numbers | <Api name="lerpNumber" />, <Api name="lerpAngle" />, <Api name="averageAngle" />, <Api name="cubicSplineInterpolation" /> |
 
+{/* known-bug: Pnt3.norm/Pnt2.norm of a zero vector (same object, NaN). Rewrite this paragraph with the fix: https://trello.com/c/NChe2rJ7 */}
+
 They never change their arguments and always return new objects, with two edge cases: `Pnt3.norm`
 of a zero-length vector returns that same vector, and `Pnt2.norm` of one returns `NaN` components -
 check the length first when a vector can be zero. `Pnt3.angle` and `Pnt2.angle` return `0` when

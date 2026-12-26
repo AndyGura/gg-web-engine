@@ -39,6 +39,8 @@ if (import.meta.env.DEV) {
 }
 ```
 
+{/* known-bug: NetworkController registers its net_* commands only if the dev tools already exist. Rewrite this paragraph with the fix: https://trello.com/c/9MJwRMQK */}
+
 The first access to <Api name="GgStatic.instance" /> creates the page's one instance, publishes it as
 `window.ggstatic` and announces it with a `ggstatic_added` window event. Worlds and screen managers
 register their commands on that event, so it doesn't matter whether you enable the tools before or

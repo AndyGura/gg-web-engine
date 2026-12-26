@@ -148,7 +148,7 @@ Things to know about `.glb` files with three.js:
   Y-up conversion (Blender's own glTF exporter has "+Y Up" on by default) arrives with its top along
   the engine's `+Y`. Export it with that conversion turned off.
 - **Lights in the file** load at 1/200 of their intensity, with a one-time console warning. This is a
-  workaround in the adapter; add lights with `world.addLight` instead.
+  workaround in the adapter; add lights with `world.addLight` instead. {/* known-bug: the 0.005 light scale should be 1/683 (glTF's photometric units). Rewrite this item with the fix: https://trello.com/c/GD5vJOiY */}
 
 ## The Blender exporter add-on
 

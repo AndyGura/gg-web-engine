@@ -1880,7 +1880,7 @@
       "properties": {
         "texture": {
           "type": "string",
-          "description": "URL of the layer's image, loaded with `factory.loadTexture`."
+          "description": "URL of the layer's image, loaded with `world.loader.loadTexture`."
         },
         "parallax": {
           "anyOf": [

@@ -33,7 +33,8 @@ their libraries from the root `node_modules`.
   reuses the last TypeDoc run when only the data scripts changed).
 - `npm run check` (`scripts/check-docs.mjs`, after `build-data`): guide code blocks compile,
   `<Api>` and page links resolve, doc coverage didn't drop, doc-comment `{@link}`s resolve. PR CI
-  runs it. `node scripts/check-docs.mjs --stale` lists guides whose sources changed since checked.
+  runs it. `node scripts/check-docs.mjs --stale` lists guides whose sources changed since checked,
+  with their known-bug passages.
 - `node scripts/doc-coverage.mjs [path]`: coverage per package; with a path, everything under it
   without a doc comment, plus the TypeDoc warnings.
 - `node scripts/check-comments-only.mjs [files]`: proves a doc-comment pass changed comments only
@@ -93,9 +94,17 @@ import Api from '../../../../components/guides/Api.astro';
 import { Aside, Tabs, TabItem, Steps } from '@astrojs/starlight/components';
 ```
 
-- **`sources`** lists the files or folders whose behavior the page describes. When one of them
-  changes, `check-docs --stale` lists the page; re-read it against the code, fix what changed, and
-  set `verified` to the new commit. Do that in the same change as the code.
+- **`sources`** lists the files or folders whose behavior the page describes. `check-docs --stale`
+  lists the page when one of them changed after `verified` (uncommitted changes included) in a
+  commit, or a working tree, that doesn't also edit the page, and prints the page's known-bug
+  passages. Re-read it against the code and fix what changed, in the same change as the code; when
+  nothing needs rewriting, set `verified` to the current commit (`git rev-parse --short HEAD`).
+  Either edit marks the page as checked for that change.
+- **Known bugs.** A passage that describes a bug, or a workaround for one (a missing default, an
+  option a backend ignores), gets a comment next to it: `{/* known-bug: <the bug>. Rewrite this
+  paragraph with the fix: <card link> */}` (inline at the end of a list item, on its own line
+  before a paragraph). The fix rewrites the passage to the fixed behavior and deletes the comment.
+  `grep -rn known-bug src/content/docs` lists them all.
 - **Every claim checked against the code**: read the implementation (and tests, examples) of
   what you describe. A guide explains how and why; the API reference holds the full member list,
   so link there instead of repeating it.

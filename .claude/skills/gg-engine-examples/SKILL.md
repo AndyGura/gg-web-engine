@@ -34,7 +34,7 @@ back to the default, so the example works opened on its own or in StackBlitz), a
 `switch` whose branches `await import(/* webpackChunkName: "rapier3d" */ '@gg-web-engine/rapier3d')`
 and construct that adapter's world component. The dynamic imports make webpack emit one chunk per
 adapter (`ammo.bundle.js`, `rapier3d.bundle.js`, ... via `output.chunkFilename: '[name].bundle.js'`
-in `webpack.config.js`), so a page downloads only the engine it runs on - Ammo's glue alone is
+in `webpack.config.js`), so a page downloads only the engine it runs on - Ammo's Bullet build alone is
 2.6 MiB. `index.ts` then has exactly one backend-specific line:
 
 ```ts
@@ -83,7 +83,7 @@ adapter of its dimension and its visual adapter, and nothing of the libraries un
 `three`/`@types/three`, `pixi.js`, `matter-js`/`@types/matter-js` and the rapier compat builds are
 dependencies of the adapter that wraps them, pinned there, so an example never pins them a second
 time (or in `overrides`) and can't drift from the version the adapter was built against. Ammo needs
-no setup either: the WASM glue ships inside `@gg-web-engine/ammo`, whose own `browser` field stubs
+no setup either: Bullet's build (Emscripten output, JavaScript) ships inside `@gg-web-engine/ammo`, whose own `browser` field stubs
 the Node built-ins it references, so no `browser` field or `resolve.fallback` belongs in an example.
 `npm run lint:examples` rejects all of these. Keep a trailing comma after every `@gg-web-engine/*` line (i.e.
 never let one be the last dependency) - the release script's version bump matches `"...": "x.y.z",`
@@ -384,9 +384,10 @@ webpack asset rather than reaching for the CDN/`devServer.static` machinery abov
 3. `import atlasUrl from './assets/character-atlas.png';` in `index.ts` - webpack resolves this to a
    content-hashed URL string at build time (e.g. `1cb559558c4f56d7df06.png`), and both `npm start`
    and `npm run build` serve/emit it correctly with no further config. Hand that URL to the
-   engine's texture loader (`world.visualScene.factory.loadTexture(atlasUrl, { filter: 'nearest' })`
-   in 2D, `world.visualScene.loader.loadTexture(url)` in 3D) exactly as if it were served from a
-   real path.
+   world's loader, `world.loader.loadTexture(atlasUrl, { filter: 'nearest' })` (2D and 3D alike),
+   exactly as if it were served from a real path. It caches the texture per world and frees it
+   with the world; the visual factory's or visual loader's own `loadTexture` does neither (pixi's
+   goes through its page-global `Assets` cache).
 
 This is a different mechanism from the shared-CDN-asset workflow above on purpose: a CDN-synced
 asset must stay a stable, absolute, hand-typed URL (deploy-time, not build-time), while an
@@ -623,9 +624,9 @@ independently:
 
 - `"ignoreDeprecations": "6.0"` — TypeScript 6 hard-errors (`TS5107`) on `"moduleResolution": "node"`
   (every example uses this), not just warns. Same escape hatch `tsconfig.base.json` already uses.
-  Switching to `"moduleResolution": "bundler"` is not a safe alternative for an ammo-based example:
-  it breaks resolving `@gg-web-engine/ammo`'s extensionless `./ammo.js/ammo` relative import in its
-  shipped `.d.ts`.
+  `"moduleResolution": "bundler"` is the way off it before TypeScript 7 drops `"node"`: it works
+  for every adapter, Ammo included (bundler resolution allows the extensionless `./ammo.js/ammo`
+  import in its shipped `.d.ts`, which sits next to `ammo.js`); `3d/fly-city` already uses it.
 - **TypeScript 6 defaults the whole `strict` family (`strictNullChecks`, `noImplicitAny`,
   `strictFunctionTypes`, ...) to `true` when a tsconfig doesn't set `"strict"` or the individual
   flags at all** — a genuine default-value change, not new-syntax deprecation, and easy to
@@ -715,8 +716,7 @@ AndyGura/gg-web-engine/templates/<name> my-game` (`3d-character`, `2d-platformer
 `multiplayer-cars`, listed in `templates/README.md`). They differ from examples on purpose:
 
 - **Vite + TypeScript, not webpack**: scripts `dev`/`build` (`tsc --noEmit && vite build`)/`preview`,
-  no vite config, `tsconfig.json` with `strict: true` and `moduleResolution: "bundler"` (fine for the
-  rapier adapters; the ammo `.d.ts` caveat in the TypeScript 6 section applies to `node` resolution).
+  no vite config, `tsconfig.json` with `strict: true` and `moduleResolution: "bundler"`.
 - **One physics backend, no `backends.ts`.** A template is a starting point, not a demo of backend
   switching; its README says how to swap. Not in `examples.json`, not in the gallery.
 - **No lockfile committed.** The release script (`etc/publish_new_version.sh`) rewrites each

@@ -106,7 +106,9 @@ the same `<canvas>` element passes <Api name="replaceCanvas" /> to the next `add
 in a blank copy of the element and returns it.
 
 A world can have several renderers. Each one draws the same scene through its own camera: a
-split screen, or a rear-view mirror on a second canvas.
+split screen, or a rear-view mirror on a second canvas. In 2D this doesn't work yet: only the
+renderer added last draws the world, and the others show just their background.
+{/* known-bug: with two pixi renderers only the last one draws the world. Drop the 2D sentence with the fix: https://trello.com/c/Bnk4J80o */}
 
 ## 3D
 
@@ -615,7 +617,7 @@ world.addParallaxLayer({ texture: texture(farHills), parallax: 0.25, zIndex: -2,
 world.addParallaxLayer({ texture: texture(nearHills), parallax: 0.5, zIndex: -1, offset: { x: 0, y: -2.5 } });
 ```
 
-Each renderer positions the layers for its own camera, so they look right in a split screen too.
+Each renderer positions the layers for its own camera. {/* known-bug: 2D split screen draws the world in the last renderer only. With the fix, add back that the layers look right in a split screen too: https://trello.com/c/Bnk4J80o */}
 The level JSON has matching `"ParallaxLayer"` and `"Environment"` classes.
 
 ### The 2D camera
