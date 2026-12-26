@@ -1,0 +1,316 @@
+---
+title: Worlds
+description: The root object of every game - building a 2D or 3D world from a visual scene, a physics world and an audio scene, starting it, drawing it, pausing and scaling its time, running several on one page, and disposing it.
+sidebar:
+  order: 1
+sources:
+  - packages/core/src/base/gg-world.ts
+  - packages/core/src/3d/gg-3d-world.ts
+  - packages/core/src/2d/gg-2d-world.ts
+  - packages/core/src/base/clock
+  - packages/core/src/base/entities/i-renderer.entity.ts
+  - packages/core/src/base/components/rendering/i-renderer.component.ts
+  - packages/core/src/base/components/rendering/canvas-reuse.ts
+  - packages/core/src/base/setup-errors.ts
+verified: 35a1eee7
+---
+import Api from '../../../../components/guides/Api.astro';
+import ApiCards from '../../../../components/guides/ApiCards.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+A world is the root object of a game. It owns a clock, the entities that live in it, the keyboard
+and gamepad input, a loader for assets and levels, and up to three scenes that do the real work:
+a visual scene that draws, a physics world that simulates, and an audio scene that plays sound.
+Each scene comes from an adapter package; the world ties them together and drives them every
+frame.
+
+<Api name="Gg3dWorld" /> and <Api name="Gg2dWorld" /> are the two worlds you create. Both extend
+<Api name="GgWorld" />, which holds everything this page describes unless a section says otherwise.
+
+## Building a world
+
+Pass one scene per role. Every scene must have the world's dimension: three.js and Rapier 3D or
+Ammo.js for a `Gg3dWorld`; Pixi.js and Rapier 2D or Matter.js for a `Gg2dWorld`.
+
+```ts
+import { Gg3dWorld, Pnt3, Qtrn, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld, ThreeSceneComponent } from '@gg-web-engine/three';
+import { Rapier3dGgWorld, Rapier3dWorldComponent } from '@gg-web-engine/rapier3d';
+import { WebAudioGgWorld3D, WebAudioScene3dComponent } from '@gg-web-engine/audio';
+
+// ---cut---
+const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld, WebAudioGgWorld3D> = new Gg3dWorld({
+  visualScene: new ThreeSceneComponent(),
+  physicsWorld: new Rapier3dWorldComponent(),
+  audioScene: new WebAudioScene3dComponent(), // optional
+});
+await world.init(); // loads Rapier's WebAssembly and prepares every scene
+
+const renderer = world.addRenderer(
+  world.visualScene.factory.createPerspectiveCamera(),
+  document.getElementById('gg') as HTMLCanvasElement,
+);
+renderer.position = { x: 12, y: -12, z: 8 }; // 3D is Z-up
+renderer.rotation = Qtrn.lookAt(renderer.position, Pnt3.O);
+
+world.addPrimitiveRigidBody({
+  shape: { shape: 'BOX', dimensions: { x: 10, y: 10, z: 1 } },
+  body: { bodyType: 'static' },
+});
+world.start();
+```
+
+TypeScript rejects a 2D scene in a `Gg3dWorld`, and so does the constructor at runtime, with a
+message naming the packages the world needs and the world class the scene belongs in.
+
+Any scene can be left out. A world without a physics world is a model viewer or a HUD; one without
+a visual scene simulates without drawing. `world.visualScene`, `physicsWorld` and `audioScene` are
+then `null`, and helpers such as `addPrimitiveRigidBody` build only the half they can.
+
+The constructor also takes these options:
+
+| Option | Default | What it does |
+|---|---|---|
+| `maxTickDelta` | `250` | The longest tick, in ms, see [Clocks](#clocks). `0` disables the cap. |
+| `pauseWhenHidden` | `false` | Pauses the world while the browser tab is hidden and resumes it when shown, unless your code paused it first. |
+| `fixedPhysicsStep` | unset | Steps physics in constant steps of this many ms instead of once per tick, see [Physics](/learn/building/physics/). |
+| `maxPhysicsStepsPerTick` | `8` | With `fixedPhysicsStep`, the most steps one tick runs; the time left over is dropped. |
+| `frame` (3D only) | identity | Where the world's origin sits in a larger global space, for open worlds simulated in sections. |
+
+## init, then start
+
+<Api name="GgWorld.init" label="world.init()" /> initializes the scenes in parallel (Rapier and
+Ammo.js load their WebAssembly here) and connects the world clock to the tick loop. Await it before
+using anything a scene provides: factories, `addRenderer`, the loader. An adapter used too early
+throws an error that names the fix. Calling `init()` again returns the same promise, a failed one can
+be retried, and `world.isInitialized` turns `true` once it has resolved.
+
+Then put the content in place - renderers, a level, controllers - and call
+<Api name="GgWorld.start" label="world.start()" />. It starts the world clock, and from the next
+frame on every tick runs the entities and the physics step (see
+[Entities and the tick loop](/learn/concepts/entities-and-tick-loop/)). `start()` before `init()`
+logs a warning; nothing ticks until `init()` has finished.
+
+A loading screen fits between the two, see [Screens and UI](/learn/building/screens-and-ui/).
+
+## Typed worlds
+
+`Gg3dWorld` and `Gg2dWorld` are generic over the classes their adapters supply. Left untyped,
+`world.visualScene` is the interface `IVisualScene3dComponent | null`, enough for engine calls but
+not for anything adapter-specific. Each adapter exports its own world type, and core combines them,
+visual first, then physics, then (optionally) audio:
+
+| Package | World type |
+|---|---|
+| `@gg-web-engine/three` / `pixi` | `ThreeGgWorld` / `PixiGgWorld` |
+| `@gg-web-engine/rapier3d` / `ammo` | `Rapier3dGgWorld` / `AmmoGgWorld` |
+| `@gg-web-engine/rapier2d` / `matter` | `Rapier2dGgWorld` / `MatterGgWorld` |
+| `@gg-web-engine/audio` | `WebAudioGgWorld3D` / `WebAudioGgWorld2D` |
+
+`TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>` (or <Api name="TypedGg2dWorld" />) makes every
+scene its adapter's own class, never `null`, all the way down to the bodies and meshes its entities
+hold. Code meant to work with any physics engine takes a single adapter's type instead: a function
+of `world: ThreeGgWorld` accepts a three.js world on Rapier, Ammo.js or no physics at all.
+
+When the physics engine is chosen at runtime there is no adapter type to name.
+<Api name="Gg3dWorldWithPhysics" /> types `physicsWorld` as the generic interface, never `null`:
+
+```ts
+import { Gg3dWorld, Gg3dWorldWithPhysics, IPhysicsWorld3dComponent } from '@gg-web-engine/core';
+import { ThreeGgWorld, ThreeSceneComponent } from '@gg-web-engine/three';
+
+// ---cut---
+async function createPhysicsWorld(): Promise<IPhysicsWorld3dComponent> {
+  return new URLSearchParams(location.search).get('physics') === 'ammo'
+    ? new (await import('@gg-web-engine/ammo')).AmmoWorldComponent()
+    : new (await import('@gg-web-engine/rapier3d')).Rapier3dWorldComponent();
+}
+
+const world: Gg3dWorldWithPhysics<ThreeGgWorld> = new Gg3dWorld({
+  visualScene: new ThreeSceneComponent(),
+  physicsWorld: await createPhysicsWorld(),
+});
+```
+
+How these types reach the native library objects is covered in
+[Components and backends](/learn/concepts/components-and-backends/#typed-worlds-and-native-types).
+
+## Renderers and cameras
+
+<Api name="Gg3dWorld.addRenderer" label="world.addRenderer(camera, canvas, options)" /> creates a
+renderer drawing the scene through `camera` onto `canvas`, wraps it in a
+<Api name="Renderer3dEntity" /> and adds it to the world. The entity's `position` and `rotation`
+are the camera's, so you move the camera through it. It draws once per world tick, at
+`TickOrder.RENDERING`, after everything else has moved.
+
+The options (<Api name="RendererOptions" />, plus the adapter's own, such as three.js's
+`WebGLRendererParameters`) set:
+
+- `size`: `'fullscreen'` (the default) follows the page's visible area; a `Point2` fixes the size in
+  CSS pixels; a function maps the page size to a size; an observable drives it from your code.
+- `forceResolution`: render pixels per CSS pixel, the device's by default. An observable changes it
+  live, for a quality setting.
+- `background`, `transparent`, `antialias`, and `redrawWhenPaused` (on by default: a paused world's
+  canvas is redrawn after a resize instead of going blank).
+
+A world can have several renderers, each with its own camera and canvas. `world.renderers` lists
+them. A top-down minimap next to the main view:
+
+```ts
+import { Gg3dWorld, Pnt3, Qtrn, Renderer3dEntity } from '@gg-web-engine/core';
+
+declare const world: Gg3dWorld;
+declare const renderer: Renderer3dEntity;
+// ---cut---
+const minimap = world.addRenderer(
+  world.visualScene!.factory.createPerspectiveCamera({ fov: 40 }),
+  document.getElementById('minimap') as HTMLCanvasElement,
+  { size: { x: 200, y: 200 }, background: 0x10141c },
+);
+minimap.position = { x: 0, y: 0, z: 80 };
+// looking straight down, +Y at the top of the map
+minimap.rotation = Qtrn.lookAt(minimap.position, Pnt3.O, Pnt3.Y);
+// with one renderer the audio listener follows its camera; with two, pick one
+world.audioScene?.setActiveListener(renderer.camera);
+```
+
+In 2D the camera comes from `world.visualScene.factory.createCamera()`; its `position` is the world
+point at the center of the canvas, and `camera.zoom` scales the view. Ready-made controllers move a
+camera for you: <Api name="OrbitCameraController" />, <Api name="FreeCameraController" />, and the
+character controllers (see [Characters](/learn/building/characters/)). The rest of rendering - lights,
+sky, materials, render layers - is in [Rendering](/learn/building/rendering/).
+
+## Clocks
+
+Time comes from a tree of clocks, all in milliseconds:
+
+- <Api name="GgGlobalClock" /> is the root: one per page, ticking once per `requestAnimationFrame`
+  for as long as the page runs. It never pauses.
+- `world.worldClock` (a <Api name="PausableClock" />) follows it. It is created stopped and
+  `world.start()` starts it. Every entity tick, physics step and rendered frame of the world comes
+  from it.
+- <Api name="GgWorld.createClock" label="world.createClock(autoStart)" /> makes clocks that follow
+  the world clock, for your own timers.
+
+### Pausing, slow motion and stepping
+
+`world.pauseWorld()` stops the world clock: no entity ticks, no physics, no rendering, and the audio
+scene is paused too. `world.resumeWorld()` continues from the same instant. `world.isPaused`,
+`world.isRunning` and `world.paused$` report the state, and `world.worldTime` is the clock's time
+in ms since `start()`. Pausing doesn't switch off input: the keyboard still reports keys, so a key
+can resume the game.
+
+`worldClock.timeScale` multiplies every tick's delta: `0.25` is slow motion for physics, animation
+and particles alike. Setting it to `0` pauses the world, and setting a non-zero value again resumes
+that pause (not one made with `pauseWorld()`).
+
+`worldClock.maxTickDelta` (the `maxTickDelta` option, 250 ms by default) caps any single tick, so a
+tab coming back from the background doesn't hand physics one giant step. The cut time is dropped,
+not carried over: `worldTime` falls behind wall-clock time each time it applies.
+`worldClock.tickRateLimit` allows at most that many ticks per second (`0`, the default, means no
+limit).
+
+`worldClock.step(ms)` runs exactly one tick of `ms` while the world is paused, for watching physics
+frame by frame. The dev console does the same with `timescale 0`, then `step 16`, then
+`timescale 1` (see [Dev tools](/learn/shipping/dev-tools/)).
+
+```ts
+import { Gg3dWorld } from '@gg-web-engine/core';
+
+declare const world: Gg3dWorld;
+declare function spawnEnemy(): void;
+// ---cut---
+// P pauses and resumes, T toggles slow motion
+world.keyboardInput.bind('KeyP').subscribe(down => {
+  if (down) world.isPaused ? world.resumeWorld() : world.pauseWorld();
+});
+world.keyboardInput.bind('KeyT').subscribe(down => {
+  if (down) world.worldClock.timeScale = world.worldClock.timeScale === 1 ? 0.25 : 1;
+});
+
+// spawns twice per second of game time: stops while the game is paused, slows down with it
+const spawnClock = world.createClock(true);
+spawnClock.tickRateLimit = 2;
+spawnClock.tick$.subscribe(() => spawnEnemy());
+// when the spawner is no longer needed
+spawnClock.dispose();
+```
+
+A clock from `createClock` ticks only on world ticks, so it pauses with the world, follows its time
+scale and advances on `step`; it has a pause, time scale and rate limit of its own on top. Prefer it
+over `setInterval` for anything that belongs to the game.
+
+`world.visibility$` reports every change of the tab's visibility (`true` = visible), whether or not
+`pauseWhenHidden` is on, for muting audio or pausing network updates yourself.
+
+## Several worlds on one page
+
+Worlds are independent. Each has its own clock, entities and names, physics, asset cache, input and
+audio scene, so pausing one leaves the others running. All world clocks follow the global clock, so
+every world ticks in the same animation frame.
+
+The common case is a 2D interface over a 3D game: a `Gg2dWorld` without physics, drawing with a
+transparent renderer on a second canvas stacked over the game's.
+
+```ts
+import { Gg2dWorld, Gg3dWorld } from '@gg-web-engine/core';
+import { PixiGgWorld, PixiSceneComponent } from '@gg-web-engine/pixi';
+
+declare const game: Gg3dWorld;
+// ---cut---
+// one world unit per screen pixel, (0, 0) at the canvas' top-left corner
+const hud: PixiGgWorld = new Gg2dWorld({ visualScene: new PixiSceneComponent({ pixelsPerMeter: 1 }) });
+hud.name = 'hud';
+await hud.init();
+const hudCamera = hud.visualScene.factory.createCamera();
+hudCamera.origin = 'top-left';
+hud.addRenderer(hudCamera, document.getElementById('hud') as HTMLCanvasElement, { transparent: true });
+hud.start();
+
+game.pauseWorld(); // the HUD keeps running: a pause menu can live in it
+```
+
+Things to keep in mind:
+
+- Each world's `keyboardInput` listens to the whole page, so both worlds see every key. Set
+  `world.inputEnabled = false` on the one that shouldn't react; `ScreenManager` does it for covered
+  screens (see [Screens and UI](/learn/building/screens-and-ui/)).
+- An entity lives in one world. Adding an entity that is in another world logs a warning and does
+  nothing.
+- Each world loads its assets into its own cache: two worlds showing the same model each fetch and
+  decode it.
+- Name your worlds. The dev console lists them with `worlds` and runs world commands on the one
+  selected with `world NAME`; `GgWorld.documentWorlds` lists them in code.
+
+## Disposing a world
+
+<Api name="GgWorld.dispose" label="world.dispose()" /> releases everything the world holds, in order:
+it stops the clock and the input, removes and disposes every entity, frees the loader's cached
+assets, then disposes the physics world, the visual scene and the audio scene. A step that throws
+doesn't stop the ones after it; the first error is rethrown at the end. `world.disposed$` emits
+once it is done.
+
+Disposing a renderer releases its canvas's WebGL context, and browsers allow only about 16 of those
+per page. A released canvas can't host another renderer: `addRenderer` throws for it. An app that
+keeps one `<canvas>` in its layout for world after world passes it through
+<Api name="replaceCanvas" />, which puts a blank copy in its place:
+
+```ts
+import { Gg3dWorld, replaceCanvas } from '@gg-web-engine/core';
+
+declare const world: Gg3dWorld;
+declare const nextWorld: Gg3dWorld;
+// ---cut---
+world.dispose();
+const canvas = replaceCanvas(document.getElementById('gg') as HTMLCanvasElement);
+nextWorld.addRenderer(nextWorld.visualScene!.factory.createPerspectiveCamera(), canvas);
+```
+
+<Aside>
+In a component framework, create the world in the mount hook (`useEffect`, `ngOnInit`, `onMounted`)
+once the canvas element exists, and call `world.dispose()` in the matching teardown.
+</Aside>
+
+## Related API
+
+<ApiCards names={['Gg3dWorld', 'Gg2dWorld', 'GgWorld', 'TypedGg3dWorld', 'Gg3dWorldWithPhysics', 'PausableClock', 'GgWorld.createClock', 'replaceCanvas']} />

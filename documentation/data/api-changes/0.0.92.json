@@ -1,0 +1,523 @@
+{
+ "version": "0.0.92",
+ "previous": "0.0.91",
+ "added": [
+  {
+   "key": "audio:WebAudioScene2dComponent.endUpdateHold",
+   "pkg": "audio",
+   "name": "WebAudioScene2dComponent.endUpdateHold",
+   "kind": "method",
+   "member": true,
+   "from": "WebAudioSceneComponentBase"
+  },
+  {
+   "key": "audio:WebAudioScene2dComponent.holdUntilUpdate",
+   "pkg": "audio",
+   "name": "WebAudioScene2dComponent.holdUntilUpdate",
+   "kind": "method",
+   "member": true,
+   "from": "WebAudioSceneComponentBase"
+  },
+  {
+   "key": "audio:WebAudioScene3dComponent.endUpdateHold",
+   "pkg": "audio",
+   "name": "WebAudioScene3dComponent.endUpdateHold",
+   "kind": "method",
+   "member": true,
+   "from": "WebAudioSceneComponentBase"
+  },
+  {
+   "key": "audio:WebAudioScene3dComponent.holdUntilUpdate",
+   "pkg": "audio",
+   "name": "WebAudioScene3dComponent.holdUntilUpdate",
+   "kind": "method",
+   "member": true,
+   "from": "WebAudioSceneComponentBase"
+  },
+  {
+   "key": "audio:WebAudioSceneComponentBase.endUpdateHold",
+   "pkg": "audio",
+   "name": "WebAudioSceneComponentBase.endUpdateHold",
+   "kind": "method",
+   "member": true,
+   "from": "WebAudioSceneComponentBase"
+  },
+  {
+   "key": "audio:WebAudioSceneComponentBase.holdUntilUpdate",
+   "pkg": "audio",
+   "name": "WebAudioSceneComponentBase.holdUntilUpdate",
+   "kind": "method",
+   "member": true,
+   "from": "WebAudioSceneComponentBase"
+  },
+  {
+   "key": "audio:WebAudioSource2dComponent.spatialWrite",
+   "pkg": "audio",
+   "name": "WebAudioSource2dComponent.spatialWrite",
+   "kind": "method",
+   "member": true,
+   "from": "WebAudioSourceComponentBase"
+  },
+  {
+   "key": "audio:WebAudioSource3dComponent.spatialWrite",
+   "pkg": "audio",
+   "name": "WebAudioSource3dComponent.spatialWrite",
+   "kind": "method",
+   "member": true,
+   "from": "WebAudioSourceComponentBase"
+  },
+  {
+   "key": "audio:WebAudioSourceComponentBase.spatialWrite",
+   "pkg": "audio",
+   "name": "WebAudioSourceComponentBase.spatialWrite",
+   "kind": "method",
+   "member": true,
+   "from": "WebAudioSourceComponentBase"
+  },
+  {
+   "key": "core:Backdrop3dEntity.createCamera",
+   "pkg": "core",
+   "name": "Backdrop3dEntity.createCamera",
+   "kind": "method",
+   "member": true,
+   "from": "Backdrop3dEntity"
+  },
+  {
+   "key": "core:Gg2dLevelLoader.fetchStallTimeout",
+   "pkg": "core",
+   "name": "Gg2dLevelLoader.fetchStallTimeout",
+   "kind": "property",
+   "member": true,
+   "from": "LevelLoader"
+  },
+  {
+   "key": "core:Gg2dLevelLoader.fetchFile",
+   "pkg": "core",
+   "name": "Gg2dLevelLoader.fetchFile",
+   "kind": "method",
+   "member": true,
+   "from": "LevelLoader"
+  },
+  {
+   "key": "core:Gg2dLoader.fetchStallTimeout",
+   "pkg": "core",
+   "name": "Gg2dLoader.fetchStallTimeout",
+   "kind": "property",
+   "member": true,
+   "from": "Gg2dLevelLoader"
+  },
+  {
+   "key": "core:Gg2dLoader.fetchFile",
+   "pkg": "core",
+   "name": "Gg2dLoader.fetchFile",
+   "kind": "method",
+   "member": true,
+   "from": "Gg2dLevelLoader"
+  },
+  {
+   "key": "core:Gg3dLevelLoader.fetchStallTimeout",
+   "pkg": "core",
+   "name": "Gg3dLevelLoader.fetchStallTimeout",
+   "kind": "property",
+   "member": true,
+   "from": "LevelLoader"
+  },
+  {
+   "key": "core:Gg3dLevelLoader.fetchFile",
+   "pkg": "core",
+   "name": "Gg3dLevelLoader.fetchFile",
+   "kind": "method",
+   "member": true,
+   "from": "LevelLoader"
+  },
+  {
+   "key": "core:Gg3dLoader.fetchStallTimeout",
+   "pkg": "core",
+   "name": "Gg3dLoader.fetchStallTimeout",
+   "kind": "property",
+   "member": true,
+   "from": "Gg3dLevelLoader"
+  },
+  {
+   "key": "core:Gg3dLoader.fetchFile",
+   "pkg": "core",
+   "name": "Gg3dLoader.fetchFile",
+   "kind": "method",
+   "member": true,
+   "from": "Gg3dLevelLoader"
+  },
+  {
+   "key": "core:HttpStatusError",
+   "pkg": "core",
+   "name": "HttpStatusError",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:IRenderer3dComponent.drawBackdrops",
+   "pkg": "core",
+   "name": "IRenderer3dComponent.drawBackdrops",
+   "kind": "accessor",
+   "member": true,
+   "from": "IRenderer3dComponent"
+  },
+  {
+   "key": "core:IRenderer3dComponent.backdropsToDraw",
+   "pkg": "core",
+   "name": "IRenderer3dComponent.backdropsToDraw",
+   "kind": "method",
+   "member": true,
+   "from": "IRenderer3dComponent"
+  },
+  {
+   "key": "core:IRenderer3dComponent.onDrawBackdropsChanged",
+   "pkg": "core",
+   "name": "IRenderer3dComponent.onDrawBackdropsChanged",
+   "kind": "method",
+   "member": true,
+   "from": "IRenderer3dComponent"
+  },
+  {
+   "key": "core:LevelLoader.fetchStallTimeout",
+   "pkg": "core",
+   "name": "LevelLoader.fetchStallTimeout",
+   "kind": "property",
+   "member": true,
+   "from": "LevelLoader"
+  },
+  {
+   "key": "core:LevelLoader.fetchFile",
+   "pkg": "core",
+   "name": "LevelLoader.fetchFile",
+   "kind": "method",
+   "member": true,
+   "from": "LevelLoader"
+  },
+  {
+   "key": "core:MapGraph3dEntity.chunkLoadFailed$",
+   "pkg": "core",
+   "name": "MapGraph3dEntity.chunkLoadFailed$",
+   "kind": "accessor",
+   "member": true,
+   "from": "MapGraph3dEntity"
+  },
+  {
+   "key": "core:MapGraph3dEntity.retryingChunks",
+   "pkg": "core",
+   "name": "MapGraph3dEntity.retryingChunks",
+   "kind": "accessor",
+   "member": true,
+   "from": "MapGraph3dEntity"
+  },
+  {
+   "key": "core:Renderer3dEntity.drawBackdrops",
+   "pkg": "core",
+   "name": "Renderer3dEntity.drawBackdrops",
+   "kind": "accessor",
+   "member": true,
+   "from": "Renderer3dEntity"
+  },
+  {
+   "key": "core:IAudioScene2dComponent.holdUntilUpdate",
+   "pkg": "core",
+   "name": "IAudioScene2dComponent.holdUntilUpdate",
+   "kind": "method",
+   "member": true,
+   "from": "IAudioSceneComponent"
+  },
+  {
+   "key": "core:IAudioScene3dComponent.holdUntilUpdate",
+   "pkg": "core",
+   "name": "IAudioScene3dComponent.holdUntilUpdate",
+   "kind": "method",
+   "member": true,
+   "from": "IAudioSceneComponent"
+  },
+  {
+   "key": "core:IAudioSceneComponent.holdUntilUpdate",
+   "pkg": "core",
+   "name": "IAudioSceneComponent.holdUntilUpdate",
+   "kind": "method",
+   "member": true,
+   "from": "IAudioSceneComponent"
+  },
+  {
+   "key": "core:MapGraph3DSettings.maxRetryDelay",
+   "pkg": "core",
+   "name": "MapGraph3DSettings.maxRetryDelay",
+   "kind": "property",
+   "member": true,
+   "from": "MapGraph3DSettings"
+  },
+  {
+   "key": "core:MapGraph3DSettings.retryDelay",
+   "pkg": "core",
+   "name": "MapGraph3DSettings.retryDelay",
+   "kind": "property",
+   "member": true,
+   "from": "MapGraph3DSettings"
+  },
+  {
+   "key": "core:MapGraph3DSettings.retryNetworkFailures",
+   "pkg": "core",
+   "name": "MapGraph3DSettings.retryNetworkFailures",
+   "kind": "property",
+   "member": true,
+   "from": "MapGraph3DSettings"
+  },
+  {
+   "key": "core:Gg3dMapGraphEntityOptions.maxRetryDelay",
+   "pkg": "core",
+   "name": "Gg3dMapGraphEntityOptions.maxRetryDelay",
+   "kind": "property",
+   "member": true,
+   "from": "Gg3dMapGraphEntityOptions"
+  },
+  {
+   "key": "core:Gg3dMapGraphEntityOptions.retryDelay",
+   "pkg": "core",
+   "name": "Gg3dMapGraphEntityOptions.retryDelay",
+   "kind": "property",
+   "member": true,
+   "from": "Gg3dMapGraphEntityOptions"
+  },
+  {
+   "key": "core:Gg3dMapGraphEntityOptions.retryNetworkFailures",
+   "pkg": "core",
+   "name": "Gg3dMapGraphEntityOptions.retryNetworkFailures",
+   "kind": "property",
+   "member": true,
+   "from": "Gg3dMapGraphEntityOptions"
+  },
+  {
+   "key": "core:MapGraphChunkLoadFailure",
+   "pkg": "core",
+   "name": "MapGraphChunkLoadFailure",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:Renderer3dOptions",
+   "pkg": "core",
+   "name": "Renderer3dOptions",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:DEFAULT_FETCH_STALL_TIMEOUT",
+   "pkg": "core",
+   "name": "DEFAULT_FETCH_STALL_TIMEOUT",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:isTransientLoadError",
+   "pkg": "core",
+   "name": "isTransientLoadError",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "three:ThreeComposerRendererComponent.drawBackdrops",
+   "pkg": "three",
+   "name": "ThreeComposerRendererComponent.drawBackdrops",
+   "kind": "accessor",
+   "member": true,
+   "from": "ThreeRendererComponent"
+  },
+  {
+   "key": "three:ThreeComposerRendererComponent.backdropCamera",
+   "pkg": "three",
+   "name": "ThreeComposerRendererComponent.backdropCamera",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeRendererComponent"
+  },
+  {
+   "key": "three:ThreeComposerRendererComponent.backdropsToDraw",
+   "pkg": "three",
+   "name": "ThreeComposerRendererComponent.backdropsToDraw",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeRendererComponent"
+  },
+  {
+   "key": "three:ThreeComposerRendererComponent.onDrawBackdropsChanged",
+   "pkg": "three",
+   "name": "ThreeComposerRendererComponent.onDrawBackdropsChanged",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeRendererComponent"
+  },
+  {
+   "key": "three:ThreeRendererComponent.drawBackdrops",
+   "pkg": "three",
+   "name": "ThreeRendererComponent.drawBackdrops",
+   "kind": "accessor",
+   "member": true,
+   "from": "IRenderer3dComponent"
+  },
+  {
+   "key": "three:ThreeRendererComponent.backdropCamera",
+   "pkg": "three",
+   "name": "ThreeRendererComponent.backdropCamera",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeRendererComponent"
+  },
+  {
+   "key": "three:ThreeRendererComponent.backdropsToDraw",
+   "pkg": "three",
+   "name": "ThreeRendererComponent.backdropsToDraw",
+   "kind": "method",
+   "member": true,
+   "from": "IRenderer3dComponent"
+  },
+  {
+   "key": "three:ThreeRendererComponent.onDrawBackdropsChanged",
+   "pkg": "three",
+   "name": "ThreeRendererComponent.onDrawBackdropsChanged",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeRendererComponent"
+  },
+  {
+   "key": "three:MeshoptDecoderLike",
+   "pkg": "three",
+   "name": "MeshoptDecoderLike",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "three:lazyMeshoptDecoder",
+   "pkg": "three",
+   "name": "lazyMeshoptDecoder",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  }
+ ],
+ "removed": [
+  {
+   "key": "core:Backdrop3dEntity.camera",
+   "pkg": "core",
+   "name": "Backdrop3dEntity.camera",
+   "kind": "property",
+   "member": true,
+   "from": "Backdrop3dEntity"
+  }
+ ],
+ "changed": [
+  {
+   "key": "core:Backdrop3dEntity.poseCameraFor",
+   "pkg": "core",
+   "name": "Backdrop3dEntity.poseCameraFor",
+   "kind": "method",
+   "member": true,
+   "from": "Backdrop3dEntity"
+  },
+  {
+   "key": "core:Gg3dWorld.addRenderer",
+   "pkg": "core",
+   "name": "Gg3dWorld.addRenderer",
+   "kind": "method",
+   "member": true,
+   "from": "Gg3dWorld"
+  },
+  {
+   "key": "core:IRenderer3dComponent.constructor",
+   "pkg": "core",
+   "name": "IRenderer3dComponent.constructor",
+   "kind": "constructor",
+   "member": true,
+   "from": "IRenderer3dComponent"
+  },
+  {
+   "key": "core:IRenderer3dComponent.rendererOptions",
+   "pkg": "core",
+   "name": "IRenderer3dComponent.rendererOptions",
+   "kind": "property",
+   "member": true,
+   "from": "IRenderer3dComponent"
+  },
+  {
+   "key": "core:IVisualScene3dComponent.createRenderer",
+   "pkg": "core",
+   "name": "IVisualScene3dComponent.createRenderer",
+   "kind": "method",
+   "member": true,
+   "from": "IVisualScene3dComponent"
+  },
+  {
+   "key": "core:VERSION",
+   "pkg": "core",
+   "name": "VERSION",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:fetchWithProgress",
+   "pkg": "core",
+   "name": "fetchWithProgress",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "three:ThreeComposerRendererComponent.constructor",
+   "pkg": "three",
+   "name": "ThreeComposerRendererComponent.constructor",
+   "kind": "constructor",
+   "member": true,
+   "from": "ThreeComposerRendererComponent"
+  },
+  {
+   "key": "three:ThreeRendererComponent.constructor",
+   "pkg": "three",
+   "name": "ThreeRendererComponent.constructor",
+   "kind": "constructor",
+   "member": true,
+   "from": "ThreeRendererComponent"
+  },
+  {
+   "key": "three:ThreeRendererComponent.poseBackdropCamera",
+   "pkg": "three",
+   "name": "ThreeRendererComponent.poseBackdropCamera",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeRendererComponent"
+  },
+  {
+   "key": "three:ThreeSceneComponent.createComposerRenderer",
+   "pkg": "three",
+   "name": "ThreeSceneComponent.createComposerRenderer",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeSceneComponent"
+  },
+  {
+   "key": "three:ThreeSceneComponent.createRenderer",
+   "pkg": "three",
+   "name": "ThreeSceneComponent.createRenderer",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeSceneComponent"
+  }
+ ],
+ "moved": [],
+ "counts": {
+  "added": 50,
+  "removed": 1,
+  "changed": 12,
+  "moved": 0,
+  "newSymbols": 7,
+  "newMembers": 43
+ }
+}

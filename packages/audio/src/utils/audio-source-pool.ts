@@ -12,7 +12,7 @@ interface Voice<D, R> {
 }
 
 /**
- * A fixed-size pool of reusable {@link IAudioSourceComponent} "voices" for high-frequency
+ * A fixed-size pool of reusable `IAudioSourceComponent` "voices" for high-frequency
  * transient sounds (a debris field, a crowd of impacts). What's actually bounded/reused here is
  * each voice's own gain/panner node chain, not the underlying `AudioBufferSourceNode` (which the
  * Web Audio spec only allows starting once per instance regardless - `IAudioSourceComponent.
@@ -28,6 +28,12 @@ interface Voice<D, R> {
 export class AudioSourcePool<D, R> {
   private readonly voices: Voice<D, R>[] = [];
 
+  /**
+   * @param scene - the audio scene whose factory creates the voices
+   * @param descriptor - settings every voice is created with; `loop` and `autoplay` are forced off
+   * @param size - most voices the pool ever creates; once all are busy, the least recently started
+   * one is stolen
+   */
   constructor(
     private readonly scene: IAudioSceneComponent<D, R>,
     private readonly descriptor: AudioSourceDescriptor<unknown>,
@@ -74,6 +80,10 @@ export class AudioSourcePool<D, R> {
     currentVoice.source.play();
   }
 
+  /**
+   * Disposes every voice the pool created (cutting off what they are playing) and empties it; a
+   * later `play()` creates new voices.
+   */
   public dispose(): void {
     for (const voice of this.voices) {
       voice.source.dispose();

@@ -34,6 +34,13 @@ export class ThreeLightComponent
   extends ThreeDisplayObjectComponent
   implements ILight3dComponent<ThreeVisualTypeDocRepo>
 {
+  /**
+   * Builds the three.js light `descriptor.type` names and wraps it. Fields the descriptor leaves out
+   * take these values: `color` white, `intensity` 1, `groundColor` `0x444444` (hemisphere),
+   * `distance` 0 (no range limit), `decay` 2 (point and spot), `angle` `PI / 3` and `penumbra` 0
+   * (spot). Shadow options apply to directional, point and spot lights.
+   * @throws Error for a `type` three.js has no light for.
+   */
   static create(descriptor: Light3dDescriptor): ThreeLightComponent {
     let light: Light;
     switch (descriptor.type) {
@@ -77,6 +84,13 @@ export class ThreeLightComponent
   public readonly lightType: Light3dType;
   private readonly shadowOpts: Light3dShadowOpts | undefined;
 
+  /**
+   * Wraps an existing light; `create` builds one from a descriptor instead.
+   * @param nativeLight - the underlying three.js light, also `nativeMesh`. It is moved to the
+   * origin; a directional or spot light gets its `target` as a child one unit along local `-Z`.
+   * @param descriptor - the light's type, kept as `lightType`, and its shadow options, applied to
+   * `nativeLight.shadow` when the light has one.
+   */
   constructor(
     public readonly nativeLight: Light,
     descriptor: Light3dDescriptor,

@@ -99,6 +99,12 @@ function aspectForCanvas(camera: PerspectiveCamera, canvasAspect: number): numbe
  * `WebGLRenderer.render` of the world scene with its own sky.
  */
 export class ThreeRendererComponent extends IRenderer3dComponent<ThreeVisualTypeDocRepo> {
+  /**
+   * The underlying three.js `WebGLRenderer`, built on `canvas` (or a canvas of its own when none is
+   * given) from the renderer options: `transparent` becomes `alpha`, `background` the clear color,
+   * and any `WebGLRendererParameters` given with them are passed through. Shadow maps are on, of
+   * type `PCFSoftShadowMap`. `dispose()` force-loses its WebGL context.
+   */
   public readonly nativeRenderer: WebGLRenderer;
   protected world: ThreeGgWorld | null = null;
 
@@ -141,6 +147,11 @@ export class ThreeRendererComponent extends IRenderer3dComponent<ThreeVisualType
     this.nativeRenderer.setPixelRatio(this.initialResolution);
   }
 
+  /**
+   * Joins the scene's `renderers` (so `ThreeLoader.prepare` and sky bakes reach this renderer's
+   * context), starts drawing the world's backdrops when `drawBackdrops` is on, follows backdrops
+   * added to and removed from the world, and starts the physics debug view if it is active.
+   */
   addToWorld(world: ThreeGgWorld) {
     this.world = world;
     this.scene.renderers.add(this);

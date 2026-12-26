@@ -147,6 +147,12 @@ type WebAudioBus = {
  * bookkeeping instead (`VOICE_UPKEEP_INTERVAL_MS`).
  */
 export abstract class WebAudioSceneComponentBase<D, R> {
+  /**
+   * The `AudioContext` the scene's whole graph lives on: the one passed as
+   * `WebAudioSceneOptions.context`, or one the scene created (and owns, see {@link ownsContext}).
+   * An app may call `resume()` on it from its own "click to start" gesture; a context the app
+   * suspends itself (`context.suspend()`) stays suspended until the app's own `context.resume()`.
+   */
   public readonly context: AudioContext;
   private readonly share: ContextShare;
   protected readonly masterGain: GainNode;
@@ -340,6 +346,10 @@ export abstract class WebAudioSceneComponentBase<D, R> {
     this.resumeListener = null;
   }
 
+  /**
+   * Master output volume, 0-1, applied on top of every bus's volume. Default 1. Changes are ramped;
+   * reads return the value last set, not the level the ramp has reached so far.
+   */
   public get masterVolume(): number {
     return this._masterVolume;
   }
@@ -349,10 +359,15 @@ export abstract class WebAudioSceneComponentBase<D, R> {
     rampParam(this.context, this.masterGain.gain, value);
   }
 
+  /**
+   * A bus's own volume, 0-1, as last set (not the level a ramp has reached); `1` for a bus whose
+   * volume was never set. Parent buses are not included, see {@link getEffectiveBusVolume}.
+   */
   public getBusVolume(bus: string): number {
     return this.buses.get(bus)?.volume ?? 1;
   }
 
+  /** Sets a bus's own volume, 0-1, creating the bus if it doesn't exist yet; the change is ramped. */
   public setBusVolume(bus: string, volume: number): void {
     const node = this.getBus(bus);
     node.volume = volume;
@@ -435,6 +450,7 @@ export abstract class WebAudioSceneComponentBase<D, R> {
     }
   }
 
+  /** The bus `bus` feeds into, or `null` when it feeds the master gain (the default). */
   public getBusParent(bus: string): string | null {
     return this.buses.get(bus)?.parent ?? null;
   }
@@ -480,6 +496,7 @@ export abstract class WebAudioSceneComponentBase<D, R> {
     }
   }
 
+  /** The bus's reverb settings as last set, every default filled in; `null` when it has none. */
   public getBusReverb(bus: string): ResolvedAudioReverbSettings | null {
     return this.buses.get(bus)?.reverb?.settings ?? null;
   }
@@ -547,10 +564,18 @@ export abstract class WebAudioSceneComponentBase<D, R> {
     }
   }
 
+  /**
+   * The object whose pose positional sources are heard from - normally a renderer's camera, bound
+   * by `GgWorld` when exactly one renderer exists; `null` until set.
+   */
   public get activeListener(): IPositionable<D, R> | null {
     return this._activeListener;
   }
 
+  /**
+   * Sets {@link activeListener}, or clears it with `null`. The native listener (3D) or the sources'
+   * pan and distance gain (2D) follow it from the next `update()`.
+   */
   public setActiveListener(target: IPositionable<D, R> | null): void {
     this._activeListener = target;
   }
@@ -572,6 +597,7 @@ export abstract class WebAudioSceneComponentBase<D, R> {
     this.rankVoices(null);
   }
 
+  /** How many of the scene's sources are playing, and how many of those are audible or virtual. */
   public get voiceCounts(): AudioVoiceCounts {
     let virtual = 0;
     for (const voice of this.voices) {
@@ -881,6 +907,11 @@ export abstract class WebAudioSceneComponentBase<D, R> {
     return this.sources;
   }
 
+  /**
+   * Per-tick update, called by `GgWorld` after every entity's own tick, never by app code: ends a
+   * `holdUntilUpdate` hold, syncs the native listener (3D) or recomputes every living source's pan
+   * and distance gain (2D), runs the voice bookkeeping and disconnects reverbs that have faded out.
+   */
   public abstract update(elapsed: number, delta: number): void;
 
   /**

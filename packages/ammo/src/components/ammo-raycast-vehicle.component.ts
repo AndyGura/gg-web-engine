@@ -30,6 +30,10 @@ export class AmmoRaycastVehicleComponent
   extends AmmoRigidBodyComponent
   implements IRaycastVehicleComponent<AmmoPhysicsTypeDocRepo>
 {
+  /**
+   * The underlying Bullet `btRaycastVehicle`, built on the chassis's native body with `+X` as its
+   * right axis, `+Z` up and `+Y` forward; wheel rays point along `-Z`. Freed by `dispose()`.
+   */
   public readonly nativeVehicle: Ammo.btRaycastVehicle;
 
   private static _sharedVehicleTuning: Ammo.btVehicleTuning | null = null;
@@ -82,6 +86,12 @@ export class AmmoRaycastVehicleComponent
     }
   }
 
+  /**
+   * @param chassisBody - the rigid body the vehicle is built on. It shares its native body with the
+   * vehicle, so never add it to a world or dispose it on its own: the vehicle does both. Its
+   * collision groups, body type, `ccd` and `canSleep` are copied, and the vehicle's collision group
+   * setters keep it in step.
+   */
   constructor(
     protected readonly world: AmmoWorldComponent,
     public chassisBody: AmmoRigidBodyComponent,

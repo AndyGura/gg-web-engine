@@ -24,16 +24,50 @@ import { isMaterialReadable3d } from '../../components/rendering/i-material-read
 import { IFrameSwitchable } from '../../interfaces/i-frame-switchable';
 import { Frame3d } from '../../models/frame-3d';
 
+/**
+ * Settings of a `GgCarEntity`: the raycast vehicle's (`RVEntityProperties`: wheels, suspension,
+ * drive split) plus the engine, brakes, gearbox, steering lock and optional driving resistances.
+ * The wheels are built from them once; everything else is read as the car uses it, on every tick,
+ * so it can be tuned while driving.
+ */
 export type GgCarProperties = RVEntityProperties & {
+  /**
+   * Engine rpm per m/s of car speed per unit of gear ratio: the engine turns at `speed ×
+   * mpsToRpmFactor × gear ratio`. Defaults to `30 × finalDriveRatio / (π × tractionWheelRadius)`,
+   * the value the wheels' size gives.
+   */
   mpsToRpmFactor?: number;
   engine: {
+    /**
+     * Idle: the slowest the engine turns, in rpm. Engine braking is measured from it, and
+     * `engineRpm` never drops below it.
+     */
     minRpm: number;
+    /**
+     * Redline: the fastest the engine turns, in rpm. When the wheels would spin it faster, the rev
+     * limiter acts (see `overRevBrakeForce`).
+     */
     maxRpm: number;
+    /**
+     * The torque curve: engine torque (N·m) at given rpm, sorted by rpm. Smoothly (cubically)
+     * interpolated between the points; below the first and above the last it stays at that
+     * point's torque.
+     */
     torques: {
       rpm: number;
       torque: number;
     }[];
+    /**
+     * How fast the rpm can rise, per second. An engine not driving the wheels (neutral, shifting,
+     * driven wheels in the air) revs up at up to this rate with the throttle past half way; one
+     * driving them follows the wheels' rpm up no faster than this.
+     */
     maxRpmIncreasePerSecond: number;
+    /**
+     * How fast the rpm can fall, per second. An engine not driving the wheels falls towards idle at
+     * up to this rate with the throttle below half way; one driving them follows the wheels' rpm
+     * down no faster than this.
+     */
     maxRpmDecreasePerSecond: number;
     /**
      * Rev limiter. Whenever the wheels would spin the engine past `maxRpm` the throttle is cut, and
@@ -72,10 +106,23 @@ export type GgCarProperties = RVEntityProperties & {
     handbrakeForce: number;
   };
   transmission: {
+    /**
+     * Whether the gearbox shifts between forward gears by itself (see `upShifts`), checked every
+     * 50 ms of world time while the car is on the ground, in a forward gear and not shifting.
+     * Reverse, neutral and first are still selected from outside. `GgCarEntity.autoShiftEnabled`
+     * pauses it.
+     */
     isAuto: boolean;
+    /**
+     * Gear ratio of reverse (`gear` -1). Negative (e.g. `-2.33`): its sign is what makes the drive
+     * force push the car backwards.
+     */
     reverseGearRatio: number;
+    /** Ratio of each forward gear, 1st first; its length is the number of forward gears. */
     gearRatios: number[];
+    /** Share (0..1) of the engine's torque that reaches the wheels, for every gear. */
     drivelineEfficiency: number;
+    /** Ratio of the differential, multiplied onto every gear's ratio. */
     finalDriveRatio: number; // differential
     /**
      * Per forward gear, the engine rpm at which an automatic transmission shifts up out of that
@@ -102,6 +149,11 @@ export type GgCarProperties = RVEntityProperties & {
      * torque on top of `drivelineEfficiency`. Missing entries (and reverse) count as `1`.
      */
     gearEfficiencies?: number[];
+    /**
+     * Whether the brakes hold the car still at low speed: below 3 m/s, in neutral or with the
+     * throttle released, the drive force is cut and the brake pedal is pressed to at least about
+     * 30% at a standstill (less as the car speeds up). Not while shifting.
+     */
     autoHold: boolean;
   };
   /**
@@ -158,10 +210,15 @@ export type GgCarNetState = RigidBodyNetState<Point3, Point4> & {
 
 /** Input a possessing peer forwards for a `GgCarEntity` - see `INetworkInputDriven`. */
 export interface GgCarInput {
+  /** The car's `steeringFactor` (-1..1, positive turns left). */
   steeringFactor: number;
+  /** The car's `acceleration` (throttle, 0..1). */
   acceleration: number;
+  /** The car's `brake` (pedal, 0..1). */
   brake: number;
+  /** The car's `gear` (-1 reverse, 0 neutral, 1 and up forward). */
   gear: number;
+  /** The car's `handBrake`. */
   handBrake: boolean;
 }
 
@@ -200,7 +257,7 @@ const AUTO_HOLD_SPEED_THRESHOLD = 3;
  * // drive it from code, e.g. an AI driver
  * car.gear = 1;
  * car.acceleration = 1; // full throttle
- * car.steeringFactor = -0.3; // a gentle left turn
+ * car.steeringFactor = -0.3; // a gentle right turn (positive steers left)
  * car.gear$.subscribe(gear => console.log('gear', gear));
  * world.createClock(true).tick$.subscribe(() => {
  *   const kmh = car.raycastVehicle.getSpeed() * 3.6;
@@ -271,6 +328,10 @@ export class GgCarEntity<
     return cubicSplineInterpolation(currentRPM, x0, x1, y0, y1, m0, m1);
   }
 
+  /**
+   * Ratio of the current gear: `reverseGearRatio` in reverse, the forward gear's `gearRatios`
+   * entry, `0` in neutral.
+   */
   public get transmissionGearRatio(): number {
     if (this._gear == -1) {
       return this.carProperties.transmission.reverseGearRatio;
@@ -285,16 +346,28 @@ export class GgCarEntity<
     );
   }
 
+  /**
+   * The rpm the wheels would turn the engine at in the current gear: `getSpeed()` times the rpm per
+   * m/s (`mpsToRpmFactor`) times `transmissionGearRatio`. `0` in neutral; not clamped to the
+   * engine's range, unlike `engineRpm`.
+   */
   public calculateRpmFromCarSpeed(): number {
     return this.raycastVehicle.getSpeed() * this.mpsToRpm * this.transmissionGearRatio;
   }
 
   protected readonly _rpm$: BehaviorSubject<number> = new BehaviorSubject<number>(this.carProperties.engine.minRpm);
 
+  /** Emits `engineRpm` on every tick of the car, and the current value on subscription. */
   public get engineRpm$(): Observable<number> {
     return this._rpm$.asObservable();
   }
 
+  /**
+   * Engine speed, in rpm, between `engine.minRpm` and `engine.maxRpm`, updated on every tick of the
+   * car before the physics step. While the engine drives the wheels (in gear, not shifting, a driven
+   * wheel on the ground) it follows `calculateRpmFromCarSpeed()` within the engine's rpm rates;
+   * otherwise the throttle revs it freely.
+   */
   public get engineRpm(): number {
     return this._rpm$.getValue();
   }
@@ -348,6 +421,7 @@ export class GgCarEntity<
   }
 
   private _tailLightsOn: boolean = false;
+  /** Whether the brake lights are on: `true` while `brake` is above 0.2. For an app's light meshes. */
   public get tailLightsOn(): boolean {
     return this._tailLightsOn;
   }
@@ -361,10 +435,16 @@ export class GgCarEntity<
   // 0..1
   protected _acceleration$: BehaviorSubject<number> = new BehaviorSubject(0);
 
+  /**
+   * Throttle, 0..1; stays until changed. In gear and on the ground, the car is driven by this share
+   * of the full-throttle drive force; in neutral or with the driven wheels in the air it only revs
+   * the engine, and while shifting it is ignored. Released (`0`), the engine brakes the car.
+   */
   public get acceleration(): number {
     return this._acceleration$.getValue();
   }
 
+  /** Emits `acceleration` on every set, and the current value on subscription. */
   public get acceleration$(): Observable<number> {
     return this._acceleration$.asObservable();
   }
@@ -376,6 +456,10 @@ export class GgCarEntity<
   // 0..1
   protected _brake$: BehaviorSubject<number> = new BehaviorSubject(0);
 
+  /**
+   * Brake pedal, 0..1; stays until changed. Scales `carProperties.brake`'s front and rear forces;
+   * while above 0, no drive force reaches the wheels. Above 0.2 it turns `tailLightsOn` on.
+   */
   public get brake(): number {
     return this._brake$.getValue();
   }
@@ -413,7 +497,12 @@ export class GgCarEntity<
     return y0 + ((y1 - y0) * (speed - x0)) / (x1 - x0);
   }
 
-  // -1..1
+  /**
+   * Steering, -1..1, positive turns left: sets `raycastVehicle.steeringAngle` to this times the
+   * steering lock `carProperties.maxSteerAngle` gives at the current speed. The angle is computed
+   * when this is set, so set it every tick (as `GgCarHandlingController` does) for a speed-dependent
+   * lock to follow the speed; reading it divides the current angle by the current lock.
+   */
   public set steeringFactor(value: number) {
     this.raycastVehicle.steeringAngle = value * this.getMaxSteerAngle();
   }
@@ -424,6 +513,10 @@ export class GgCarEntity<
 
   protected handBrake$: BehaviorSubject<boolean> = new BehaviorSubject(false);
 
+  /**
+   * Whether the handbrake is pulled: the rear wheels get no drive force and brake with
+   * `carProperties.brake.handbrakeForce`, whatever `brake` is.
+   */
   public get handBrake(): boolean {
     return this.handBrake$.getValue();
   }
@@ -439,6 +532,7 @@ export class GgCarEntity<
     return this._gear;
   }
 
+  /** Emits `gear` whenever it changes, and the current gear on subscription. */
   get gear$(): Observable<number> {
     return this._gear$.asObservable();
   }
@@ -475,6 +569,10 @@ export class GgCarEntity<
   }
 
   // TODO remove
+  /**
+   * Has no effect.
+   * @deprecated Does nothing; play a horn with an audio source instead.
+   */
   set isHonking(value: boolean) {}
 
   /**
@@ -488,8 +586,18 @@ export class GgCarEntity<
   // set while applyRemoteInput drives this car with a possessor's (non-null) input
   private _remoteInputActive: boolean = false;
 
+  /**
+   * The raycast vehicle under the car: chassis, wheels and their physics, a child entity built by
+   * `createRaycastVehicle`. The car's `position`/`rotation` are its pose.
+   */
   public readonly raycastVehicle: RVEntity;
 
+  /**
+   * @param carProperties - The car's settings, kept (not copied) and read as the car uses them
+   * @param chassis3D - The chassis mesh, or `null` for none
+   * @param chassisBody - The physics adapter's raycast vehicle, from
+   * `physicsWorld.factory.createRaycastVehicle(chassisRigidBody)`
+   */
   constructor(
     public readonly carProperties: GgCarProperties,
     chassis3D: TypeDoc['vTypeDoc']['displayObject'] | null,
@@ -508,6 +616,11 @@ export class GgCarEntity<
     return new RaycastVehicle3dEntity(carProperties, chassis3D, chassisBody) as RVEntity;
   }
 
+  /**
+   * Spawns the car and starts its tick, before the physics step: the gear change timer, the engine
+   * rpm, the driving resistances and, on the ground, the drive and brake forces; with an automatic
+   * transmission also the gear choice. Until the car is removed.
+   */
   onSpawned(world: Gg3dWorld<TypeDoc>) {
     super.onSpawned(world);
     // until removed: an entity may be removed from the world and added again
@@ -797,6 +910,10 @@ export class GgCarEntity<
   }
 
   // TODO delete and let game application do all the steps
+  /**
+   * Teleports and stops the car (see `RaycastVehicle3dEntity.resetTo`), shifts into neutral with no
+   * shift in progress and drops the engine to idle.
+   */
   public resetTo(
     options: {
       position?: Point3;

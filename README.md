@@ -531,9 +531,10 @@ switch. Known differences:
 
 **3D: Rapier vs Ammo.js**
 
-- **Character controller.** Rapier's own kinematic character controller does the stepping, ground
-  snapping and pushing of dynamic bodies. On Ammo the adapter sweeps the capsule itself, with its own
-  step-up, slope-sliding and push logic. Ledges, steep slopes and walking into props feel different.
+- **Character controller.** Rapier's own kinematic character controller does the stepping and
+  ground snapping. On Ammo the adapter sweeps the capsule itself, with its own step-up and
+  slope-sliding logic. Pushing dynamic bodies is the adapter's own code on both. Ledges, steep slopes
+  and walking into props feel different.
 - **Raycast vehicles.** Rapier's vehicle controller is a port of Bullet's, but suspension, tyre
   friction and braking still differ, so the same wheel options drive differently. `rollInfluence`
   only exists on Ammo and `sideFrictionStiffness` only on Rapier. Tune a `GgCarEntity` or raycast

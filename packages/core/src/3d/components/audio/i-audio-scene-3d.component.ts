@@ -3,6 +3,11 @@ import { AudioTypeDocRepo3D } from '../../gg-3d-world';
 import { AudioPanningModel } from './i-audio-source-3d.component';
 import { AudioListenerBasis } from './audio-listener-basis';
 
+/**
+ * The audio scene of a 3D world (`Gg3dWorld.audioScene`): the base audio scene contract with
+ * positions as {@link Point3} and rotations as {@link Point4}, plus the panning model new 3D
+ * sources default to. Implemented by `@gg-web-engine/audio`'s `WebAudioScene3dComponent`.
+ */
 export interface IAudioScene3dComponent<
   ATypeDoc extends AudioTypeDocRepo3D = AudioTypeDocRepo3D,
 > extends IAudioSceneComponent<Point3, Point4, ATypeDoc> {

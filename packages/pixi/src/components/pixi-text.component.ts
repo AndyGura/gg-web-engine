@@ -10,6 +10,7 @@ import { copyContainerState } from '../utils/clone-container';
  * pixel at camera `zoom` 1 and `scale` is relative to that. Built by `PixiFactory.createText`.
  */
 export class PixiTextComponent extends PixiDisplayObjectComponent implements IText2dComponent<PixiVisualTypeDocRepo2D> {
+  /** The pixi.js `Text`, rasterized at the style's `fontSize` pixels; `setStyle` rebuilds its style. */
   public readonly nativeSprite!: Text;
   private _style: Text2dStyle = {};
 

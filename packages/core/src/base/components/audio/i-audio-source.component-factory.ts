@@ -30,5 +30,10 @@ export interface IAudioSourceComponentFactory<D, R, ATypeDoc extends AudioTypeDo
    */
   decodeClip?(data: ArrayBuffer): Promise<ATypeDoc['clip']>;
 
+  /**
+   * Creates a source playing `descriptor.clip` with the given settings. It starts playing on its own
+   * unless `descriptor.autoplay` is `false`; to place it in a world, wrap it in an
+   * `AudioSource(2d|3d)Entity`.
+   */
   createSource(descriptor: AudioSourceDescriptor<ATypeDoc['clip']>): ATypeDoc['source'];
 }

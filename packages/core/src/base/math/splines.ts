@@ -1,3 +1,14 @@
+/**
+ * Evaluates the cubic Hermite segment through `(x0, y0)` and `(x1, y1)` with slopes `m0` and `m1`
+ * (dy/dx) at its ends, at `x`. `x` outside `[x0, x1]` extrapolates the same cubic.
+ * @param x - Where to evaluate
+ * @param x0 - Start of the segment
+ * @param x1 - End of the segment; must differ from `x0`
+ * @param y0 - Value at `x0`
+ * @param y1 - Value at `x1`
+ * @param m0 - Slope at `x0`
+ * @param m1 - Slope at `x1`
+ */
 export const cubicSplineInterpolation = (
   x: number,
   x0: number,

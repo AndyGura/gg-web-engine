@@ -1,0 +1,71 @@
+---
+// A grid of API cards (name, kind, package, first sentence of the doc) for a guide's "Related API".
+import { findApi, KIND_LABEL } from '../../lib/data';
+
+interface Props {
+  names: string[];
+}
+const cards = Astro.props.names.map(n => {
+  const f = findApi(n);
+  if (!f) throw new Error(`<ApiCards> in ${Astro.url.pathname}: no such symbol "${n}"`);
+  return { n: n.replace(/^[\w-]+:/, ''), f };
+});
+---
+
+<div class="gg-apicards not-content">
+  {
+    cards.map(({ n, f }) => (
+      <a class="gg-apicard" href={f.href}>
+        <span class="sig">{n}</span>
+        <span class="meta">
+          {f.member ? f.member.kind : (KIND_LABEL[f.page.kind] ?? f.page.kind)} · {f.page.pkg}
+        </span>
+        <span class="d" set:html={f.member?.doc?.brief || f.page.brief || 'No description yet.'} />
+      </a>
+    ))
+  }
+</div>
+
+<style>
+  .gg-apicards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: 0.6rem;
+    margin: 1rem 0 1.25rem;
+  }
+  .gg-apicard {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    border: 1px solid var(--gg-line);
+    background: var(--gg-surface);
+    border-radius: 9px;
+    padding: 0.6rem 0.75rem;
+    color: var(--gg-fg);
+    text-decoration: none;
+    min-width: 0;
+  }
+  .gg-apicard:hover {
+    border-color: var(--sl-color-accent);
+  }
+  .sig {
+    font-family: var(--sl-font-mono);
+    font-size: 0.8rem;
+    color: var(--gg-accent-ink);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .meta {
+    font-size: 0.68rem;
+    color: var(--gg-faint);
+    font-family: var(--sl-font-mono);
+  }
+  .d {
+    font-size: 0.8rem;
+    color: var(--gg-muted);
+    line-height: 1.45;
+  }
+  .d :global(code) {
+    font-size: 0.75rem;
+  }
+</style>

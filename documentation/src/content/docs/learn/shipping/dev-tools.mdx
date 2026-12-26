@@ -1,0 +1,194 @@
+---
+title: Dev console and debugger
+description: Turn on gg-web-engine's in-page dev console, stats panel and debug panel, use the built-in console commands, add your own, and keep all of it out of production builds and gameplay code.
+sidebar:
+  order: 1
+sources:
+  - packages/core/src/dev
+  - packages/core/src/base/gg-world.ts
+  - packages/core/src/2d/gg-2d-world.ts
+  - packages/core/src/3d/gg-3d-world.ts
+  - packages/core/src/base/screens/screen-manager.ts
+  - packages/core/src/base/clock/pausable-clock.ts
+  - packages/multiplayer/src/sync/network-controller.ts
+  - packages/core/package.json
+verified: 35a1eee7
+---
+import Api from '../../../../components/guides/Api.astro';
+import ApiCards from '../../../../components/guides/ApiCards.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+<Api name="GgStatic" /> is a set of debugging tools for a running game: a command console in the
+page, a frame-rate panel and a debug panel with a physics wireframe switch, a time-scale slider and a
+per-entity frame time breakdown. It is a development aid, not part of the engine's API: nothing in
+the engine imports it, no feature is reachable only through it, and it doesn't belong in a build you
+ship.
+
+## Turning it on
+
+Reference `GgStatic` behind a condition your bundler resolves at build time, so a production build
+drops the branch and the tools with it:
+
+```ts
+/// <reference types="vite/client" />
+import { GgStatic } from '@gg-web-engine/core';
+// ---cut---
+if (import.meta.env.DEV) {
+  // Vite; with webpack: if (process.env.NODE_ENV !== 'production')
+  GgStatic.instance.devConsoleEnabled = true; // press ` (backquote) to open the console
+}
+```
+
+The first access to <Api name="GgStatic.instance" /> creates the page's one instance, publishes it as
+`window.ggstatic` and announces it with a `ggstatic_added` window event. Worlds and screen managers
+register their commands on that event, so it doesn't matter whether you enable the tools before or
+after creating them. The multiplayer `NetworkController` is the exception: it adds its `net_*`
+commands only if the tools already exist when it is added to a world, so enable them first.
+
+<Api name="GgStatic.devConsoleEnabled" /> makes the backquote key open and close the console window.
+The two panels have switches of their own, <Api name="GgStatic.showStats" /> and
+<Api name="GgStatic.showDebugControls" />, also reachable as the `stats_panel` and `debug_panel`
+commands.
+
+## The console
+
+The console is a draggable window with an output log and a command line. Arguments are separated by
+single spaces. While you type, the line completes to the shortest command that starts with your
+text; the up and down arrows step through the commands entered since the page loaded. Typing in it
+doesn't move your character: the world's keyboard ignores keys while a text field has focus.
+
+Start with `commands` (every command available now, with its help text) and `help NAME`.
+
+Commands act on the **selected world**: the first world of the page, or the one you pick with
+`world NAME` (`worlds` lists them, with the rendering, physics and audio backend each runs on).
+`world` alone prints the selected world: its backends, clock state, time scale, entity and renderer
+counts and whether its input is enabled.
+
+| Group | Commands | Registered by |
+|---|---|---|
+| Console and panels | `commands`, `help`, `worlds`, `world`, `stats_panel`, `debug_panel`, `bind_key`, `unbind_key` | `GgStatic` |
+| Time | `timescale`, `step`, `fps_limit` | every world |
+| Entities | `entities`, `entity`, `remove`, `set_position`, `set_rotation` | every world |
+| Physics and rendering | `spawn`, `gravity`, `debug_view`, `renderers` | every world |
+| Player | `player_spawn`, `player_mode` (3D only) | every world with physics |
+| Profiling | `performance` | every world |
+| Audio | `audio_set_listener`, `audio_master_volume`, `audio_bus_volume`, `audio_bus_parent`, `audio_voices`, `audio_reverb` | every world with an audio scene |
+| Screens | `screens`, `screen_pop` | `ScreenManager` |
+| Multiplayer | `net_status`, `net_panel`, `net_owners`, `net_tuning`, `net_lag` | `NetworkController` |
+
+`gravity` also needs a physics world. The 2D and 3D worlds share command names and differ in the
+arguments: `set_position NAME X Y` in 2D and `set_position NAME X Y Z` in 3D (Z is up), and a single
+number given to `gravity` pulls along `+Y` in 2D (screen down) and along `-Z` in 3D. `help NAME`
+prints the exact arguments of each.
+
+Everything goes through the same public API gameplay code uses (an entity's `position` setter, the
+world clock), so a teleport moves the physics body and the mesh together.
+
+### Finding entities
+
+`entities` lists every entity of the selected world with its class, `entity NAME` prints one
+(active, visible, position, rotation, parent, children). An entity nobody named shows as
+`ClassName_0`, `ClassName_1`... when its class declares `static readonly entityTypeName`, and as an
+opaque `e0x...` otherwise, so an unreadable name here points at a class missing that line (see
+[Entities and the tick loop](/learn/concepts/entities-and-tick-loop/)).
+
+### Frame by frame
+
+Pausing is `timescale 0`. While the world is paused, `step` advances it by exactly one tick (1000/120
+ms by default, or the milliseconds you pass), with physics and animations moving by that much; repeat
+it as often as needed, then `timescale 1` resumes. `fps_limit 10` slows the tick rate instead, for
+watching something fast in real time. These are the world clock's own
+<Api name="PausableClock.timeScale" />, <Api name="PausableClock.step" /> and
+<Api name="PausableClock.tickRateLimit" />.
+
+### Panels
+
+The stats panel is a stats.js frame-rate meter measuring the selected world's ticks. The debug
+panel has a physics wireframe switch per renderer (the same switch as `debug_view`, or
+<Api name="IRendererEntity.physicsDebugViewActive" /> in code), a time scale slider from 0 to 5, and
+a breakdown of frame time per entity, averaged or at its peak, optionally grouped by parent. The
+`performance` command prints the same breakdown once, measured over the next ticks.
+
+## Scripting it
+
+`window.ggstatic` is the whole tool, the window is only one front end. From the browser's devtools,
+or a browser automation script, run commands directly:
+
+```ts
+import { GgStatic } from '@gg-web-engine/core';
+// ---cut---
+const ggstatic: GgStatic = (window as any).ggstatic;
+await ggstatic.console('timescale 0'); // one line, parsed like the command line
+await ggstatic.runConsoleCommand('set_position', ['player', '10', '0', '5']); // arguments pre-split
+```
+
+Both resolve to the output as HTML, the way the window shows it; neither needs the window open or
+`devConsoleEnabled`. An error comes back as red text rather than a rejection.
+
+## Your own commands
+
+The engine has no idea what your game's health, inventory or level order are, so commands about them
+are yours to add with <Api name="GgStatic.registerConsoleCommand" />. Register them behind the same
+build-time condition as the console, scoped to a world (or `null` for a global command):
+
+```ts
+/// <reference types="vite/client" />
+import { Gg3dWorld, GgStatic } from '@gg-web-engine/core';
+declare const world: Gg3dWorld;
+declare const inventory: { add(item: string, count: number): void };
+// ---cut---
+if (import.meta.env.DEV) {
+  GgStatic.instance.registerConsoleCommand(
+    world,
+    'give_item',
+    async (item?: string, count: string = '1') => {
+      if (!item) throw new Error('usage: give_item ITEM_ID [COUNT]');
+      inventory.add(item, +count);
+      return `gave ${count}x ${item}`;
+    },
+    'args: [ string, int? ]; Add an item to the player inventory',
+    true, // changes the game: a multiplayer session can refuse it
+  );
+}
+```
+
+- **The handler** gets the space-separated arguments as strings and resolves to the text to print;
+  throw to print an error.
+- **The help text** is what `commands` and `help` show, the only way the next person finds the
+  argument shape without reading your code.
+- **No `<...>` placeholders.** Help text and error messages are shown as HTML, so `<item>` would be
+  swallowed as an unknown tag. Write `ITEM_ID`, `X Y Z`, or a choice list like `on|off`.
+- **Pick a name that isn't an existing command plus a suffix.** Completion picks the shortest match,
+  so a `spawn_enemy` next to the built-in `spawn` is hard to reach.
+- **Mark commands that change the game** (the fifth argument). The selected world's
+  <Api name="GgWorld.commandGuard" /> may then reject them; `@gg-web-engine/multiplayer` uses it to
+  refuse local-only edits while a session is joined.
+
+`bind_key KeyH give_item medkit` puts a command on a key until `unbind_key KeyH` or a page reload.
+
+## Keep it out of production and out of gameplay
+
+<Aside type="caution" title="It is a cheat console">
+The console can spawn, remove, teleport and retune anything in the world. Shipped to players, it is a
+built-in cheat menu for anyone who presses backquote or opens devtools.
+</Aside>
+
+Two rules follow:
+
+- **Guard every reference with a build-time condition**, as above. The engine never imports
+  `GgStatic` itself, and core's `package.json` lists only its entry module as having side effects,
+  so once a production build has no reference left, the bundler drops `src/dev` and stats.js with
+  it. A runtime switch (a `?debug` query parameter, a hidden key) keeps all of it in the bundle and
+  only hides the window. See [Production builds](/learn/shipping/production-builds/).
+- **Never make gameplay code depend on it.** No public API lives on `GgStatic`: everything a command
+  does, the world, its loader or an entity can do directly, and that is what game code calls. A
+  game without `GgStatic` loses nothing but the console. Engine code follows the same rule and talks
+  to the tools only through `window.ggstatic`, when it exists.
+
+Screens and entities have readable names in the console because of two static strings:
+`static readonly entityTypeName` on entity classes and `static readonly screenTypeName` on screen
+classes. They stay readable in a minified build, where class names don't.
+
+## Related API
+
+<ApiCards names={['GgStatic', 'GgStatic.registerConsoleCommand', 'GgStatic.console', 'PausableClock.step', 'IRendererEntity.physicsDebugViewActive', 'PerformanceMeterEntity']} />

@@ -54,6 +54,10 @@ export class PixiParticleSystemComponent
   extends PixiDisplayObjectComponent
   implements IParticleSystem2dComponent<PixiVisualTypeDocRepo2D>
 {
+  /**
+   * The system's pixi.js `ParticleContainer`, in pixel space. Its `particleChildren` are refilled
+   * from the pool on every `setParticles`, so don't add particles to it directly.
+   */
   public readonly nativeSprite!: ParticleContainer;
   public readonly capacity: number;
 

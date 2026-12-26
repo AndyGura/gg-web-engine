@@ -1,0 +1,71 @@
+---
+// A chart with its legend, a Chart/Table switch (every chart has a table view), and hover
+// tooltips: any SVG element with a `data-tip` attribute shows that HTML on hover or focus.
+interface Props {
+  title: string;
+  caption?: string;
+  legend?: { label: string; color: string }[];
+  id: string;
+}
+const { title, caption, legend = [], id } = Astro.props;
+---
+
+<figure class="gg-figure gg-chart not-content" data-chart={id}>
+  <div class="gg-viz-head">
+    <b class="gg-chart-title">{title}</b>
+    {
+      legend.length > 1 && (
+        <div class="gg-legend">
+          {legend.map(l => (
+            <span>
+              <i style={`background:${l.color}`} />
+              {l.label}
+            </span>
+          ))}
+        </div>
+      )
+    }
+    <div class="gg-seg" role="group" aria-label="View">
+      <button type="button" aria-pressed="true" data-view="chart">Chart</button>
+      <button type="button" aria-pressed="false" data-view="table">Table</button>
+    </div>
+  </div>
+  <div data-pane="chart"><slot /></div>
+  <div data-pane="table" hidden class="gg-scroll-x"><slot name="table" /></div>
+  {caption && <figcaption class="cap"><Fragment set:html={caption} /></figcaption>}
+</figure>
+
+<script>
+  let tip: HTMLDivElement | null = null;
+  const show = (el: Element, x: number, y: number) => {
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.className = 'gg-tip';
+      tip.setAttribute('role', 'tooltip');
+      document.body.append(tip);
+    }
+    tip.innerHTML = (el as HTMLElement).dataset.tip!;
+    tip.hidden = false;
+    const r = tip.getBoundingClientRect();
+    tip.style.left = `${Math.min(window.innerWidth - r.width - 8, x + 14)}px`;
+    tip.style.top = `${Math.max(8, y - r.height - 10)}px`;
+  };
+  const hide = () => tip && (tip.hidden = true);
+  for (const fig of document.querySelectorAll<HTMLElement>('[data-chart]')) {
+    for (const btn of fig.querySelectorAll<HTMLButtonElement>('[data-view]')) {
+      btn.addEventListener('click', () => {
+        for (const b of fig.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', String(b === btn));
+        for (const pane of fig.querySelectorAll<HTMLElement>('[data-pane]')) pane.hidden = pane.dataset.pane !== btn.dataset.view;
+      });
+    }
+    for (const el of fig.querySelectorAll('[data-tip]')) {
+      el.addEventListener('pointermove', e => show(el, (e as PointerEvent).clientX, (e as PointerEvent).clientY));
+      el.addEventListener('pointerleave', hide);
+      el.addEventListener('focus', () => {
+        const r = el.getBoundingClientRect();
+        show(el, r.left + r.width / 2, r.top);
+      });
+      el.addEventListener('blur', hide);
+    }
+  }
+</script>

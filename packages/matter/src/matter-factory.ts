@@ -12,6 +12,14 @@ import { MatterWorldComponent } from './components/matter-world.component';
 import { buildMatterRigidBody, buildMatterTriggerBody } from './matter-rigid-body-builder';
 import { MatterPhysicsTypeDocRepo } from './types';
 
+/**
+ * The matter-js `IPhysicsBody2dComponentFactory` (`MatterWorldComponent.factory`): builds matter-js
+ * `Body`s from meter-sized descriptors (in matter-js's native units, 100 per meter) and wraps them
+ * in rigid bodies, static sensor triggers and character controllers. A concave `'POLYGON'` is
+ * decomposed into convex parts, a `'COMPOUND'` flattened into one multi-part body. matter-js has no
+ * kinematic bodies and no continuous collision detection: `'kinematic_pos'`/`'kinematic_vel'`
+ * bodies are built static and `ccd` is ignored, each with a one-time warning.
+ */
 export class MatterFactory implements IPhysicsBody2dComponentFactory<MatterPhysicsTypeDocRepo> {
   constructor(protected readonly world: MatterWorldComponent) {}
 

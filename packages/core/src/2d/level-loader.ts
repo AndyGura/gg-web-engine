@@ -189,10 +189,21 @@ export interface TriggerSettings extends Omit<Primitive2DShapeSettings, 'shape'>
 export interface ParallaxLayer2DSettings {
   /** URL of the layer's image, loaded with `factory.loadTexture`. */
   texture: string;
+  /**
+   * How fast the layer moves relative to the world as the camera moves, per axis (a single number
+   * applies to both): `0` stays fixed on screen, `1` moves with the world. Default `0.5`.
+   */
   parallax?: Point2 | number;
+  /** Draw order relative to every other display object; negative is behind the world. Default `-1`. */
   zIndex?: number;
+  /** Axes the texture repeats along. Default `'x'`. */
   repeat?: ParallaxLayer2dRepeat;
+  /** World position of the texture's top-left corner while the camera is at the origin, in meters. */
   offset?: Point2;
+  /**
+   * Multiplies the texture's natural world size, per axis (a single number applies to both). Default
+   * `1`.
+   */
   scale?: Point2 | number;
 }
 
@@ -202,6 +213,11 @@ export interface ParallaxLayer2DSettings {
  * loaded and restored when it is unloaded (see `Environment2dEntity`). A no-op without a visual scene.
  */
 export interface Environment2DSettings {
+  /**
+   * What is drawn behind everything: a color number (`0xRRGGBB`, written in decimal in JSON),
+   * `{ "image": url }` for an image scaled to cover the view, or `null` for the renderer's own
+   * clear color. Left out, the background is not changed.
+   */
   background?: number | { image: string } | null;
 }
 
@@ -210,19 +226,42 @@ export interface Environment2DSettings {
  * shape, `Point2`/no cone).
  */
 export interface Sound2DSettings {
+  /** Position of the sound source, in meters. */
   position?: Point2;
+  /** Rotation of the sound source, in radians. */
   rotation?: number;
+  /** URL of the clip to load. */
   path: string;
+  /** Whether to loop. Defaults to `true` - static/ambient sounds are normally continuous. */
   loop?: boolean;
+  /** Linear gain: `1` plays the clip at its own level, `0` is silent. Defaults to `1`. */
   volume?: number;
+  /** Playback speed factor, which also shifts the pitch. Defaults to `1`. */
   playbackRate?: number;
+  /** Positional audio (panned and attenuated by distance) vs. flat. Defaults to `true`. */
   spatial?: boolean;
+  /** Output bus/category (e.g. `"sfx"`, `"music"`, `"ambient"`). Defaults to `"sfx"`. */
   bus?: string;
+  /** Whether to start playing as soon as the level loads. Defaults to `true`. */
   autoplay?: boolean;
+  /**
+   * Voice priority, higher is more important - see `AudioSourceDescriptor.priority`. Defaults to
+   * `0`.
+   */
   priority?: number;
+  /**
+   * Distance in meters up to which the source plays at full volume - see
+   * `IAudioSource2dComponent.refDistance`.
+   */
   refDistance?: number;
+  /**
+   * Distance in meters where the `'linear'` model is quietest - see
+   * `IAudioSource2dComponent.maxDistance`.
+   */
   maxDistance?: number;
+  /** How quickly the volume falls off with distance - see `IAudioSource2dComponent.rolloffFactor`. */
   rolloffFactor?: number;
+  /** The attenuation curve - see `AudioDistanceModel`. */
   distanceModel?: AudioDistanceModel;
 }
 
@@ -281,8 +320,9 @@ export interface Camera2DSettings {
 }
 
 /**
- * 2D level loader: registers the built-in primitive/trigger/player/sound entity classes and
- * dispatches `LevelJson` entities to them (or to custom classes registered via `registerClass`).
+ * 2D level loader: registers the built-in `"Primitive"`, `"Trigger"`, `"Camera"`, `"Sound"`,
+ * `"ParallaxLayer"`, `"Environment"` and `"Player"` entity classes and dispatches `LevelJson`
+ * entities to them (or to custom classes registered via `registerClass`).
  * @template TypeDoc - The type document repository
  */
 export class Gg2dLevelLoader<TypeDoc extends Gg2dWorldTypeDocRepo = Gg2dWorldTypeDocRepo> extends LevelLoader<

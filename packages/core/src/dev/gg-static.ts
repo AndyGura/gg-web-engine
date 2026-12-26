@@ -15,7 +15,38 @@ import {
   takeWhile,
 } from 'rxjs';
 
+/**
+ * The in-page developer console and debug panels: a development aid for a running app, not part of
+ * the engine's public API contract and not meant for production builds - the console can spawn,
+ * teleport and retune anything, which in a shipped game is cheating.
+ *
+ * Nothing in the engine imports it; an app opts in by referencing it, and only that reference
+ * pulls `src/dev` (and stats.js) into a bundle. The one instance lives on `window.ggstatic`: every
+ * `GgWorld` registers its console commands there when it exists, or once it is created (on the
+ * `ggstatic_added` window event). Engine features never live only here; a console command is a
+ * second way to reach an API of the world, its loader or an adapter.
+ *
+ * It holds the console commands (global ones, and per world), a selected world they and the panels
+ * act on, the console window (`devConsoleEnabled`, opened with the backquote key), the stats panel
+ * (`showStats`) and the debug panel (`showDebugControls`).
+ *
+ * @example
+ * ```ts
+ * import { GgStatic } from '@gg-web-engine/core';
+ *
+ * // development builds only (Vite's flag here): a production build drops this branch, and the
+ * // console with it
+ * if (import.meta.env.DEV) {
+ *   GgStatic.instance.devConsoleEnabled = true; // press ` to open the console
+ * }
+ * ```
+ */
 export class GgStatic {
+  /**
+   * The page's instance (`window.ggstatic`), created on first access. Creating it registers the
+   * global commands, selects the first world of the page (or the next one created) and dispatches
+   * the `ggstatic_added` window event, on which existing worlds register their commands.
+   */
   public static get instance(): GgStatic {
     if (!(window as any).ggstatic) {
       return new GgStatic();
@@ -27,10 +58,18 @@ export class GgStatic {
   private readonly consoleUI: GgConsoleUI = new GgConsoleUI();
 
   private _devConsoleEnabled: boolean = false;
+  /**
+   * Whether the backquote key (`` ` ``, `Backquote`) opens and closes the console window. `false`
+   * by default; switching it off also closes an open console.
+   */
   get devConsoleEnabled(): boolean {
     return this._devConsoleEnabled;
   }
 
+  /**
+   * The `keypress` listener on `window` while `devConsoleEnabled` is on: the backquote key toggles
+   * the console window.
+   */
   consoleKeyPressEventListener = (event: KeyboardEvent) => {
     if (event.code === 'Backquote') {
       event.preventDefault();
@@ -57,6 +96,10 @@ export class GgStatic {
     }
   }
 
+  /**
+   * Opens (`true`) or closes (`false`) the console window, whatever `devConsoleEnabled` says; does
+   * nothing when it is already in that state.
+   */
   public toggleDevConsole(value: boolean) {
     if (value === this.consoleUI.isUIShown) return;
     if (this.consoleUI.isUIShown) {
@@ -68,6 +111,10 @@ export class GgStatic {
 
   private showStats$: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
 
+  /**
+   * Whether the stats.js frame-rate panel is shown (top right of the page), measuring the selected
+   * world's ticks. `false` by default; the `stats_panel` command toggles it.
+   */
   public get showStats(): boolean {
     return this.showStats$.getValue();
   }
@@ -79,6 +126,11 @@ export class GgStatic {
 
   private showDebugControls$: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
 
+  /**
+   * Whether the debug panel is shown for the selected world: a physics debug view switch per
+   * renderer, a time scale slider and a per-entity frame time breakdown (`PerformanceMeterEntity`).
+   * `false` by default; the `debug_panel` command toggles it.
+   */
   public get showDebugControls(): boolean {
     return this.showDebugControls$.getValue();
   }
@@ -92,6 +144,11 @@ export class GgStatic {
     null,
   );
 
+  /**
+   * The world the per-world commands and the panels act on: the first world of the page; when it is
+   * disposed, the first remaining one (or the next one created). The `world NAME` command selects
+   * another. `null` while the page has no world.
+   */
   public get selectedWorld(): GgWorld<any, any> | null {
     return this._selectedWorld$.getValue();
   }
@@ -113,6 +170,10 @@ export class GgStatic {
     }
   }
 
+  /**
+   * The commands the console can run now, as `[name, { handler, doc, mutates }]` pairs: the global
+   * ones and those of the selected world.
+   */
   public get availableCommands(): [
     string,
     { handler: (...args: string[]) => Promise<string>; doc?: string; mutates?: boolean },
@@ -327,10 +388,18 @@ export class GgStatic {
     }
   }
 
+  /**
+   * Removes every command registered for `world` (for `null`, every global command). Called by
+   * `GgWorld.dispose`.
+   */
   public deregisterWorldCommands(world: GgWorld<any, any> | null): void {
     this.consoleCommands.delete(world);
   }
 
+  /**
+   * Runs console input: each line is a command, its arguments separated by single spaces.
+   * @returns The output of every line (HTML, as the console window shows it), joined by newlines
+   */
   public async console(input: string): Promise<string> {
     const commands: string[] = input.split('\n');
     let output: string[] = [];
@@ -341,6 +410,12 @@ export class GgStatic {
     return output.join('\n');
   }
 
+  /**
+   * Runs one command, a global one or else one of the selected world's. A world command registered
+   * as mutating is first offered to the world's `commandGuard`, which may reject it. Never rejects:
+   * an unknown command, a rejection or an error thrown by the handler comes back as red HTML text.
+   * @returns The handler's output, HTML as the console window shows it
+   */
   public async runConsoleCommand(command: string, args: string[]): Promise<string> {
     let action = (this.consoleCommands.get(null) || {})[command];
     if (!action) {

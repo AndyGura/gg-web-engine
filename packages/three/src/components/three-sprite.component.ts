@@ -37,7 +37,12 @@ export class ThreeSpriteComponent
   extends ThreeDisplayObjectComponent
   implements ISprite3dComponent<ThreeVisualTypeDocRepo>
 {
+  /** The sprite's `Mesh`: a unit quad, placed at the sprite's anchor point. */
   declare public nativeMesh: Mesh<BufferGeometry, ShaderMaterial>;
+  /**
+   * The sprite's `ShaderMaterial`, built by `createThreeSpriteMaterial` for a single sprite: size,
+   * anchor, region, tint, angle and depth bias are its uniforms, written before each draw.
+   */
   public readonly nativeMaterial: ShaderMaterial;
   public onBeforeDraw: SpriteDrawHook | null = null;
 

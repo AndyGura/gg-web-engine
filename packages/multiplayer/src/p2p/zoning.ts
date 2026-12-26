@@ -12,6 +12,10 @@ export interface ZoningOptions {
   ageOutMs: number;
 }
 
+/**
+ * The zoning defaults, merged under whatever a `WebRtcMeshTransport`'s `zoning` option sets: 100-unit
+ * cells, 0.1 hysteresis, connect radius 2, stream radius 1, 10 s age-out. Frozen.
+ */
 export const DEFAULT_ZONING: Readonly<ZoningOptions> = Object.freeze({
   cellSize: 100,
   hysteresis: 0.1,
@@ -20,15 +24,23 @@ export const DEFAULT_ZONING: Readonly<ZoningOptions> = Object.freeze({
   ageOutMs: 10_000,
 });
 
+/** Integer coordinates of one zoning cell on the ground plane. */
 export interface Cell {
+  /** Cell column: `floor(x / cellSize)`. */
   x: number;
+  /** Cell row: `floor(y / cellSize)`. */
   y: number;
 }
 
+/** The string id of `cell` as published in presence (`'x:y'`), or `''` for `null` (no cell). */
 export function cellId(cell: Cell | null): string {
   return cell ? `${cell.x}:${cell.y}` : '';
 }
 
+/**
+ * Parses a cell id made by {@link cellId} back into a {@link Cell}.
+ * @returns the cell, or `null` for `''` or an id that isn't two numbers separated by `:`
+ */
 export function parseCellId(id: string): Cell | null {
   if (!id) {
     return null;
@@ -59,8 +71,10 @@ export function withinRing(a: string, b: string, radius: number): boolean {
 export class ZoneTracker {
   private current: Cell | null = null;
 
+  /** @param options - cell size and hysteresis to track with (the radii aren't used here) */
   constructor(public readonly options: ZoningOptions = DEFAULT_ZONING) {}
 
+  /** Id of the current cell (see {@link cellId}), `''` until the first non-null position. */
   get cell(): string {
     return cellId(this.current);
   }

@@ -6,8 +6,14 @@ import { TouchStick } from '../controls/touch-stick';
 import { MobileControlsIcons } from '../icons';
 import { LayoutBuilder, LayoutCustomization, MobileControlsLayoutFactory } from '../mobile-controls-layout';
 
+/**
+ * Ids of the controls `characterLayout` can build, for `placements`, `icons` and `hide`: the drag
+ * area (`'look'`) or look stick, the move stick or d-pad (`'move'`), and the jump, run, crouch and
+ * view-switch buttons (`'view'`, only when the controller has a `toggleViewKey`).
+ */
 export type CharacterLayoutControlId = 'look' | 'look-stick' | 'move' | 'jump' | 'run' | 'crouch' | 'view';
 
+/** Options of {@link characterLayout}: the shared layout customization plus movement and looking. */
 export type CharacterLayoutOptions = LayoutCustomization<PlayerCharacterController<any>, CharacterLayoutControlId> & {
   /**
    * How the character is moved: `'stick'` (default) - an analog stick that appears under the left

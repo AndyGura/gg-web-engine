@@ -103,7 +103,7 @@ lobby.members$.subscribe(showPlayers); // senior first; lobby.isHost$ - the seni
 await lobby.setState({ track: 'alpine' }); // host only; everybody reads lobby.state$
 
 if (lobby.isHost) await lobby.startMatch(); // locks the roster; the room admits nobody until endMatch()
-const match = await firstValueFrom(lobby.match$.pipe(filter(m => m !== null))); // every member
+const match = await firstValueFrom(lobby.match$.pipe(filter((m): m is NonNullable<typeof m> => m !== null))); // every member
 const round = `${match.id}:0`;
 const net = new Network3dController({
   transport: new WebRtcMeshTransport({ signaling, roomId: lobby.roomId, localPeerId: lobby.localPeerId }),

@@ -83,11 +83,16 @@ type GainFade = {
 export abstract class WebAudioSourceComponentBase<D, R> {
   private static nextVoiceOrder = 0;
 
+  /** The entity this component belongs to (an `AudioSource(2d|3d)Entity`), `null` when standalone. */
   public entity: IEntity | null = null;
 
   protected readonly gainNode: GainNode;
   private bufferSource: AudioBufferSourceNode | null = null;
   private readonly endedSubject = new Subject<void>();
+  /**
+   * Emits when a non-looping clip plays to its end (a virtual one: when it would have ended);
+   * never for a looping source, nor on `pause()`/`stop()`. Completes on {@link dispose}.
+   */
   public readonly ended$: Observable<void> = this.endedSubject.asObservable();
 
   /** @internal creation order, the voice ranking's last tie-break. */
@@ -167,14 +172,29 @@ export abstract class WebAudioSourceComponentBase<D, R> {
    */
   protected abstract resyncSpatialParams(): void;
 
+  /**
+   * Where the source is, in world coordinates. In 3D a write moves its `PannerNode` (ramped, except
+   * the first write and writes while nothing of the scene is heard, which jump); in 2D the scene's
+   * next `update()` recomputes pan and distance gain from it, for a source added to a world. While
+   * the source is virtual the value is only stored, and written when it is heard again.
+   */
   public abstract get position(): D;
 
   public abstract set position(value: D);
 
+  /**
+   * The source's orientation. In 3D it aims the sound cone (along the source's local +Y); a 2D
+   * source stores it but its sound doesn't depend on it.
+   */
   public abstract get rotation(): R;
 
   public abstract set rotation(value: R);
 
+  /**
+   * Creates a new source on the same scene with the same clip and settings (loop region, volume,
+   * rate, spatial, bus, priority; in 3D the panning model too). The copy is in no world and does
+   * not start playing on its own.
+   */
   public abstract clone(): WebAudioSourceComponentBase<D, R>;
 
   /**
@@ -197,6 +217,7 @@ export abstract class WebAudioSourceComponentBase<D, R> {
     return this.outputConnected;
   }
 
+  /** Whether playback restarts at the end of the clip (or of the loop region). Applies at once. */
   public get loop(): boolean {
     return this._loop;
   }
@@ -209,6 +230,7 @@ export abstract class WebAudioSourceComponentBase<D, R> {
     }
   }
 
+  /** Start of the loop region, seconds from the start of the clip. Default 0. */
   public get loopStart(): number {
     return this._loopStart;
   }
@@ -221,6 +243,7 @@ export abstract class WebAudioSourceComponentBase<D, R> {
     }
   }
 
+  /** End of the loop region, seconds from the start of the clip; `0` (the default) is the clip's end. */
   public get loopEnd(): number {
     return this._loopEnd;
   }
@@ -233,6 +256,10 @@ export abstract class WebAudioSourceComponentBase<D, R> {
     }
   }
 
+  /**
+   * Linear gain, `1` being the clip's own level. Writes are ramped and interrupt a timed fade
+   * ({@link fadeTo} resolves `false`); reads return the value last set or faded towards.
+   */
   public get volume(): number {
     return this._volume;
   }
@@ -382,6 +409,7 @@ export abstract class WebAudioSourceComponentBase<D, R> {
     this.fadeScheduledUntil = fade.endTime;
   }
 
+  /** Playback speed factor, which also shifts the pitch: `2` plays twice as fast. Changes are ramped. */
   public get playbackRate(): number {
     return this._playbackRate;
   }
@@ -394,6 +422,10 @@ export abstract class WebAudioSourceComponentBase<D, R> {
     }
   }
 
+  /**
+   * Whether the source is positional (heard relative to the scene's active listener) or flat.
+   * Writing it rewires the source's output at once.
+   */
   public get spatial(): boolean {
     return this._spatial;
   }
@@ -408,6 +440,7 @@ export abstract class WebAudioSourceComponentBase<D, R> {
     }
   }
 
+  /** Name of the bus the source plays into (default `'sfx'`); writing it reroutes the source at once. */
   public get bus(): string {
     return this._bus;
   }
@@ -419,6 +452,10 @@ export abstract class WebAudioSourceComponentBase<D, R> {
     }
   }
 
+  /**
+   * Rank under the scene's voice budget: higher is kept audible first. Any number but `NaN` (which
+   * throws a `RangeError`); default 0. Used from the next ranking on.
+   */
   public get priority(): number {
     return this._priority;
   }
@@ -427,10 +464,18 @@ export abstract class WebAudioSourceComponentBase<D, R> {
     this._priority = checkPriority(value);
   }
 
+  /**
+   * Whether the source is logically playing: between `play()` and `pause()`/`stop()`/the natural end
+   * of a non-looping clip, including while it is virtual.
+   */
   public get isPlaying(): boolean {
     return this._isPlaying;
   }
 
+  /**
+   * Whether the source is playing but not rendered: outranked under the scene's voice budget
+   * (`maxVoices`), from the moment its fade-out starts. Its playback position keeps advancing.
+   */
   public get isVirtual(): boolean {
     return this._isPlaying && this.voiceState !== 'real';
   }
@@ -472,6 +517,7 @@ export abstract class WebAudioSourceComponentBase<D, R> {
     }
   }
 
+  /** Stops playing and keeps the playback position, so the next `play()` resumes from it. */
   public pause(): void {
     if (!this._isPlaying) {
       return;
@@ -481,6 +527,7 @@ export abstract class WebAudioSourceComponentBase<D, R> {
     this.setStopped();
   }
 
+  /** Stops playing and rewinds to the start of the clip; `ended$` doesn't fire. */
   public stop(): void {
     this.playheadOffset = 0;
     this.stopBufferSource();
@@ -740,10 +787,18 @@ export abstract class WebAudioSourceComponentBase<D, R> {
     }
   }
 
+  /**
+   * Registers the source with its scene as a living source, so a 2D scene's `update()` pans it and
+   * the scene's `dispose()` disposes it. Playback is unaffected.
+   */
   public addToWorld(_world: GgWorld<D, R, any>): void {
     this.scene.registerSource(this);
   }
 
+  /**
+   * Unregisters the source from its scene (see {@link addToWorld}); it keeps playing unless
+   * `dispose` is `true`, which also disposes it.
+   */
   public removeFromWorld(_world: GgWorld<D, R, any>, dispose = false): void {
     this.scene.unregisterSource(this);
     if (dispose) {
@@ -751,6 +806,10 @@ export abstract class WebAudioSourceComponentBase<D, R> {
     }
   }
 
+  /**
+   * Stops the source, resolves a pending {@link fadeTo} with `false`, disconnects its nodes and
+   * completes `ended$`. Don't use the source afterwards.
+   */
   public dispose(): void {
     this.endFade(false);
     this.stop();

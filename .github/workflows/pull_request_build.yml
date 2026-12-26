@@ -10,6 +10,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          # full history: the docs check lists guides whose sources changed since they were verified
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v6
@@ -62,3 +65,14 @@ jobs:
       # from the level loader's settings types; a type change without regenerated schemas fails here.
       - name: Check the level JSON schemas match the level loader types
         run: npm run check:level-schema
+
+      # The docs site (documentation/, see gg-engine-docs): TypeDoc over every package, then guide
+      # code blocks compiled against this PR's packages, guide links to API symbols and pages, doc
+      # coverage that may not drop below the last release's, doc-comment links; then the full build.
+      - name: Check and build the docs site
+        working-directory: ./documentation
+        run: |
+          npm ci
+          node scripts/build-data.mjs
+          node scripts/check-docs.mjs
+          npx astro build

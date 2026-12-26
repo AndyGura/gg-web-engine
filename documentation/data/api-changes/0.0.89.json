@@ -1,0 +1,1445 @@
+{
+ "version": "0.0.89",
+ "previous": "0.0.88",
+ "added": [
+  {
+   "key": "ammo:AmmoCharacterControllerComponent.moveTransformByFrame",
+   "pkg": "ammo",
+   "name": "AmmoCharacterControllerComponent.moveTransformByFrame",
+   "kind": "method",
+   "member": true,
+   "from": "AmmoBodyComponent"
+  },
+  {
+   "key": "ammo:AmmoCharacterControllerComponent.onFrameSwitch",
+   "pkg": "ammo",
+   "name": "AmmoCharacterControllerComponent.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "AmmoCharacterControllerComponent"
+  },
+  {
+   "key": "ammo:AmmoCharacterControllerComponent.updateAabbInWorld",
+   "pkg": "ammo",
+   "name": "AmmoCharacterControllerComponent.updateAabbInWorld",
+   "kind": "method",
+   "member": true,
+   "from": "AmmoBodyComponent"
+  },
+  {
+   "key": "ammo:AmmoRaycastVehicleComponent.moveTransformByFrame",
+   "pkg": "ammo",
+   "name": "AmmoRaycastVehicleComponent.moveTransformByFrame",
+   "kind": "method",
+   "member": true,
+   "from": "AmmoRigidBodyComponent"
+  },
+  {
+   "key": "ammo:AmmoRaycastVehicleComponent.onFrameSwitch",
+   "pkg": "ammo",
+   "name": "AmmoRaycastVehicleComponent.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "AmmoRaycastVehicleComponent"
+  },
+  {
+   "key": "ammo:AmmoRaycastVehicleComponent.updateAabbInWorld",
+   "pkg": "ammo",
+   "name": "AmmoRaycastVehicleComponent.updateAabbInWorld",
+   "kind": "method",
+   "member": true,
+   "from": "AmmoRigidBodyComponent"
+  },
+  {
+   "key": "ammo:AmmoRigidBodyComponent.moveTransformByFrame",
+   "pkg": "ammo",
+   "name": "AmmoRigidBodyComponent.moveTransformByFrame",
+   "kind": "method",
+   "member": true,
+   "from": "AmmoBodyComponent"
+  },
+  {
+   "key": "ammo:AmmoRigidBodyComponent.onFrameSwitch",
+   "pkg": "ammo",
+   "name": "AmmoRigidBodyComponent.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "AmmoRigidBodyComponent"
+  },
+  {
+   "key": "ammo:AmmoRigidBodyComponent.updateAabbInWorld",
+   "pkg": "ammo",
+   "name": "AmmoRigidBodyComponent.updateAabbInWorld",
+   "kind": "method",
+   "member": true,
+   "from": "AmmoBodyComponent"
+  },
+  {
+   "key": "ammo:AmmoTriggerComponent.beginStepContacts",
+   "pkg": "ammo",
+   "name": "AmmoTriggerComponent.beginStepContacts",
+   "kind": "method",
+   "member": true,
+   "from": "AmmoTriggerComponent"
+  },
+  {
+   "key": "ammo:AmmoTriggerComponent.moveTransformByFrame",
+   "pkg": "ammo",
+   "name": "AmmoTriggerComponent.moveTransformByFrame",
+   "kind": "method",
+   "member": true,
+   "from": "AmmoBodyComponent"
+  },
+  {
+   "key": "ammo:AmmoTriggerComponent.onFrameSwitch",
+   "pkg": "ammo",
+   "name": "AmmoTriggerComponent.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "AmmoBodyComponent"
+  },
+  {
+   "key": "ammo:AmmoTriggerComponent.recordStepManifold",
+   "pkg": "ammo",
+   "name": "AmmoTriggerComponent.recordStepManifold",
+   "kind": "method",
+   "member": true,
+   "from": "AmmoTriggerComponent"
+  },
+  {
+   "key": "ammo:AmmoTriggerComponent.updateAabbInWorld",
+   "pkg": "ammo",
+   "name": "AmmoTriggerComponent.updateAabbInWorld",
+   "kind": "method",
+   "member": true,
+   "from": "AmmoBodyComponent"
+  },
+  {
+   "key": "ammo:AmmoWorldComponent.stepCount",
+   "pkg": "ammo",
+   "name": "AmmoWorldComponent.stepCount",
+   "kind": "accessor",
+   "member": true,
+   "from": "AmmoWorldComponent"
+  },
+  {
+   "key": "ammo:AmmoWorldComponent.onFrameSwitch",
+   "pkg": "ammo",
+   "name": "AmmoWorldComponent.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "AmmoWorldComponent"
+  },
+  {
+   "key": "ammo:AmmoWorldComponent.registerTrigger",
+   "pkg": "ammo",
+   "name": "AmmoWorldComponent.registerTrigger",
+   "kind": "method",
+   "member": true,
+   "from": "AmmoWorldComponent"
+  },
+  {
+   "key": "ammo:AmmoWorldComponent.unregisterTrigger",
+   "pkg": "ammo",
+   "name": "AmmoWorldComponent.unregisterTrigger",
+   "kind": "method",
+   "member": true,
+   "from": "AmmoWorldComponent"
+  },
+  {
+   "key": "ammo:shapeHasConcave",
+   "pkg": "ammo",
+   "name": "shapeHasConcave",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:AudioSource3dEntity.onFrameSwitch",
+   "pkg": "core",
+   "name": "AudioSource3dEntity.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "AudioSource3dEntity"
+  },
+  {
+   "key": "core:Camera3dEntity.onFrameSwitch",
+   "pkg": "core",
+   "name": "Camera3dEntity.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "Camera3dEntity"
+  },
+  {
+   "key": "core:CharacterController3dEntity.onFrameSwitch",
+   "pkg": "core",
+   "name": "CharacterController3dEntity.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "CharacterController3dEntity"
+  },
+  {
+   "key": "core:DirectionInput.running$",
+   "pkg": "core",
+   "name": "DirectionInput.running$",
+   "kind": "accessor",
+   "member": true,
+   "from": "IInput"
+  },
+  {
+   "key": "core:DirectionInput.pressDirection",
+   "pkg": "core",
+   "name": "DirectionInput.pressDirection",
+   "kind": "method",
+   "member": true,
+   "from": "DirectionInput"
+  },
+  {
+   "key": "core:DirectionInput.releaseDirection",
+   "pkg": "core",
+   "name": "DirectionInput.releaseDirection",
+   "kind": "method",
+   "member": true,
+   "from": "DirectionInput"
+  },
+  {
+   "key": "core:Entity3d.onFrameSwitch",
+   "pkg": "core",
+   "name": "Entity3d.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "Entity3d"
+  },
+  {
+   "key": "core:Frame3d",
+   "pkg": "core",
+   "name": "Frame3d",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:FreeCameraController.sphericalTarget$",
+   "pkg": "core",
+   "name": "FreeCameraController.sphericalTarget$",
+   "kind": "property",
+   "member": true,
+   "from": "FreeCameraController"
+  },
+  {
+   "key": "core:FreeCameraController.onFrameSwitch",
+   "pkg": "core",
+   "name": "FreeCameraController.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "FreeCameraController"
+  },
+  {
+   "key": "core:GamepadInput.running$",
+   "pkg": "core",
+   "name": "GamepadInput.running$",
+   "kind": "accessor",
+   "member": true,
+   "from": "IInput"
+  },
+  {
+   "key": "core:Gg2dWorld.isBeforePhysicsStep",
+   "pkg": "core",
+   "name": "Gg2dWorld.isBeforePhysicsStep",
+   "kind": "accessor",
+   "member": true,
+   "from": "GgWorld"
+  },
+  {
+   "key": "core:Gg2dWorld.onPhysicsStepped",
+   "pkg": "core",
+   "name": "Gg2dWorld.onPhysicsStepped",
+   "kind": "method",
+   "member": true,
+   "from": "GgWorld"
+  },
+  {
+   "key": "core:Gg3dWorld.frame",
+   "pkg": "core",
+   "name": "Gg3dWorld.frame",
+   "kind": "accessor",
+   "member": true,
+   "from": "Gg3dWorld"
+  },
+  {
+   "key": "core:Gg3dWorld.frame$",
+   "pkg": "core",
+   "name": "Gg3dWorld.frame$",
+   "kind": "accessor",
+   "member": true,
+   "from": "Gg3dWorld"
+  },
+  {
+   "key": "core:Gg3dWorld.frameSwitched$",
+   "pkg": "core",
+   "name": "Gg3dWorld.frameSwitched$",
+   "kind": "accessor",
+   "member": true,
+   "from": "Gg3dWorld"
+  },
+  {
+   "key": "core:Gg3dWorld.isBeforePhysicsStep",
+   "pkg": "core",
+   "name": "Gg3dWorld.isBeforePhysicsStep",
+   "kind": "accessor",
+   "member": true,
+   "from": "GgWorld"
+  },
+  {
+   "key": "core:Gg3dWorld.pendingFrame",
+   "pkg": "core",
+   "name": "Gg3dWorld.pendingFrame",
+   "kind": "accessor",
+   "member": true,
+   "from": "Gg3dWorld"
+  },
+  {
+   "key": "core:Gg3dWorld.onPhysicsStepped",
+   "pkg": "core",
+   "name": "Gg3dWorld.onPhysicsStepped",
+   "kind": "method",
+   "member": true,
+   "from": "Gg3dWorld"
+  },
+  {
+   "key": "core:Gg3dWorld.switchFrame",
+   "pkg": "core",
+   "name": "Gg3dWorld.switchFrame",
+   "kind": "method",
+   "member": true,
+   "from": "Gg3dWorld"
+  },
+  {
+   "key": "core:Gg3dWorld.toGlobalDirection",
+   "pkg": "core",
+   "name": "Gg3dWorld.toGlobalDirection",
+   "kind": "method",
+   "member": true,
+   "from": "Gg3dWorld"
+  },
+  {
+   "key": "core:Gg3dWorld.toGlobalPoint",
+   "pkg": "core",
+   "name": "Gg3dWorld.toGlobalPoint",
+   "kind": "method",
+   "member": true,
+   "from": "Gg3dWorld"
+  },
+  {
+   "key": "core:Gg3dWorld.toGlobalRotation",
+   "pkg": "core",
+   "name": "Gg3dWorld.toGlobalRotation",
+   "kind": "method",
+   "member": true,
+   "from": "Gg3dWorld"
+  },
+  {
+   "key": "core:Gg3dWorld.toLocalDirection",
+   "pkg": "core",
+   "name": "Gg3dWorld.toLocalDirection",
+   "kind": "method",
+   "member": true,
+   "from": "Gg3dWorld"
+  },
+  {
+   "key": "core:Gg3dWorld.toLocalPoint",
+   "pkg": "core",
+   "name": "Gg3dWorld.toLocalPoint",
+   "kind": "method",
+   "member": true,
+   "from": "Gg3dWorld"
+  },
+  {
+   "key": "core:Gg3dWorld.toLocalRotation",
+   "pkg": "core",
+   "name": "Gg3dWorld.toLocalRotation",
+   "kind": "method",
+   "member": true,
+   "from": "Gg3dWorld"
+  },
+  {
+   "key": "core:GgCarEntity.onFrameSwitch",
+   "pkg": "core",
+   "name": "GgCarEntity.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "GgCarEntity"
+  },
+  {
+   "key": "core:GgWorld.isBeforePhysicsStep",
+   "pkg": "core",
+   "name": "GgWorld.isBeforePhysicsStep",
+   "kind": "accessor",
+   "member": true,
+   "from": "GgWorld"
+  },
+  {
+   "key": "core:GgWorld.onPhysicsStepped",
+   "pkg": "core",
+   "name": "GgWorld.onPhysicsStepped",
+   "kind": "method",
+   "member": true,
+   "from": "GgWorld"
+  },
+  {
+   "key": "core:Grabbable3dEntity.onFrameSwitch",
+   "pkg": "core",
+   "name": "Grabbable3dEntity.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "Grabbable3dEntity"
+  },
+  {
+   "key": "core:IInput.running$",
+   "pkg": "core",
+   "name": "IInput.running$",
+   "kind": "accessor",
+   "member": true,
+   "from": "IInput"
+  },
+  {
+   "key": "core:KeyboardInput.running$",
+   "pkg": "core",
+   "name": "KeyboardInput.running$",
+   "kind": "accessor",
+   "member": true,
+   "from": "IInput"
+  },
+  {
+   "key": "core:Light3dEntity.onFrameSwitch",
+   "pkg": "core",
+   "name": "Light3dEntity.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "Light3dEntity"
+  },
+  {
+   "key": "core:MapGraph3dEntity.onFrameSwitch",
+   "pkg": "core",
+   "name": "MapGraph3dEntity.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "MapGraph3dEntity"
+  },
+  {
+   "key": "core:MouseInput.running$",
+   "pkg": "core",
+   "name": "MouseInput.running$",
+   "kind": "accessor",
+   "member": true,
+   "from": "IInput"
+  },
+  {
+   "key": "core:MoverCorrection.static toGlobal",
+   "pkg": "core",
+   "name": "MoverCorrection.static toGlobal",
+   "kind": "method",
+   "member": true,
+   "from": "MoverCorrection"
+  },
+  {
+   "key": "core:MoverCorrection.static toLocal",
+   "pkg": "core",
+   "name": "MoverCorrection.static toLocal",
+   "kind": "method",
+   "member": true,
+   "from": "MoverCorrection"
+  },
+  {
+   "key": "core:OrbitCameraController.sphericalTarget$",
+   "pkg": "core",
+   "name": "OrbitCameraController.sphericalTarget$",
+   "kind": "property",
+   "member": true,
+   "from": "OrbitCameraController"
+  },
+  {
+   "key": "core:OrbitCameraController.onFrameSwitch",
+   "pkg": "core",
+   "name": "OrbitCameraController.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "OrbitCameraController"
+  },
+  {
+   "key": "core:ParticleSystem3dEntity.onFrameSwitch",
+   "pkg": "core",
+   "name": "ParticleSystem3dEntity.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "ParticleSystem3dEntity"
+  },
+  {
+   "key": "core:PlayerCharacterController.onFrameSwitch",
+   "pkg": "core",
+   "name": "PlayerCharacterController.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "PlayerCharacterController"
+  },
+  {
+   "key": "core:Qtrn.static normalize",
+   "pkg": "core",
+   "name": "Qtrn.static normalize",
+   "kind": "method",
+   "member": true,
+   "from": "Qtrn"
+  },
+  {
+   "key": "core:RaycastVehicle3dEntity.onFrameSwitch",
+   "pkg": "core",
+   "name": "RaycastVehicle3dEntity.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "RaycastVehicle3dEntity"
+  },
+  {
+   "key": "core:Renderer3dEntity.onFrameSwitch",
+   "pkg": "core",
+   "name": "Renderer3dEntity.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "Renderer3dEntity"
+  },
+  {
+   "key": "core:RigidBodyCorrection.static toGlobal",
+   "pkg": "core",
+   "name": "RigidBodyCorrection.static toGlobal",
+   "kind": "method",
+   "member": true,
+   "from": "RigidBodyCorrection"
+  },
+  {
+   "key": "core:RigidBodyCorrection.static toLocal",
+   "pkg": "core",
+   "name": "RigidBodyCorrection.static toLocal",
+   "kind": "method",
+   "member": true,
+   "from": "RigidBodyCorrection"
+  },
+  {
+   "key": "core:SurfaceFollowingEntity.onFrameSwitch",
+   "pkg": "core",
+   "name": "SurfaceFollowingEntity.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "SurfaceFollowingEntity"
+  },
+  {
+   "key": "core:Trigger3dEntity.onFrameSwitch",
+   "pkg": "core",
+   "name": "Trigger3dEntity.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "Trigger3dEntity"
+  },
+  {
+   "key": "core:Frame3dLike",
+   "pkg": "core",
+   "name": "Frame3dLike",
+   "kind": "interface",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:ICharacterController3dComponent.onFrameSwitch",
+   "pkg": "core",
+   "name": "ICharacterController3dComponent.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "ICharacterController3dComponent"
+  },
+  {
+   "key": "core:IFrameSwitchable",
+   "pkg": "core",
+   "name": "IFrameSwitchable",
+   "kind": "interface",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:IPhysicsWorld3dComponent.onFrameSwitch",
+   "pkg": "core",
+   "name": "IPhysicsWorld3dComponent.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "IPhysicsWorld3dComponent"
+  },
+  {
+   "key": "core:IRaycastVehicleComponent.onFrameSwitch",
+   "pkg": "core",
+   "name": "IRaycastVehicleComponent.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "IRigidBody3dComponent"
+  },
+  {
+   "key": "core:IRigidBody3dComponent.onFrameSwitch",
+   "pkg": "core",
+   "name": "IRigidBody3dComponent.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "IRigidBody3dComponent"
+  },
+  {
+   "key": "core:ITrigger3dComponent.onFrameSwitch",
+   "pkg": "core",
+   "name": "ITrigger3dComponent.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "ITrigger3dComponent"
+  },
+  {
+   "key": "core:IVisualScene3dComponent.onFrameSwitch",
+   "pkg": "core",
+   "name": "IVisualScene3dComponent.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "IVisualScene3dComponent"
+  },
+  {
+   "key": "core:NetworkFrame",
+   "pkg": "core",
+   "name": "NetworkFrame",
+   "kind": "interface",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:Trigger3DSettings.centersDistance",
+   "pkg": "core",
+   "name": "Trigger3DSettings.centersDistance",
+   "kind": "property",
+   "member": true,
+   "from": "Omit"
+  },
+  {
+   "key": "core:Trigger3DSettings.children",
+   "pkg": "core",
+   "name": "Trigger3DSettings.children",
+   "kind": "property",
+   "member": true,
+   "from": "Omit"
+  },
+  {
+   "key": "core:Trigger3DSettings.faces",
+   "pkg": "core",
+   "name": "Trigger3DSettings.faces",
+   "kind": "property",
+   "member": true,
+   "from": "Omit"
+  },
+  {
+   "key": "core:Trigger3DSettings.height",
+   "pkg": "core",
+   "name": "Trigger3DSettings.height",
+   "kind": "property",
+   "member": true,
+   "from": "Omit"
+  },
+  {
+   "key": "core:Trigger3DSettings.radius",
+   "pkg": "core",
+   "name": "Trigger3DSettings.radius",
+   "kind": "property",
+   "member": true,
+   "from": "Omit"
+  },
+  {
+   "key": "core:Trigger3DSettings.radiusX",
+   "pkg": "core",
+   "name": "Trigger3DSettings.radiusX",
+   "kind": "property",
+   "member": true,
+   "from": "Omit"
+  },
+  {
+   "key": "core:Trigger3DSettings.radiusY",
+   "pkg": "core",
+   "name": "Trigger3DSettings.radiusY",
+   "kind": "property",
+   "member": true,
+   "from": "Omit"
+  },
+  {
+   "key": "core:Trigger3DSettings.shape",
+   "pkg": "core",
+   "name": "Trigger3DSettings.shape",
+   "kind": "property",
+   "member": true,
+   "from": "Trigger3DSettings"
+  },
+  {
+   "key": "core:Trigger3DSettings.vertices",
+   "pkg": "core",
+   "name": "Trigger3DSettings.vertices",
+   "kind": "property",
+   "member": true,
+   "from": "Omit"
+  },
+  {
+   "key": "core:TriggerSettings.centersDistance",
+   "pkg": "core",
+   "name": "TriggerSettings.centersDistance",
+   "kind": "property",
+   "member": true,
+   "from": "Omit"
+  },
+  {
+   "key": "core:TriggerSettings.children",
+   "pkg": "core",
+   "name": "TriggerSettings.children",
+   "kind": "property",
+   "member": true,
+   "from": "Omit"
+  },
+  {
+   "key": "core:TriggerSettings.radius",
+   "pkg": "core",
+   "name": "TriggerSettings.radius",
+   "kind": "property",
+   "member": true,
+   "from": "Omit"
+  },
+  {
+   "key": "core:TriggerSettings.shape",
+   "pkg": "core",
+   "name": "TriggerSettings.shape",
+   "kind": "property",
+   "member": true,
+   "from": "TriggerSettings"
+  },
+  {
+   "key": "core:TriggerSettings.vertices",
+   "pkg": "core",
+   "name": "TriggerSettings.vertices",
+   "kind": "property",
+   "member": true,
+   "from": "Omit"
+  },
+  {
+   "key": "core:DirectionHeldOutput",
+   "pkg": "core",
+   "name": "DirectionHeldOutput",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:DirectionName",
+   "pkg": "core",
+   "name": "DirectionName",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:FrameSwitch",
+   "pkg": "core",
+   "name": "FrameSwitch",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:ProceduralSky3dOpts",
+   "pkg": "core",
+   "name": "ProceduralSky3dOpts",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:ProceduralSkyBodies",
+   "pkg": "core",
+   "name": "ProceduralSkyBodies",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:ProceduralSkyCirrus3dOpts",
+   "pkg": "core",
+   "name": "ProceduralSkyCirrus3dOpts",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:ProceduralSkyClouds3dOpts",
+   "pkg": "core",
+   "name": "ProceduralSkyClouds3dOpts",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:ResolvedProceduralSky3dOpts",
+   "pkg": "core",
+   "name": "ResolvedProceduralSky3dOpts",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:PROCEDURAL_SKY_CIRRUS_DEFAULTS",
+   "pkg": "core",
+   "name": "PROCEDURAL_SKY_CIRRUS_DEFAULTS",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:PROCEDURAL_SKY_DEFAULTS",
+   "pkg": "core",
+   "name": "PROCEDURAL_SKY_DEFAULTS",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:claimFrameSwitch",
+   "pkg": "core",
+   "name": "claimFrameSwitch",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:isFrameSwitchable",
+   "pkg": "core",
+   "name": "isFrameSwitchable",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:isProceduralSky",
+   "pkg": "core",
+   "name": "isProceduralSky",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:proceduralSkyBodies",
+   "pkg": "core",
+   "name": "proceduralSkyBodies",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:quantizeNetAngularVelocity",
+   "pkg": "core",
+   "name": "quantizeNetAngularVelocity",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:quantizeNetPosition",
+   "pkg": "core",
+   "name": "quantizeNetPosition",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:quantizeNetRotation",
+   "pkg": "core",
+   "name": "quantizeNetRotation",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:quantizeNetVelocity",
+   "pkg": "core",
+   "name": "quantizeNetVelocity",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:resolveProceduralSky",
+   "pkg": "core",
+   "name": "resolveProceduralSky",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:shapeContains",
+   "pkg": "core",
+   "name": "shapeContains",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:shapeHasMesh",
+   "pkg": "core",
+   "name": "shapeHasMesh",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:switchBodyFrame",
+   "pkg": "core",
+   "name": "switchBodyFrame",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:switchPoseFrame",
+   "pkg": "core",
+   "name": "switchPoseFrame",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:warnIfMeshTrigger",
+   "pkg": "core",
+   "name": "warnIfMeshTrigger",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "matter:MatterTriggerComponent.nativePairCounts",
+   "pkg": "matter",
+   "name": "MatterTriggerComponent.nativePairCounts",
+   "kind": "property",
+   "member": true,
+   "from": "MatterTriggerComponent"
+  },
+  {
+   "key": "matter:MatterTriggerComponent.queryCollides",
+   "pkg": "matter",
+   "name": "MatterTriggerComponent.queryCollides",
+   "kind": "method",
+   "member": true,
+   "from": "MatterTriggerComponent"
+  },
+  {
+   "key": "mobile-controls:TiltInput.running$",
+   "pkg": "mobile-controls",
+   "name": "TiltInput.running$",
+   "kind": "accessor",
+   "member": true,
+   "from": "IInput"
+  },
+  {
+   "key": "multiplayer:Network2dController.worldFrame",
+   "pkg": "multiplayer",
+   "name": "Network2dController.worldFrame",
+   "kind": "method",
+   "member": true,
+   "from": "NetworkController"
+  },
+  {
+   "key": "multiplayer:Network3dController.worldFrame",
+   "pkg": "multiplayer",
+   "name": "Network3dController.worldFrame",
+   "kind": "method",
+   "member": true,
+   "from": "Network3dController"
+  },
+  {
+   "key": "multiplayer:NetworkController.worldFrame",
+   "pkg": "multiplayer",
+   "name": "NetworkController.worldFrame",
+   "kind": "method",
+   "member": true,
+   "from": "NetworkController"
+  },
+  {
+   "key": "rapier2d:Rapier2dTriggerComponent.pendingLeft",
+   "pkg": "rapier2d",
+   "name": "Rapier2dTriggerComponent.pendingLeft",
+   "kind": "property",
+   "member": true,
+   "from": "Rapier2dTriggerComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dCharacterControllerComponent.onFrameSwitch",
+   "pkg": "rapier3d",
+   "name": "Rapier3dCharacterControllerComponent.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier3dCharacterControllerComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dRaycastVehicleComponent.onFrameSwitch",
+   "pkg": "rapier3d",
+   "name": "Rapier3dRaycastVehicleComponent.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier3dRaycastVehicleComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dRigidBodyComponent.onFrameSwitch",
+   "pkg": "rapier3d",
+   "name": "Rapier3dRigidBodyComponent.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier3dRigidBodyComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dTriggerComponent.pendingLeft",
+   "pkg": "rapier3d",
+   "name": "Rapier3dTriggerComponent.pendingLeft",
+   "kind": "property",
+   "member": true,
+   "from": "Rapier3dTriggerComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dTriggerComponent.onFrameSwitch",
+   "pkg": "rapier3d",
+   "name": "Rapier3dTriggerComponent.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier3dRigidBodyComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dWorldComponent.static FRAME_SWITCH_STEP",
+   "pkg": "rapier3d",
+   "name": "Rapier3dWorldComponent.static FRAME_SWITCH_STEP",
+   "kind": "property",
+   "member": true,
+   "from": "Rapier3dWorldComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dWorldComponent.onFrameSwitch",
+   "pkg": "rapier3d",
+   "name": "Rapier3dWorldComponent.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier3dWorldComponent"
+  },
+  {
+   "key": "three:ThreeProceduralSky",
+   "pkg": "three",
+   "name": "ThreeProceduralSky",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "three:ThreeSceneComponent.onFrameSwitch",
+   "pkg": "three",
+   "name": "ThreeSceneComponent.onFrameSwitch",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeSceneComponent"
+  },
+  {
+   "key": "three:ThreeSceneComponent.prepareFrame",
+   "pkg": "three",
+   "name": "ThreeSceneComponent.prepareFrame",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeSceneComponent"
+  },
+  {
+   "key": "three:ThreeSceneComponent.releaseRenderer",
+   "pkg": "three",
+   "name": "ThreeSceneComponent.releaseRenderer",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeSceneComponent"
+  },
+  {
+   "key": "three:THREE_PROCEDURAL_SKY_FRAGMENT_SHADER",
+   "pkg": "three",
+   "name": "THREE_PROCEDURAL_SKY_FRAGMENT_SHADER",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "three:THREE_PROCEDURAL_SKY_VERTEX_SHADER",
+   "pkg": "three",
+   "name": "THREE_PROCEDURAL_SKY_VERTEX_SHADER",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  }
+ ],
+ "removed": [
+  {
+   "key": "core:DirectionKeyboardOutput.leftRight",
+   "pkg": "core",
+   "name": "DirectionKeyboardOutput.leftRight",
+   "kind": "property",
+   "member": true,
+   "from": "DirectionKeyboardOutput"
+  },
+  {
+   "key": "core:DirectionKeyboardOutput.upDown",
+   "pkg": "core",
+   "name": "DirectionKeyboardOutput.upDown",
+   "kind": "property",
+   "member": true,
+   "from": "DirectionKeyboardOutput"
+  }
+ ],
+ "changed": [
+  {
+   "key": "core:AudioSource3dEntity",
+   "pkg": "core",
+   "name": "AudioSource3dEntity",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:Camera3dEntity",
+   "pkg": "core",
+   "name": "Camera3dEntity",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:CharacterController3dEntity",
+   "pkg": "core",
+   "name": "CharacterController3dEntity",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:DirectionInput.output$",
+   "pkg": "core",
+   "name": "DirectionInput.output$",
+   "kind": "accessor",
+   "member": true,
+   "from": "DirectionInput"
+  },
+  {
+   "key": "core:Entity3d",
+   "pkg": "core",
+   "name": "Entity3d",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:FreeCameraController",
+   "pkg": "core",
+   "name": "FreeCameraController",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:Gg3dWorld.constructor",
+   "pkg": "core",
+   "name": "Gg3dWorld.constructor",
+   "kind": "constructor",
+   "member": true,
+   "from": "Gg3dWorld"
+  },
+  {
+   "key": "core:GgCarEntity",
+   "pkg": "core",
+   "name": "GgCarEntity",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:Light3dEntity",
+   "pkg": "core",
+   "name": "Light3dEntity",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:MapGraph3dEntity",
+   "pkg": "core",
+   "name": "MapGraph3dEntity",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:MoverCorrection.static capture",
+   "pkg": "core",
+   "name": "MoverCorrection.static capture",
+   "kind": "method",
+   "member": true,
+   "from": "MoverCorrection"
+  },
+  {
+   "key": "core:MoverCorrection.static correct",
+   "pkg": "core",
+   "name": "MoverCorrection.static correct",
+   "kind": "method",
+   "member": true,
+   "from": "MoverCorrection"
+  },
+  {
+   "key": "core:OrbitCameraController",
+   "pkg": "core",
+   "name": "OrbitCameraController",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:ParticleSystem3dEntity",
+   "pkg": "core",
+   "name": "ParticleSystem3dEntity",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:PlayerCharacterController",
+   "pkg": "core",
+   "name": "PlayerCharacterController",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:Renderer3dEntity",
+   "pkg": "core",
+   "name": "Renderer3dEntity",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:RigidBodyCorrection.static capture",
+   "pkg": "core",
+   "name": "RigidBodyCorrection.static capture",
+   "kind": "method",
+   "member": true,
+   "from": "RigidBodyCorrection"
+  },
+  {
+   "key": "core:RigidBodyCorrection.static correct",
+   "pkg": "core",
+   "name": "RigidBodyCorrection.static correct",
+   "kind": "method",
+   "member": true,
+   "from": "RigidBodyCorrection"
+  },
+  {
+   "key": "core:SurfaceFollowingEntity",
+   "pkg": "core",
+   "name": "SurfaceFollowingEntity",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:SurfaceFollowingEntity.followFunc",
+   "pkg": "core",
+   "name": "SurfaceFollowingEntity.followFunc",
+   "kind": "accessor",
+   "member": true,
+   "from": "SurfaceFollowingEntity"
+  },
+  {
+   "key": "core:Trigger3dEntity",
+   "pkg": "core",
+   "name": "Trigger3dEntity",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:Environment3DSettings.background",
+   "pkg": "core",
+   "name": "Environment3DSettings.background",
+   "kind": "property",
+   "member": true,
+   "from": "Environment3DSettings"
+  },
+  {
+   "key": "core:Environment3DSettings.environmentMap",
+   "pkg": "core",
+   "name": "Environment3DSettings.environmentMap",
+   "kind": "property",
+   "member": true,
+   "from": "Environment3DSettings"
+  },
+  {
+   "key": "core:Trigger3DSettings",
+   "pkg": "core",
+   "name": "Trigger3DSettings",
+   "kind": "interface",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:TriggerSettings",
+   "pkg": "core",
+   "name": "TriggerSettings",
+   "kind": "interface",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:DirectionKeyboardOutput",
+   "pkg": "core",
+   "name": "DirectionKeyboardOutput",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:Environment3dOpts.background",
+   "pkg": "core",
+   "name": "Environment3dOpts.background",
+   "kind": "property",
+   "member": true,
+   "from": "Environment3dOpts"
+  },
+  {
+   "key": "core:Environment3dOpts.environmentMap",
+   "pkg": "core",
+   "name": "Environment3dOpts.environmentMap",
+   "kind": "property",
+   "member": true,
+   "from": "Environment3dOpts"
+  },
+  {
+   "key": "core:captureMover",
+   "pkg": "core",
+   "name": "captureMover",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:captureRigidBody",
+   "pkg": "core",
+   "name": "captureRigidBody",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:correctMover",
+   "pkg": "core",
+   "name": "correctMover",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:correctRigidBody",
+   "pkg": "core",
+   "name": "correctRigidBody",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:VERSION",
+   "pkg": "core",
+   "name": "VERSION",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "mobile-controls:TouchButton.bindDirection",
+   "pkg": "mobile-controls",
+   "name": "TouchButton.bindDirection",
+   "kind": "method",
+   "member": true,
+   "from": "TouchButton"
+  },
+  {
+   "key": "rapier2d:Rapier2dTriggerComponent.overlaps",
+   "pkg": "rapier2d",
+   "name": "Rapier2dTriggerComponent.overlaps",
+   "kind": "property",
+   "member": true,
+   "from": "Rapier2dTriggerComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dTriggerComponent.onEnter$",
+   "pkg": "rapier3d",
+   "name": "Rapier3dTriggerComponent.onEnter$",
+   "kind": "property",
+   "member": true,
+   "from": "Rapier3dTriggerComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dTriggerComponent.onLeft$",
+   "pkg": "rapier3d",
+   "name": "Rapier3dTriggerComponent.onLeft$",
+   "kind": "property",
+   "member": true,
+   "from": "Rapier3dTriggerComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dTriggerComponent.overlaps",
+   "pkg": "rapier3d",
+   "name": "Rapier3dTriggerComponent.overlaps",
+   "kind": "property",
+   "member": true,
+   "from": "Rapier3dTriggerComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dTriggerComponent.onEntityEntered",
+   "pkg": "rapier3d",
+   "name": "Rapier3dTriggerComponent.onEntityEntered",
+   "kind": "accessor",
+   "member": true,
+   "from": "Rapier3dTriggerComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dTriggerComponent.onEntityLeft",
+   "pkg": "rapier3d",
+   "name": "Rapier3dTriggerComponent.onEntityLeft",
+   "kind": "accessor",
+   "member": true,
+   "from": "Rapier3dTriggerComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dTriggerComponent.notifyOverlap",
+   "pkg": "rapier3d",
+   "name": "Rapier3dTriggerComponent.notifyOverlap",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier3dTriggerComponent"
+  }
+ ],
+ "moved": [
+  {
+   "key": "core:Gg3dWorld.dispose",
+   "pkg": "core",
+   "name": "Gg3dWorld.dispose",
+   "kind": "method",
+   "member": true,
+   "from": "Gg3dWorld",
+   "previous": "GgWorld"
+  }
+ ],
+ "counts": {
+  "added": 134,
+  "removed": 2,
+  "changed": 41,
+  "moved": 1,
+  "newSymbols": 32,
+  "newMembers": 102
+ }
+}

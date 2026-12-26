@@ -1,0 +1,296 @@
+---
+title: Audio
+description: Positional 2D and 3D sound with @gg-web-engine/audio - the audio scene, loading clips, sources attached to entities, level sounds, browser autoplay rules, pooling and the voice budget.
+sidebar:
+  order: 8
+sources:
+  - packages/audio/src
+  - packages/core/src/base/components/audio
+  - packages/core/src/3d/components/audio
+  - packages/core/src/2d/components/audio
+  - packages/core/src/3d/entities/audio-source-3d.entity.ts
+  - packages/core/src/2d/entities/audio-source-2d.entity.ts
+  - packages/core/src/base/blueprint/nodes/play-sound.node.ts
+  - packages/core/src/3d/level-loader.ts
+  - packages/core/src/base/audio
+  - examples/3d/portal-room/index.ts
+  - examples/3d/screens/level.ts
+verified: 35a1eee7
+---
+import Api from '../../../../components/guides/Api.astro';
+import ApiCards from '../../../../components/guides/ApiCards.astro';
+import ExampleCards from '../../../../components/guides/ExampleCards.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+`@gg-web-engine/audio` gives a world positional sound, built directly on the browser's Web Audio API
+with no third-party library. It is the world's third scene, next to rendering and physics: an
+`audioScene` that the world initializes, updates every tick and disposes with everything else. Sounds
+are sources placed in the world like display objects, heard from a listener that is normally the
+camera.
+
+<ExampleCards dirs={['3d/portal-room', '3d/screens']} />
+
+## The audio scene
+
+Install the package (`npm install @gg-web-engine/audio`) and pass a scene of matching dimension,
+<Api name="audio:WebAudioScene3dComponent" /> or <Api name="audio:WebAudioScene2dComponent" />, to the
+world:
+
+```ts
+import { Gg3dWorld, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld, ThreeSceneComponent } from '@gg-web-engine/three';
+import { AmmoGgWorld, AmmoWorldComponent } from '@gg-web-engine/ammo';
+import { WebAudioGgWorld3D, WebAudioScene3dComponent } from '@gg-web-engine/audio';
+// ---cut---
+const world: TypedGg3dWorld<ThreeGgWorld, AmmoGgWorld, WebAudioGgWorld3D> = new Gg3dWorld({
+  visualScene: new ThreeSceneComponent(),
+  physicsWorld: new AmmoWorldComponent(),
+  audioScene: new WebAudioScene3dComponent(),
+});
+await world.init(); // initializes the audio scene with the others
+```
+
+`WebAudioGgWorld3D`, as the third type argument, types `world.audioScene` and the sources it creates
+as the Web Audio classes; without it they are typed by core's audio interfaces, which is enough for
+everything on this page.
+
+Three things happen without any code:
+
+- **The listener follows the camera.** When the world gets its first and only renderer, its camera
+  becomes the scene's listener. With several renderers (a minimap, split screen) the world warns
+  and you choose with <Api name="IAudioSceneComponent.setActiveListener" />.
+- **A paused world is silent.** Pausing the world pauses every source in place; resuming continues
+  them.
+- **Nothing is heard before the first tick.** Sources started while a level loads begin on the
+  world's first tick, already where their entities are, instead of playing at the origin while the
+  level builds.
+
+## Loading clips
+
+A clip is decoded audio (an `AudioBuffer`). Load it through the world's loader, which fetches and
+decodes each URL once per world, reports progress and takes an abort signal like every other asset
+(see [Assets](/learn/building/assets/)):
+
+```ts
+import { Gg3dWorld } from '@gg-web-engine/core';
+declare const world: Gg3dWorld;
+// ---cut---
+const clip = await world.loader.loadClip('assets/sfx/radio.mp3');
+```
+
+`world.audioScene.factory.loadClip(url)` also works and caches by URL on the scene; it is what to
+use on a scene that has no world. A failed load is not cached, so loading again retries.
+
+## Sources and where they play
+
+<Api name="IAudioSourceComponent" /> is one sound instance, created from a clip with
+`world.audioScene.factory.createSource(descriptor)`. The <Api name="AudioSourceDescriptor" /> sets
+`loop` (with an optional `loopStart`/`loopEnd` region for a clip with a lead-in), `volume`,
+`playbackRate`, `spatial` (`false` for music and UI), `bus` (`"sfx"` by default), `priority` and
+`autoplay` (`true` by default). The source has `play()`, `pause()`, `stop()`, an `ended$` that fires
+when a non-looping clip ends, and <Api name="IAudioSourceComponent.fadeTo" /> for an audible fade.
+
+To place a source in the world, wrap it in <Api name="AudioSource3dEntity" />
+(<Api name="AudioSource2dEntity" /> in 2D). One class covers three placements:
+
+- **Static**: `new AudioSource3dEntity(source)` stays where you put it.
+- **Attached**: `new AudioSource3dEntity(source, target)` copies `target`'s position and rotation
+  every tick, after physics has moved it.
+- **One-shot**: <Api name="AudioSource3dEntity.playOneShot" /> plays once at a point and removes and
+  disposes itself when the clip ends.
+
+The portal room example does all of this for a carried radio: a music loop that rides on the radio,
+and a knock where it hits something.
+
+```ts
+import { AudioSource3dEntity, Entity3d, Gg3dWorld, Pnt3 } from '@gg-web-engine/core';
+import { throttleTime } from 'rxjs';
+declare const world: Gg3dWorld;
+declare const radio: Entity3d;
+// ---cut---
+const music = world.audioScene!.factory.createSource({
+  clip: await world.loader.loadClip('assets/sfx/radio.mp3'),
+  loop: true,
+  volume: 0.5,
+});
+music.refDistance = 1.5; // full volume up to 1.5 m from the listener
+music.maxDistance = 14; // the default 'linear' falloff ends here
+// attached: follows the radio; as its child it is removed and disposed with it
+radio.addChildren(new AudioSource3dEntity(music, radio));
+
+const hitClip = await world.loader.loadClip('assets/sfx/hit.mp3');
+radio.onCollisionStart.pipe(throttleTime(100)).subscribe(({ position, relativeVelocity }) => {
+  if (Pnt3.len(relativeVelocity) > 0.5) {
+    AudioSource3dEntity.playOneShot(world, { clip: hitClip }, position);
+  }
+});
+```
+
+An attached source doesn't follow its target out of the world. Making it a child, as above, is what
+removes it with the target.
+
+A 3D source fades with distance by `refDistance`, `maxDistance`, `rolloffFactor` and
+`distanceModel` (see <Api name="IAudioSource3dComponent" />). The model defaults to `'linear'`, not
+the Web Audio default `'inverse'`, whose steep slope near the listener turns small position jitter
+into audible volume swings. A cone (`coneInnerAngle`, `coneOuterAngle`, `coneOuterGain`) points along
+the source's local `+Y`, the forward axis of bodies in this Z-up engine. 2D sources have the same
+distance settings and no cone.
+
+## Sounds in a level
+
+A level JSON places static and ambient sounds with the built-in `"Sound"` class
+(<Api name="Sound3DSettings" />), and plays one-shots from entity events with the `"PlaySound"`
+blueprint node (<Api name="PlaySoundNodeSettings" />). Both load their clips with the level, so the
+level's progress covers them (see [Levels as data](/learn/building/levels/)):
+
+```ts
+import { LevelJson } from '@gg-web-engine/core';
+// ---cut---
+const level: LevelJson = {
+  entities: [
+    // level music: not positional, on its own bus (loop defaults to true for "Sound")
+    {
+      class: 'Sound',
+      name: 'Music',
+      config: { path: 'assets/music.mp3', spatial: false, volume: 0.4, bus: 'music' },
+    },
+    // an ambient loop at a place in the level
+    {
+      class: 'Sound',
+      name: 'Waterfall',
+      position: { x: 4, y: 10, z: 1 },
+      config: { path: 'assets/waterfall.ogg', refDistance: 2, maxDistance: 25 },
+    },
+    // a bell wherever something enters the trigger
+    {
+      class: 'Trigger',
+      name: 'Doorway',
+      position: { x: 0, y: 6, z: 1 },
+      config: { dimensions: { x: 2, y: 0.5, z: 2 } },
+      events: { onEntityEntered: { type: 'PlaySound', settings: { clip: 'assets/bell.mp3' } } },
+    },
+  ],
+};
+```
+
+`"PlaySound"` plays at the position of whatever triggered it (here, the entity entering) unless its
+settings give one. Wired to `onCollisionStart`, its `impactClips` pick a different clip for a light
+tap and a hard crash. A sound attached to another entity, such as an engine, is app code, as above.
+
+## Buses and volume
+
+Every source plays on a bus, named in its descriptor. Buses need no declaration;
+<Api name="IAudioSceneComponent.setBusVolume" /> and `masterVolume` are what volume sliders set.
+<Api name="IAudioSceneComponent.setBusParent" /> routes one bus into another, so volumes multiply down
+the chain, and <Api name="IAudioSceneComponent.setBusReverb" /> puts a reverb on a bus (a tunnel, a
+cave), made to be faded every frame through its `wet` level:
+
+```ts
+import { Gg3dWorld } from '@gg-web-engine/core';
+declare const world: Gg3dWorld;
+declare const settings: { musicVolume: number; effectsVolume: number };
+// ---cut---
+const audio = world.audioScene!;
+audio.setBusParent('engine', 'world');
+audio.setBusParent('sfx', 'world');
+audio.setBusReverb('world', { decay: 1.8, preDelay: 0.03, damping: 0.3, wet: 0 }); // prepared, silent
+audio.setBusVolume('sfx', settings.effectsVolume);
+audio.setBusVolume('music', settings.musicVolume); // music stays dry, beside "world"
+```
+
+Each world's scene has its own buses, so apply the player's settings to every new world.
+
+## Browser autoplay rules
+
+Browsers keep an `AudioContext` silent until the user interacts with the page. The scene handles
+this: for as long as it lives, it listens on `window` for `pointerdown`, `pointerup`, `touchend`,
+`click` and `keydown` (in the capture phase, so on-screen controls that stop their events don't hide
+them) and starts the context on the first one the browser accepts. Sounds started before that, such
+as level music, begin when the context starts. A game with its own "click to start" button can call
+`world.audioScene.context.resume()` in that click; a context you suspend yourself with
+`context.suspend()` stays suspended until your own `resume()`.
+
+iOS adds a catch: a new context starts on its own only if it is created within a moment of a tap. A
+world created at the end of a long load gets a context that stays silent until the player taps
+again, and holding an on-screen stick doesn't count. The fix is one long-lived scene for the menus,
+unlocked by the first tap, whose context every world shares:
+
+```ts
+import { Gg3dWorld } from '@gg-web-engine/core';
+import { ThreeSceneComponent } from '@gg-web-engine/three';
+import { WebAudioScene3dComponent } from '@gg-web-engine/audio';
+declare const playButton: HTMLButtonElement;
+// ---cut---
+// once, at startup: lives as long as the app and owns the context
+const menuAudio = new WebAudioScene3dComponent();
+await menuAudio.init(); // starts listening for the gestures that unlock the context
+const click = await menuAudio.factory.loadClip('assets/ui/click.mp3');
+// a sound with no place in any world
+playButton.addEventListener('click', () => menuAudio.playOneShot({ clip: click, bus: 'ui' }));
+
+// for every game session
+const world = new Gg3dWorld({
+  visualScene: new ThreeSceneComponent(),
+  audioScene: new WebAudioScene3dComponent({ context: menuAudio.context }),
+});
+```
+
+Scenes on one context never silence each other: pausing a world pauses only its own sources, and
+the context is closed only when the last scene on it is disposed. Volumes, buses and the voice
+budget stay per scene. <Api name="MusicPlayer" /> (in core) plays crossfading playlists on such a
+menu scene, or on a world's scene, where it pauses with the world.
+
+## Many sounds at once
+
+For one effect fired many times a second (impacts in a debris field, footsteps of a crowd),
+<Api name="audio:AudioSourcePool" /> reuses a fixed number of sources instead of creating one per hit.
+Every voice shares the pool's descriptor; only the position changes per `play()`, and once all voices
+are busy the oldest is cut off:
+
+```ts
+import { Entity3d, Gg3dWorld, Point3, Point4 } from '@gg-web-engine/core';
+import { AudioSourcePool } from '@gg-web-engine/audio';
+declare const world: Gg3dWorld;
+declare const debris: Entity3d[];
+// ---cut---
+const clip = await world.loader.loadClip('assets/sfx/clink.mp3');
+const clinks = new AudioSourcePool<Point3, Point4>(world.audioScene!, { clip, volume: 0.6, priority: -1 }, 8);
+for (const piece of debris) {
+  piece.onCollisionStart.subscribe(({ position, impulse }) => impulse > 1 && clinks.play(position));
+}
+// with the level: clinks.dispose();
+```
+
+Pool voices are never added to a world. In 3D that changes nothing, since the browser's panner
+places them; a 2D scene pans and attenuates only sources that are in a world, so in 2D place
+repeated sounds with `AudioSource2dEntity.playOneShot` instead.
+
+A pool bounds allocations for one effect. What bounds the whole scene is the voice budget,
+<Api name="IAudioSceneComponent.maxVoices" /> (unlimited by default). Beyond it, the lowest-ranked
+playing sources go virtual: silent and free of audio processing while their playback position keeps
+advancing, and faded back in where they would be once they rank inside the budget again. Audible
+sources rank before silent ones, then higher `priority` wins (give music, UI and the player's own
+car a high one), then loudness at the listener. A virtual one-shot still fires `ended$` when it would
+have ended.
+
+On phones, every source costs audio-thread CPU, and an HRTF panner most of all.
+<Api name="applyMobileAudioDefaults" /> sets a 16-voice budget and the much cheaper `'equalpower'`
+panning on a touch device, and does nothing elsewhere. Call it right after creating a scene, before
+creating sources:
+
+```ts
+import { applyMobileAudioDefaults, Gg3dWorld } from '@gg-web-engine/core';
+declare const world: Gg3dWorld;
+// ---cut---
+applyMobileAudioDefaults(world.audioScene!);
+```
+
+<Aside title="Inspecting audio while developing">
+With the [dev console](/learn/shipping/dev-tools/) on, `audio_voices`, `audio_bus_volume`,
+`audio_bus_parent`, `audio_reverb` and `audio_set_listener` read and change the selected world's
+audio scene.
+</Aside>
+
+## Related API
+
+<ApiCards names={['audio:WebAudioScene3dComponent', 'IAudioSceneComponent', 'IAudioSourceComponent', 'AudioSource3dEntity', 'audio:AudioSourcePool', 'MusicPlayer']} />

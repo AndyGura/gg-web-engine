@@ -1,0 +1,82 @@
+---
+// How this site is built and how complete it is: doc coverage per package, what is generated
+// and what is written, and the checks that keep it current.
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import CoverageChart from '../components/charts/CoverageChart.astro';
+import { api, coverage, meta, url } from '../lib/data';
+import { REPO_URL } from '../../scripts/lib/config.mjs';
+
+const cov = coverage();
+const m = meta();
+const pages = Object.keys(api().pages).length;
+const missing = Object.entries(cov.packages as Record<string, any>).map(([pkg, p]) => ({ pkg, n: p.missing.length, kinds: p.missing.reduce((a: any, x: any) => ((a[x.kind] = (a[x.kind] ?? 0) + 1), a), {}) }));
+---
+
+<StarlightPage
+  frontmatter={{
+    title: 'About these docs',
+    description: 'How the GG Web Engine documentation is generated and kept current, and how much of the API has doc comments.',
+    editUrl: false,
+    lastUpdated: false,
+  }}
+  headings={[
+    { depth: 2, slug: 'how', text: 'How the site is built' },
+    { depth: 2, slug: 'coverage', text: 'Doc coverage' },
+    { depth: 2, slug: 'checks', text: 'Checks' },
+  ]}
+>
+  <p class="gg-lead">This site has two kinds of content. Everything about the code is generated from the repository at build time; the guides are written, and checked against the code.</p>
+
+  <h2 id="how">How the site is built</h2>
+  <div class="gg-tbl-wrap not-content"><table class="gg-plain">
+    <thead><tr><th>Part</th><th>Source</th><th>Updated</th></tr></thead>
+    <tbody>
+      <tr><td><a href={url('/api/')}>API reference</a> ({pages} pages)</td><td>TypeDoc over <code>packages/*/src</code>: doc comments, signatures, inheritance, source links</td><td>Every build</td></tr>
+      <tr><td><a href={url('/backends/')}>Backend matrices</a></td><td>Which adapter class implements which core contract (TypeDoc)</td><td>Every build</td></tr>
+      <tr><td>Download sizes, backend differences</td><td><code>README.md</code> (sizes written by <code>etc/bundle_sizes.mjs</code> at release)</td><td>Every build</td></tr>
+      <tr><td><a href={url('/examples/')}>Examples</a></td><td><code>examples/examples.json</code>, screenshots from <code>scripts/capture-banners.mjs</code></td><td>Every build; screenshots when examples are deployed</td></tr>
+      <tr><td><a href={url('/changelog/')}>Changelog</a></td><td><code>CHANGELOG.md</code>, plus an API snapshot per release in <code>documentation/data/</code></td><td>Every build; snapshot at release</td></tr>
+      <tr><td><a href={url('/showcase/')}>Showcase</a></td><td><code>documentation/data/showcase.json</code></td><td>By pull request</td></tr>
+      <tr><td><a href={url('/learn/start/introduction/')}>Guides</a></td><td>Written in <code>documentation/src/content/docs</code>; each lists the source files it describes</td><td>With the code they describe</td></tr>
+    </tbody>
+  </table></div>
+  <p>
+    A symbol deleted from the code disappears from the reference on the next build, a guide that links to it fails the build, and the release that removed it lists
+    it under its API changes.
+  </p>
+
+  <h2 id="coverage">Doc coverage</h2>
+  <p>
+    {cov.total.documented.toLocaleString('en-US')} of {cov.total.public.toLocaleString('en-US')} public symbols and members ({((cov.total.documented / cov.total.public) * 100).toFixed(1)}%) have a doc
+    comment in v{m.version}.
+  </p>
+  <CoverageChart />
+  {
+    missing.some(x => x.n) && (
+      <details class="gg-tree">
+        <summary>What is still undocumented</summary>
+        <table class="gg-plain">
+          <tbody>
+            {missing
+              .filter(x => x.n)
+              .map(x => (
+                <tr>
+                  <td><code>{x.pkg}</code></td>
+                  <td class="num">{x.n}</td>
+                  <td>{Object.entries(x.kinds).map(([k, n]) => `${n} ${k}`).join(', ')}</td>
+                </tr>
+              ))}
+          </tbody>
+        </table>
+      </details>
+    )
+  }
+
+  <h2 id="checks">Checks</h2>
+  <ul>
+    <li><code>node documentation/scripts/check-docs.mjs</code> (pull requests): every <code>&lt;Api&gt;</code> link in a guide resolves to a symbol that exists, every page link resolves, every TypeScript code block in a guide compiles against the local packages, and no package has more undocumented public symbols than at the last release.</li>
+    <li>It also lists guides whose source files changed after the commit they were last checked against, so they get re-read.</li>
+    <li>A doc comment that links to a symbol that doesn't exist fails it too (comments of third-party code a package re-exports aside).</li>
+  </ul>
+  <p>The process for contributors is in <a href={`${REPO_URL}/blob/main/CONTRIBUTING.md`}>CONTRIBUTING.md</a>.</p>
+</StarlightPage>

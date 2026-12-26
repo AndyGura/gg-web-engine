@@ -1,0 +1,389 @@
+{
+ "$comment": "Public API size and documented share per release, appended by `scripts/build-data.mjs --release X` (the release job). Counted by scripts/lib/coverage.mjs.",
+ "releases": [
+  {
+   "version": "0.0.86",
+   "date": "2026-10-22",
+   "public": 3825,
+   "documented": 2617,
+   "packages": {
+    "core": [
+     2365,
+     1529
+    ],
+    "three": [
+     141,
+     105
+    ],
+    "pixi": [
+     123,
+     94
+    ],
+    "rapier3d": [
+     121,
+     96
+    ],
+    "ammo": [
+     126,
+     97
+    ],
+    "rapier2d": [
+     91,
+     69
+    ],
+    "matter": [
+     89,
+     70
+    ],
+    "audio": [
+     124,
+     75
+    ],
+    "multiplayer": [
+     487,
+     378
+    ],
+    "mobile-controls": [
+     158,
+     104
+    ]
+   }
+  },
+  {
+   "version": "0.0.87",
+   "date": "2026-10-22",
+   "public": 3831,
+   "documented": 2626,
+   "packages": {
+    "core": [
+     2365,
+     1529
+    ],
+    "three": [
+     141,
+     105
+    ],
+    "pixi": [
+     123,
+     94
+    ],
+    "rapier3d": [
+     121,
+     96
+    ],
+    "ammo": [
+     126,
+     97
+    ],
+    "rapier2d": [
+     91,
+     69
+    ],
+    "matter": [
+     89,
+     70
+    ],
+    "audio": [
+     130,
+     84
+    ],
+    "multiplayer": [
+     487,
+     378
+    ],
+    "mobile-controls": [
+     158,
+     104
+    ]
+   }
+  },
+  {
+   "version": "0.0.88",
+   "date": "2026-10-25",
+   "public": 3838,
+   "documented": 2631,
+   "packages": {
+    "core": [
+     2372,
+     1534
+    ],
+    "three": [
+     141,
+     105
+    ],
+    "pixi": [
+     123,
+     94
+    ],
+    "rapier3d": [
+     121,
+     96
+    ],
+    "ammo": [
+     126,
+     97
+    ],
+    "rapier2d": [
+     91,
+     69
+    ],
+    "matter": [
+     89,
+     70
+    ],
+    "audio": [
+     130,
+     84
+    ],
+    "multiplayer": [
+     487,
+     378
+    ],
+    "mobile-controls": [
+     158,
+     104
+    ]
+   }
+  },
+  {
+   "version": "0.0.89",
+   "date": "2026-10-28",
+   "public": 3993,
+   "documented": 2775,
+   "packages": {
+    "core": [
+     2496,
+     1650
+    ],
+    "three": [
+     157,
+     118
+    ],
+    "pixi": [
+     123,
+     94
+    ],
+    "rapier3d": [
+     126,
+     101
+    ],
+    "ammo": [
+     136,
+     107
+    ],
+    "rapier2d": [
+     91,
+     69
+    ],
+    "matter": [
+     89,
+     70
+    ],
+    "audio": [
+     130,
+     84
+    ],
+    "multiplayer": [
+     487,
+     378
+    ],
+    "mobile-controls": [
+     158,
+     104
+    ]
+   }
+  },
+  {
+   "version": "0.0.90",
+   "date": "2026-11-02",
+   "public": 4039,
+   "documented": 2820,
+   "packages": {
+    "core": [
+     2519,
+     1667
+    ],
+    "three": [
+     157,
+     118
+    ],
+    "pixi": [
+     131,
+     105
+    ],
+    "rapier3d": [
+     130,
+     105
+    ],
+    "ammo": [
+     136,
+     107
+    ],
+    "rapier2d": [
+     98,
+     76
+    ],
+    "matter": [
+     93,
+     76
+    ],
+    "audio": [
+     130,
+     84
+    ],
+    "multiplayer": [
+     487,
+     378
+    ],
+    "mobile-controls": [
+     158,
+     104
+    ]
+   }
+  },
+  {
+   "version": "0.0.91",
+   "date": "2026-11-11",
+   "public": 4081,
+   "documented": 2863,
+   "packages": {
+    "core": [
+     2555,
+     1702
+    ],
+    "three": [
+     163,
+     126
+    ],
+    "pixi": [
+     131,
+     105
+    ],
+    "rapier3d": [
+     130,
+     105
+    ],
+    "ammo": [
+     136,
+     107
+    ],
+    "rapier2d": [
+     98,
+     76
+    ],
+    "matter": [
+     93,
+     76
+    ],
+    "audio": [
+     130,
+     84
+    ],
+    "multiplayer": [
+     487,
+     378
+    ],
+    "mobile-controls": [
+     158,
+     104
+    ]
+   }
+  },
+  {
+   "version": "0.0.92",
+   "date": "2026-12-05",
+   "public": 4119,
+   "documented": 2888,
+   "packages": {
+    "core": [
+     2581,
+     1722
+    ],
+    "three": [
+     174,
+     129
+    ],
+    "pixi": [
+     131,
+     105
+    ],
+    "rapier3d": [
+     130,
+     105
+    ],
+    "ammo": [
+     136,
+     107
+    ],
+    "rapier2d": [
+     98,
+     76
+    ],
+    "matter": [
+     93,
+     76
+    ],
+    "audio": [
+     131,
+     86
+    ],
+    "multiplayer": [
+     487,
+     378
+    ],
+    "mobile-controls": [
+     158,
+     104
+    ]
+   }
+  },
+  {
+   "version": "0.0.93",
+   "date": "2026-12-18",
+   "public": 4406,
+   "documented": 3129,
+   "packages": {
+    "core": [
+     2781,
+     1887
+    ],
+    "three": [
+     261,
+     205
+    ],
+    "pixi": [
+     131,
+     105
+    ],
+    "rapier3d": [
+     130,
+     105
+    ],
+    "ammo": [
+     136,
+     107
+    ],
+    "rapier2d": [
+     98,
+     76
+    ],
+    "matter": [
+     93,
+     76
+    ],
+    "audio": [
+     131,
+     86
+    ],
+    "multiplayer": [
+     487,
+     378
+    ],
+    "mobile-controls": [
+     158,
+     104
+    ]
+   }
+  }
+ ]
+}

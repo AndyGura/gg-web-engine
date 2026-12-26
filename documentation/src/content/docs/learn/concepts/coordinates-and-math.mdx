@@ -1,0 +1,236 @@
+---
+title: Coordinates and math
+description: The engine's axes and units - Z-up 3D, the y-down 2D plane, meters and radians - and the point, quaternion and line helpers with the recipes games use most.
+sidebar:
+  order: 4
+sources:
+  - packages/core/src/base/math
+  - packages/core/src/base/models/points.ts
+  - packages/core/src/base/models/geometry-nodes.ts
+  - packages/core/src/base/pipes/gg-elastic.pipe.ts
+  - packages/core/src/3d/models/shapes.ts
+  - packages/core/src/2d/interfaces/i-positionable-2d.ts
+  - packages/core/src/3d/models/frame-3d.ts
+verified: 35a1eee7
+---
+import Api from '../../../../components/guides/Api.astro';
+import ApiCards from '../../../../components/guides/ApiCards.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Positions, rotations and sizes in the engine are plain data in fixed units, with one axis convention
+per dimension. A small set of static helpers does the math on them.
+
+## 3D is Z-up
+
+Every 3D world is Z-up, with no setting to change it: `{x, y}` is the ground plane and `+Z` points
+to the sky. Gravity is `{ x: 0, y: 0, z: -9.82 }` by default. Core, every adapter and every example
+follow this, and the adapters turn their libraries' Y-up primitives (three.js cylinders, capsules
+and cones, Bullet's and Rapier's shapes) so that what you create lines up with the world: a
+`CYLINDER`, `CAPSULE` or `CONE` stands along its local Z axis, a `PLANE` faces `+Z`. You never
+compensate for Y-up yourself.
+
+Two consequences are worth remembering:
+
+- A camera looks along its local `-Z`, so a camera with no rotation looks straight down at the
+  ground. Point it with `Qtrn.lookAt` (see [Look at a point](#look-at-a-point)).
+- Directional and spot lights shine along their local `-Z` too, the way a camera with the same
+  rotation looks.
+
+Models exported from Blender with the bundled add-on keep Blender's own Z-up axes.
+
+## 2D is the screen plane
+
+A 2D world uses `{x, y}` with `+y` pointing down on screen, as the canvas does. Gravity is
+`{ x: 0, y: 9.82 }`. A rotation is an angle in radians, and a positive angle turns `+x` towards
+`+y`: clockwise on screen. A 2D camera's `position` is the world point at the center of the canvas,
+or at its top-left corner with `camera.origin = 'top-left'`.
+
+## Units
+
+Both dimensions measure in **meters, kilograms and seconds**: positions and sizes in meters,
+velocities in m/s, forces in newtons, gravity in m/s². Angles are **radians** everywhere except a
+perspective camera's `fov`, which is in degrees.
+
+Two kinds of time appear in the API:
+
+- Clock and tick times are **milliseconds**: `tick$` deltas, `world.worldTime`, `maxTickDelta`,
+  `fixedPhysicsStep`. Divide a tick's `delta` by 1000 before multiplying a speed by it.
+- Particle lifetimes, frame durations and emission rates are in **seconds**.
+
+A 2D game is in meters too. How many screen pixels a meter covers is the renderer's business: Pixi.js
+draws 100 pixels per meter at zoom 1 by default (`PixiSceneComponent`'s `pixelsPerMeter`), and the
+camera's `zoom` scales that. A box of `{ x: 0.5, y: 0.5 }` is a half-meter crate, 50 pixels wide at
+zoom 1.
+
+## Points are plain, read-only data
+
+<Api name="Point2" /> (`{ x, y }`), <Api name="Point3" /> (`{ x, y, z }`) and <Api name="Point4" />
+(`{ x, y, z, w }`, a rotation quaternion in practice) are type aliases, not classes. Any object with
+those fields satisfies them - a three.js `Vector3` included - and every engine API takes and returns
+them.
+
+They are `Readonly`. An entity's `position` setter is what moves its mesh and its body, so changing a
+coordinate in place would bypass it; TypeScript rejects `entity.position.x += 1`. Build a new point
+and assign it:
+
+```ts
+import { Entity3d, Pnt3 } from '@gg-web-engine/core';
+
+declare const crate: Entity3d;
+// ---cut---
+crate.position = Pnt3.add(crate.position, { x: 0, y: 0, z: 1 }); // one meter up
+crate.position = { ...crate.position, z: 0 }; // back down to the ground
+```
+
+## The helpers
+
+The helpers are classes of static functions working on those plain objects:
+
+| Helper | Works on | Highlights |
+|---|---|---|
+| <Api name="Pnt3" /> | `Point3` | `add`, `sub`, `scalarMult`, `dot`, `cross`, `len`, `dist`, `norm`, `lerp`, `angle`, `rot` (by a quaternion), `rotAround`, `toSpherical` |
+| <Api name="Pnt2" /> | `Point2` | the 2D counterparts, `rot(p, angle)`, `rotAround(p, pivot, angle)`, `toPolar`, `hull` (convex hull) |
+| <Api name="Qtrn" /> | `Point4` rotations | `fromAngle`, `fromEuler`/`toEuler`, `mult`, `combineRotations`, `rotAround`, `lookAt`, `fromTo`, `slerp`, `conjugate` |
+| <Api name="Ln3" />, <Api name="Ln2" /> | `{ start, end }` segments | `len`, `lerp`, `closestParam`, `closestPoint`, `dist` |
+| <Api name="Box" /> | `{ min, max }` boxes | `clone`, `expandByPoint` |
+| Functions | numbers | <Api name="lerpNumber" />, <Api name="lerpAngle" />, <Api name="averageAngle" />, <Api name="cubicSplineInterpolation" /> |
+
+They never change their arguments and always return new objects, with two edge cases: `Pnt3.norm`
+of a zero-length vector returns that same vector, and `Pnt2.norm` of one returns `NaN` components -
+check the length first when a vector can be zero. `Pnt3.angle` and `Pnt2.angle` return `0` when
+either vector has zero length.
+
+Each also has named constants: `Pnt3.O` is the origin, `Qtrn.O` the identity rotation, and the axes
+are `Pnt3.X`, `Pnt3.Y`, `Pnt3.Z` (up) with their negatives `Pnt3.nX`, `Pnt3.nY`, `Pnt3.nZ`; in 2D,
+`Pnt2.O`, `Pnt2.X`, `Pnt2.Y`, `Pnt2.nX`, `Pnt2.nY`. Write `Pnt3.Z` rather than `{ x: 0, y: 0, z: 1 }`
+whenever a value means "up" or an axis: it says what it is and can't get a sign wrong. They are
+getters returning a fresh object on each read, so nothing can corrupt them.
+
+## Quaternions
+
+3D rotations are unit quaternions. You rarely touch the four numbers; build rotations from angles
+and directions instead:
+
+- `Qtrn.fromAngle(axis, angle)`: `angle` radians about a unit `axis`, counter-clockwise as seen
+  from the tip of the axis. `Qtrn.fromAngle(Pnt3.Z, Math.PI / 2)` turns `+X` into `+Y`.
+- `Qtrn.fromEuler({ x: roll, y: pitch, z: yaw })`: rotations about the world's X, then Y, then Z
+  axes. `Qtrn.toEuler` goes back.
+- `Qtrn.mult(a, b)` applies `b` first, then `a`: `Pnt3.rot(v, Qtrn.mult(a, b))` equals
+  `Pnt3.rot(Pnt3.rot(v, b), a)`. `Qtrn.combineRotations(q1, q2, q3)` multiplies left to right, so
+  its last argument applies first.
+- `Qtrn.rotAround(q, axis, angle)` turns an existing rotation about a world axis.
+- `Qtrn.slerp(a, b, t)` interpolates between rotations. `Qtrn.lerp` doesn't keep the result unit
+  length: pass it through `Qtrn.normalize`.
+
+## Recipes
+
+### Look at a point
+
+`Qtrn.lookAt(eye, target, up = Pnt3.Z)` turns an object standing at `eye` so that its local `-Z`
+points at `target` and its local `+Y` leans towards `up`: exactly what a camera needs.
+
+```ts
+import { Pnt3, Qtrn, Renderer3dEntity } from '@gg-web-engine/core';
+
+declare const renderer: Renderer3dEntity;
+// ---cut---
+renderer.position = { x: 10, y: -10, z: 6 };
+renderer.rotation = Qtrn.lookAt(renderer.position, Pnt3.O);
+
+// straight down from above, an `up` of +Z is ambiguous: name what is at the top of the view
+renderer.position = { x: 0, y: 0, z: 50 };
+renderer.rotation = Qtrn.lookAt(renderer.position, Pnt3.O, Pnt3.Y);
+```
+
+A model usually faces along one of its own axes rather than `-Z`. Turn it with `Qtrn.fromTo(forward,
+direction)`, the shortest rotation from one direction to another. For a character or a turret that
+must stay upright, turn about `+Z` only:
+
+```ts
+import { Entity3d, Pnt3, Qtrn } from '@gg-web-engine/core';
+
+declare const turret: Entity3d;
+declare const target: Entity3d;
+// ---cut---
+const toTarget = Pnt3.sub(target.position, turret.position);
+// the model's front is its +X axis: yaw towards the target, staying level
+turret.rotation = Qtrn.fromAngle(Pnt3.Z, Math.atan2(toTarget.y, toTarget.x));
+// or tilt as well, so +X points right at the target
+turret.rotation = Qtrn.fromTo(Pnt3.X, toTarget);
+```
+
+`Qtrn.lookAt` picks its twist from `up` and flips when the direction passes close to it. For an
+orientation that follows a changing direction smoothly - a surface normal, a velocity - use
+`fromTo`.
+
+### Rotate a vector, place a point relative to an entity
+
+`Pnt3.rot(v, q)` rotates a vector. With an entity's rotation, it turns a direction or an offset from
+the entity's own frame into the world's:
+
+```ts
+import { Entity3d, Pnt3 } from '@gg-web-engine/core';
+
+declare const car: Entity3d;
+// ---cut---
+const forward = Pnt3.rot(Pnt3.X, car.rotation); // where a +X-facing model points now
+const exhaust = Pnt3.add(car.position, Pnt3.rot({ x: -2, y: 0.4, z: 0.3 }, car.rotation));
+const speedAlongForward = Pnt3.dot(car.objectBody!.linearVelocity, forward); // m/s, negative in reverse
+```
+
+In 2D, `Pnt2.rot(v, angle)` does the same with the entity's angle.
+
+### Distances
+
+```ts
+import { Entity3d, Ln3, Pnt3 } from '@gg-web-engine/core';
+
+declare const player: Entity3d;
+declare const enemy: Entity3d;
+// ---cut---
+const d = Pnt3.dist(player.position, enemy.position); // meters
+// comparing against a radius: skip the square root
+const inRange = Pnt3.lenSq(Pnt3.sub(player.position, enemy.position)) < 15 * 15;
+// distance on the ground, ignoring height (Z is up)
+const flat = Pnt3.dist({ ...player.position, z: 0 }, { ...enemy.position, z: 0 });
+
+// how far along a straight rail the player is (0 at start, 1 at end), and how far off it
+const rail = { start: { x: 0, y: 0, z: 0 }, end: { x: 100, y: 0, z: 0 } };
+const progress = Ln3.closestParam(rail, player.position);
+const offRail = Ln3.dist(rail, player.position);
+```
+
+### Turn and follow at a rate
+
+A rate in units per second, multiplied by the tick's `delta / 1000`, plays the same at any frame
+rate. Smoothing towards a target uses an exponential factor for the same reason:
+
+```ts
+import { Entity3d, Pnt3, Qtrn } from '@gg-web-engine/core';
+
+declare const coin: Entity3d;
+declare const camera: Entity3d;
+declare const target: Entity3d;
+declare const delta: number; // ms, from tick$ or onTick
+// ---cut---
+const dt = delta / 1000;
+// spin at 2 rad/s about the up axis
+coin.rotation = Qtrn.mult(Qtrn.fromAngle(Pnt3.Z, 2 * dt), coin.rotation);
+// close the gap to a point 3 m above the target at a rate of 5 per second
+const goal = Pnt3.add(target.position, Pnt3.scalarMult(Pnt3.Z, 3));
+camera.position = Pnt3.lerp(camera.position, goal, 1 - Math.exp(-5 * dt));
+```
+
+For headings in 2D (or yaw angles in 3D), `lerpAngle(a, b, t)` goes the short way around. The
+<Api name="ggElastic" /> RxJS operator wraps the exponential smoothing for a stream of targets.
+
+<Aside>
+A 3D world can also be one section of a larger space, placed by its `frame` (a translation plus a
+yaw). Everything inside the world, including every position on this page, is in the world's local
+coordinates; `world.toGlobalPoint`, `toLocalPoint` and their direction and rotation counterparts
+convert. A world that never sets a frame has local equal to global.
+</Aside>
+
+## Related API
+
+<ApiCards names={['Pnt3', 'Pnt2', 'Qtrn', 'Ln3', 'Point3', 'Point4', 'lerpAngle', 'ggElastic']} />

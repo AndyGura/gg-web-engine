@@ -11,6 +11,7 @@ export type LoadProgress = {
   loadedItems: number;
   /** Assets known so far. Grows when an asset references further ones (a model's props). */
   totalItems: number;
+  /** Bytes fetched so far, summed over every file of the load. */
   bytesLoaded: number;
   /** `null` while the size of any asset being fetched is unknown (no `Content-Length`). */
   bytesTotal: number | null;
@@ -48,6 +49,7 @@ export function isAbortError(error: unknown): boolean {
   return !!error && (error as any).name === 'AbortError';
 }
 
+/** Throws an `AbortError` (see {@link abortError}) when `signal` is aborted, else does nothing. */
 export function throwIfAborted(signal: AbortSignal | undefined): void {
   if (signal?.aborted) {
     throw abortError();
@@ -105,6 +107,10 @@ export function abortable<T>(promise: Promise<T>, ...signals: (AbortSignal | und
   });
 }
 
+/**
+ * Creates the error an aborted load rejects with: a `DOMException` named `AbortError`, or a plain
+ * `Error` with that name where `DOMException` doesn't exist. {@link isAbortError} recognizes both.
+ */
 export function abortError(): Error {
   if (typeof DOMException !== 'undefined') {
     return new DOMException('The load was aborted', 'AbortError');

@@ -13,6 +13,12 @@ import { VisualTypeDocRepo3D } from '../../gg-3d-world';
  */
 export type UniqueResources3d = 'materials' | 'meshes' | 'all';
 
+/**
+ * Something a 3D visual adapter draws - a primitive mesh, a loaded model, a light, a camera, a
+ * sprite - created by the scene's factory (`IDisplayObject3dComponentFactory`) or loader
+ * (`IDisplayObject3dComponentLoader`). Adds what only 3D has to `IDisplayObjectComponent`: render
+ * layers, shadows and per-copy resources. Positions are in meters in the Z-up world.
+ */
 export interface IDisplayObject3dComponent<
   VTypeDoc extends VisualTypeDocRepo3D = VisualTypeDocRepo3D,
 > extends IDisplayObjectComponent<Point3, Point4, VTypeDoc> {

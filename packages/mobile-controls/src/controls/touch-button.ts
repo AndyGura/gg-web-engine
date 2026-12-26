@@ -3,6 +3,7 @@ import { distinctUntilChanged, filter } from 'rxjs/operators';
 import { AnalogDirection, DirectionInput, DirectionName, KeyboardInput } from '@gg-web-engine/core';
 import { TouchControl, TouchControlOptions } from './touch-control';
 
+/** Options of {@link TouchButton}. */
 export type TouchButtonOptions = TouchControlOptions & {
   /** What the button shows: markup (an inline SVG, plain text) or a DOM node. */
   content?: string | Node;
@@ -18,6 +19,7 @@ export type TouchButtonOptions = TouchControlOptions & {
  * `bindKey`, so anything an app maps to its keyboard gets a touch button without further code.
  */
 export class TouchButton extends TouchControl {
+  /** How a touch presses the button, from {@link TouchButtonOptions.mode}: `'hold'` or `'toggle'`. */
   public readonly mode: 'hold' | 'toggle';
 
   private readonly _pressed$: BehaviorSubject<boolean> = new BehaviorSubject<boolean>(false);
@@ -68,6 +70,10 @@ export class TouchButton extends TouchControl {
     this.setContent(options.content ?? '');
   }
 
+  /**
+   * Replaces what the button shows: a string is set as the element's `innerHTML` (an inline SVG,
+   * plain text), a node replaces its children.
+   */
   public setContent(content: string | Node): void {
     if (typeof content === 'string') {
       this.element.innerHTML = content;

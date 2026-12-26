@@ -5,18 +5,22 @@ import { Point2 } from '../models/points';
 import { Pnt2 } from '../math/point2';
 
 /**
- * Options for a MouseInput.
- *
- * canvas?: Canvas element. If not provided, mouse events will be listened on the whole window
- * pointerLock: The flag to enable pointer lock when clicking on canvas
- * touchSensitivity: What a finger's movement counts for in `delta$`, relative to the mouse: a drag of
- *   `n` pixels is reported as `n * touchSensitivity` pixels of mouse movement. A finger covers far
- *   less distance than a mouse does for the same intended turn, so this is 3 by default - the
- *   same factor the mobile-controls look area applies.
+ * Options for a MouseInput. The constructor takes any subset; the rest keep their defaults.
  */
 export type MouseInputOptions = {
+  /** Element to listen on. Without one, pointer events are listened to on the whole window. */
   canvas?: HTMLCanvasElement;
+  /**
+   * Lock the pointer to `canvas` when it is clicked. Needs a `canvas`, and does nothing on a touch
+   * device. Defaults to `false`.
+   */
   pointerLock: boolean;
+  /**
+   * What a finger's movement counts for in `delta$`, relative to the mouse: a drag of `n` pixels is
+   * reported as `n * touchSensitivity` pixels of mouse movement. A finger covers far less distance
+   * than a mouse does for the same intended turn, so this is 3 by default - the same factor the
+   * mobile-controls look area applies.
+   */
   touchSensitivity: number;
 };
 
@@ -97,10 +101,12 @@ export class MouseInput extends IInput<[], [unlockPointer?: boolean]> {
     return this._position$.asObservable();
   }
 
-  /**
-   An observable of the wheel scrolling.
-   */
   private _wheel$: Observable<number> | null = null;
+  /**
+   * The wheel scrolling over the input's element: `WheelEvent.deltaY` of each wheel event (positive
+   * scrolling down). Emits only while the input is running; a subscription outlives a stop and
+   * receives again after the next start. While it emits, the wheel no longer scrolls the page.
+   */
   public get wheel$(): Observable<number> {
     if (!this._wheel$) {
       this._wheel$ = (fromEvent(this._element, 'wheel', { passive: false }) as Observable<WheelEvent>).pipe(
@@ -115,10 +121,12 @@ export class MouseInput extends IInput<[], [unlockPointer?: boolean]> {
     return this._wheel$;
   }
 
+  /** Whether an element of the page holds the pointer lock (`document.pointerLockElement`). */
   public get isPointerLocked(): boolean {
     return !!document.pointerLockElement;
   }
 
+  /** Emits `isPointerLocked` on every `pointerlockchange` of the document. No initial value. */
   public get isPointerLocked$(): Observable<boolean> {
     return fromEvent(document, 'pointerlockchange').pipe(map(() => this.isPointerLocked));
   }
@@ -131,18 +139,35 @@ export class MouseInput extends IInput<[], [unlockPointer?: boolean]> {
 
   private _state$: BehaviorSubject<MouseInputState> = new BehaviorSubject<MouseInputState>(MouseInputState.NONE);
 
+  /**
+   * What is being dragged right now: which mouse button is held, or how many fingers are down. Back
+   * to `NONE` when everything is released and when the input stops.
+   */
   public get state(): MouseInputState {
     return this._state$.getValue();
   }
 
+  /** `state` as an observable: the current value on subscription, then every update. */
   public get state$(): Observable<MouseInputState> {
     return this._state$.asObservable();
   }
 
+  /**
+   * Page positions of the fingers on the input's element (touch pointers only), emitted on every
+   * pointer move; the current list on subscription.
+   */
   public get multiTouchPositions$(): Observable<Point2[]> {
     return this._multiTouchPositions$.asObservable();
   }
 
+  /**
+   * How a two-finger gesture changed since the previous pointer move, emitted while `state` is
+   * `DRAG_TOUCH_TWO_FINGERS`, in page pixels: `centerPointDelta` is the movement of the fingers'
+   * center (a pan), `distanceDelta` the change of the distance between the first two fingers (a
+   * pinch, positive when spreading). `angleDelta` is the change, in radians, of the unsigned angle
+   * between the first two fingers' page-position vectors (measured from the page's top-left
+   * corner) - not the rotation of the line between the fingers.
+   */
   public get twoTouchGestureDelta$(): Observable<{
     centerPointDelta: Point2;
     angleDelta: number;

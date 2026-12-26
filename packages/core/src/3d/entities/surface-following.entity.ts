@@ -318,10 +318,18 @@ export class SurfaceFollowingEntity<PTypeDoc extends PhysicsTypeDocRepo3D = Phys
  */
 export class SurfaceFollowingEntityDebugSettings {
   private _revision: number = 0;
+  /**
+   * A counter raised by every change to these settings, so a physics debug view knows to rebuild
+   * the debug mesh.
+   */
   public get revision(): number {
     return this._revision;
   }
 
+  /**
+   * Spacing of the hexagonal debug mesh drawn along the surface under each collider, in meters
+   * (the length of one step out from the center). Default `4`.
+   */
   get hexMeshStepDistance(): number {
     return this._hexMeshStepDistance;
   }
@@ -331,6 +339,7 @@ export class SurfaceFollowingEntityDebugSettings {
     this._revision++;
   }
 
+  /** How many rings of hexagons the debug mesh has around its center. Default `6`. */
   get hexMeshDepth(): number {
     return this._hexMeshDepth;
   }
@@ -340,6 +349,10 @@ export class SurfaceFollowingEntityDebugSettings {
     this._revision++;
   }
 
+  /**
+   * A shape drawn in the debug view instead of the hexagonal meshes (e.g. the whole road surface),
+   * the planes then shown as small spheres; `null` (the default) draws the meshes.
+   */
   get customGlobalShape(): Shape3DDescriptor | null {
     return this._customGlobalShape;
   }

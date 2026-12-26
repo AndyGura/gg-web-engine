@@ -8,6 +8,7 @@ import { WireChannel, WireMessage } from './wire';
  * ignoring the channel hint.
  */
 export interface ITransport {
+  /** This peer's id in the room; every other peer addresses it and sees its messages under it. */
   readonly localPeerId: string;
 
   /** ids of currently connected peers */
@@ -23,13 +24,23 @@ export interface ITransport {
    */
   send(to: string | 'all' | ReadonlyArray<string>, channel: WireChannel, msg: WireMessage): void;
 
+  /** Every message received from another peer, with the sender's peer id, already deserialized. */
   readonly messages$: Observable<{ from: string; msg: WireMessage }>;
 
   /** emits a peer id once its connection is gone for good */
   readonly peerLeft$: Observable<string>;
 
+  /**
+   * Joins the room and opens connections to the peers already in it; resolves once those are open
+   * (or the transport gives up waiting for some), so `peers` lists who was there. Called by
+   * `NetworkController.connect`.
+   */
   connect(): Promise<void>;
 
+  /**
+   * Leaves the room and closes every connection, so the other peers report this one on `peerLeft$`.
+   * Called by `NetworkController.leave`; `connect()` may be called again afterwards.
+   */
   disconnect(): void;
 
   /**

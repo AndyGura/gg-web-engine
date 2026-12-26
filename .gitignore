@@ -390,3 +390,6 @@ Temporary Items
 dist
 
 .angular/
+
+# Local task notes (one file per issue, synced to Trello)
+/todo/

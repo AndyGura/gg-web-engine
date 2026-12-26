@@ -40,6 +40,10 @@ export class Camera2dEntity<VTypeDoc extends VisualTypeDocRepo2D = VisualTypeDoc
     this._rotation = value;
   }
 
+  /**
+   * @param camera - The wrapped camera component, e.g. from `visualScene.factory.createCamera()`:
+   * added to the world and disposed with this entity, and moved by its `position`/`rotation`
+   */
   constructor(public readonly camera: VTypeDoc['camera']) {
     super();
     this.addComponents(this.camera);

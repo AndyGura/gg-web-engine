@@ -38,6 +38,13 @@ function copyOnce<T extends { clone(): T }>(copies: Map<T, T>, original: T): T {
   return copy;
 }
 
+/**
+ * Wraps a three.js `Object3D` (`nativeMesh`: a `Mesh`, a loaded model's `Group`, any node) as an
+ * `IDisplayObject3dComponent`. Position, rotation and scale are the node's own local transform,
+ * written straight to it; render layers and the shadow flags are applied to the whole subtree.
+ * `clone()` shares geometry, materials and textures with the original (`resourceOwnership`
+ * `'none'`); `dispose()` frees what `resourceOwnership` says this object owns.
+ */
 export class ThreeDisplayObjectComponent
   implements
     IDisplayObject3dComponent<ThreeVisualTypeDocRepo>,
@@ -68,6 +75,12 @@ export class ThreeDisplayObjectComponent
    */
   public resourceOwnership: ThreeResourceOwnership = 'meshes';
 
+  /**
+   * @param nativeMesh - the underlying three.js node: the root of everything this component moves,
+   * shows, hides and frees. Its entity sets its `position`, `quaternion` and `scale` through this
+   * component, so a fixed offset belongs on a child node, not on it.
+   * @param materialOptions - the options a primitive was built with (see `materialOptions`).
+   */
   constructor(
     public nativeMesh: Object3D,
     materialOptions?: DisplayObject3dOpts<Texture>,

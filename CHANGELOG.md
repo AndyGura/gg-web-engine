@@ -29,6 +29,13 @@ where one exists.
 
 ## [Unreleased]
 
+### Fixed
+
+- Examples: the 2D demos and `3d/car-race` load again. Their production builds need webpack
+  5.114.3 or newer: the minifier in 5.114.0-5.114.2 dropped values pixi.js's color parsing and
+  Firebase Auth read (`ReferenceError: names_e is not defined`, `SyntaxError: Unexpected token
+  ','`).
+
 ## [0.0.93] - 2026-12-18
 
 ### Added

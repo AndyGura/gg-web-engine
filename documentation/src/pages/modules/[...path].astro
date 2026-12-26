@@ -1,0 +1,63 @@
+---
+// Redirects from the previous docs site's URLs (one page per source file, e.g.
+// /modules/core/base/gg-world.ts/#ggworld-class), which READMEs published to npm still link to.
+// Each page sends the visitor to the symbol the anchor names, or to the file's main symbol.
+import { api } from '../../lib/data';
+
+export function getStaticPaths() {
+  const { pages, packages } = api();
+  const files = new Map<string, { pkg: string; pages: any[] }>();
+  for (const page of Object.values(pages)) {
+    if (page.external) continue;
+    for (const d of page.decls) {
+      const path = d.source?.path;
+      if (!path || d.source?.library) continue;
+      const m = path.match(/^packages\/([^/]+)\/src\/(.+)$/);
+      if (!m) continue;
+      const key = `${m[1]}/${m[2]}`;
+      if (!files.has(key)) files.set(key, { pkg: m[1], pages: [] });
+      if (!files.get(key)!.pages.includes(page)) files.get(key)!.pages.push(page);
+    }
+  }
+  const routes: any[] = [{ params: { path: undefined }, props: { target: `${import.meta.env.BASE_URL}api/`, anchors: {} } }];
+  for (const p of packages) routes.push({ params: { path: p.name }, props: { target: p.url, anchors: {} } });
+  const folders = new Set<string>();
+  for (const [key, { pkg, pages: inFile }] of files) {
+    const fileBase = key.split('/').pop()!.replace(/\.ts$/, '').replace(/[-.]/g, '');
+    const primary = inFile.find(p => p.name.toLowerCase() === fileBase) ?? inFile.find(p => p.kind === 'class') ?? inFile[0];
+    const anchors: Record<string, string> = {};
+    for (const p of inFile) {
+      anchors[p.name.toLowerCase()] = p.url;
+      for (const d of p.decls) for (const m of d.members ?? []) anchors[m.name.toLowerCase()] ??= `${p.url}#${m.anchor}`;
+    }
+    routes.push({ params: { path: key }, props: { target: primary.url, anchors } });
+    const parts = key.split('/');
+    for (let i = 2; i < parts.length; i++) folders.add(parts.slice(0, i).join('/'));
+    void pkg;
+  }
+  for (const f of folders) routes.push({ params: { path: f }, props: { target: api().packages.find(p => p.name === f.split('/')[0])?.url, anchors: {} } });
+  return routes;
+}
+
+const { target, anchors } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Moved | GG Web Engine</title>
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href={target} />
+    <meta http-equiv="refresh" content={`0; url=${target}`} />
+    <script is:inline define:vars={{ target, anchors }}>
+      // old anchors look like #ggworld-class, #addchildren-method, #tick-property
+      const hash = location.hash.slice(1).toLowerCase();
+      const name = hash.replace(/-(static-)?(class|interface|type-alias|typealias|function|variable|constant|enum|method|property|accessor|namespace)$/, '');
+      location.replace((name && anchors[name]) || target);
+    </script>
+  </head>
+  <body>
+    <p>This page moved to <a href={target}>{target}</a>.</p>
+  </body>
+</html>

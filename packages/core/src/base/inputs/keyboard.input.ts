@@ -78,7 +78,8 @@ let keyboardLayoutRequested: boolean = false;
 /**
  * A main keyboard input: it does not have own key bindings, but provides an API to bind keys.
  * It is responsible for listening key up/down events (when running!) and emit the events to subscribers.
- * Every World entity has its own dedicated instance of Keyboard input, which is running only when the world is running
+ * Every world has its own instance (`GgWorld.keyboardInput`): it starts when the world is constructed and keeps
+ * running while the world is paused or not started yet; it stops while `inputEnabled` is off and after dispose.
  *
  * @example
  * ```ts
@@ -443,6 +444,12 @@ export class KeyboardInput extends IInput {
     }
   }
 
+  /**
+   * Releases every key: each bound key emits `false`, and the keys held on the physical keyboard or
+   * through `emulateKeyDown` are forgotten, so a key still down counts again only from its next
+   * press. Runs on its own when the window loses focus, when pointer lock ends and when the input
+   * stops.
+   */
   public resetAllKeys() {
     this.emulatedHeld.clear();
     this.physicalHeld.clear();

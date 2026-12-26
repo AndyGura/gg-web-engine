@@ -4,9 +4,20 @@ import { Environment3dOpts } from '../../models/environment';
 import { Frame3d } from '../../models/frame-3d';
 import type { Renderer3dOptions } from './i-renderer-3d.component';
 
+/**
+ * The rendering side of a 3D world: a visual adapter's native scene (`packages/three`), passed to
+ * `Gg3dWorld` as `visualScene`. Adds to `IVisualSceneComponent` a loader for models and textures,
+ * render layers, the scene-wide environment (sky, image-based lighting, fog) and backdrop scenes.
+ * Z-up, measured in meters.
+ */
 export interface IVisualScene3dComponent<
   VTypeDoc extends VisualTypeDocRepo3D = VisualTypeDocRepo3D,
 > extends IVisualSceneComponent<Point3, Point4, VTypeDoc> {
+  /**
+   * Turns model and image files into this adapter's display objects and textures (see
+   * `IDisplayObject3dComponentLoader`). Apps normally load through `world.loader`, which fetches,
+   * caches and reports progress, and calls this.
+   */
   readonly loader: VTypeDoc['loader'];
 
   /** Creates a renderer of this scene; the 3D options add `drawBackdrops` (see `Renderer3dOptions`). */

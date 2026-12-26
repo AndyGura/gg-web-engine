@@ -9,6 +9,23 @@ import { Body3DOptions } from './body-options';
  */
 export type CylinderRadius = { radius: number } | { radiusX: number; radiusY: number };
 
+/**
+ * A collision shape, for the 3D physics factory's `createRigidBody` and `createTrigger`. Sizes are
+ * in meters, around the body's origin, oriented like the visual primitives (Z-up):
+ * - `PLANE`: an infinite plane through the origin, facing `+Z` - for static ground (Rapier makes
+ *   it a half-space, solid below the plane).
+ * - `BOX`: `dimensions` is the full size along X, Y and Z.
+ * - `CONE`, `CYLINDER`, `CAPSULE`: along local `Z`, centered on the origin (a cone's tip towards
+ *   `+Z`); a capsule's `centersDistance` is the distance between its hemisphere centers.
+ * - `SPHERE`: `radius` around the origin.
+ * - `COMPOUND`: several shapes, each at an optional `position`/`rotation` relative to the body.
+ * - `CONVEX_HULL`: the convex hull of `vertices`.
+ * - `MESH`: triangles (`faces` index into `vertices`), a surface with no inside - meant for static
+ *   level geometry.
+ *
+ * `collisionMargin` is the shape's collision margin in meters, used by `packages/ammo` only
+ * (Bullet's `setMargin`).
+ */
 export type Shape3DDescriptor = { collisionMargin?: number } & (
   | { shape: 'PLANE' }
   | { shape: 'BOX'; dimensions: Point3 }
@@ -21,6 +38,12 @@ export type Shape3DDescriptor = { collisionMargin?: number } & (
   | { shape: 'MESH'; vertices: Point3[]; faces: [number, number, number][] }
 );
 
+/**
+ * The shape of a primitive mesh, for `IDisplayObject3dComponentFactory.createPrimitive`: the
+ * shapes of `Shape3DDescriptor` with the same size fields and orientation, plus how finely curved
+ * surfaces are tessellated (`segments`, `radialSegments`, ...). A mesh can't be infinite, so a
+ * `PLANE` is `dimensions` (X × Y) in size, `10000` × `10000` m in `packages/three` when left out.
+ */
 export type Shape3DMeshDescriptor =
   | { shape: 'PLANE'; dimensions?: Point2; segments?: Point2 }
   | { shape: 'BOX'; dimensions: Point3; segments?: Point3 }
@@ -32,6 +55,11 @@ export type Shape3DMeshDescriptor =
   | { shape: 'CONVEX_HULL'; vertices: Point3[] }
   | { shape: 'MESH'; vertices: Point3[]; faces: [number, number, number][] };
 
+/**
+ * A rigid body's shape and body options, for `IPhysicsBody3dComponentFactory.createRigidBody`.
+ * @property shape - The collision shape.
+ * @property body - Body options merged over the adapter's defaults (see `BodyOptions`).
+ */
 export type BodyShape3DDescriptor = { shape: Shape3DDescriptor; body: Partial<Body3DOptions> };
 
 /**

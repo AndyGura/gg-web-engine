@@ -2,6 +2,7 @@ import { Observable, Subject, takeUntil } from 'rxjs';
 import { MouseInput, Point2 } from '@gg-web-engine/core';
 import { TouchControl, TouchControlOptions } from './touch-control';
 
+/** Options of {@link TouchLookArea}. */
 export type TouchLookAreaOptions = TouchControlOptions & {
   /** How far, in pixels, a touch may move and still count as a tap. 10 by default. */
   tapDistance?: number;

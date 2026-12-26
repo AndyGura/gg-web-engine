@@ -1,0 +1,285 @@
+---
+title: Input
+description: Keyboard, mouse and gamepad input in gg-web-engine - the world's inputs, key bindings as observables, what filters input, where input controllers sit in the tick order, and emulating input in tests.
+sidebar:
+  order: 5
+sources:
+  - packages/core/src/base/inputs
+  - packages/core/src/base/gg-world.ts
+  - packages/core/src/base/entities/i-entity.ts
+  - packages/core/src/3d/entities/controllers/input
+  - packages/core/src/2d/entities/controllers/input
+verified: 35a1eee7
+---
+import Api from '../../../../components/guides/Api.astro';
+import ApiCards from '../../../../components/guides/ApiCards.astro';
+import TickOrder from '../../../../components/guides/TickOrder.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Input in gg-web-engine is a handful of small objects that turn DOM events into
+[RxJS](https://rxjs.dev/) observables. Each one is an <Api name="IInput" />: it listens only between
+`start()` and `stop()`, and releases whatever it holds when it stops. Inputs don't depend on a world,
+but a world owns two of them, and the ready-made controllers (character, car, free camera, orbit
+camera, object grab) create the rest for you. Most games bind a few keys of their own and let a
+controller do the movement.
+
+## The world's inputs
+
+Every world has:
+
+- <Api name="GgWorld.keyboardInput" /> - a <Api name="KeyboardInput" />, started when the world is
+  constructed. It keeps running while the world is paused or not started yet; it stops only while
+  <Api name="GgWorld.inputEnabled" /> is `false` and when the world is disposed.
+- <Api name="GgWorld.gamepadInput" /> - a <Api name="GamepadInput" />, polled on every frame while
+  `inputEnabled` is on, also while the world is paused.
+
+There is no world-wide mouse. A controller that reads the mouse creates its own
+<Api name="MouseInput" /> (`PlayerCharacterController.mouseInput`, for example), and so does your own
+code if it needs one.
+
+## Binding keys
+
+Keys are named by [`KeyboardEvent.code`](https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code),
+the physical key: `'KeyW'` is the key in the W position on any layout. <Api name="KeyboardInput.bind" />
+returns an `Observable<boolean>` that is `true` while the key is held. It emits `false` on
+subscription and then only on changes, so a toggle checks for `down`:
+
+```ts
+import { Entity3d, Gg3dWorld } from '@gg-web-engine/core';
+declare const world: Gg3dWorld;
+declare const lamp: Entity3d;
+// ---cut---
+world.keyboardInput.bind('KeyF').subscribe(down => {
+  if (down) lamp.visible = !lamp.visible;
+});
+
+// several keys for one action: true while any of them is held
+world.keyboardInput.bindMany('ShiftLeft', 'ShiftRight').subscribe(held => console.log('sprinting', held));
+```
+
+A binding lives until you unsubscribe. Inside an entity, subscribe in `onSpawned` through
+`whileSpawned`, which ends the subscription when the entity leaves the world (see
+[Entities and the tick loop](/learn/concepts/entities-and-tick-loop/)).
+
+For a controls menu, <Api name="KeyboardInput.keyName" /> turns a code into a label (`'W'`, `'Left'`,
+`'Num 8'`, in the player's own layout on Chromium) and <Api name="KeyboardInput.isBindable" /> rejects
+keys the browser keeps for itself (Tab, Escape, function keys, Ctrl/Alt/Meta). The built-in
+controllers take new keys at runtime through their `setKeys`, for example
+<Api name="PlayerCharacterController.setKeys" />.
+
+## Directions and the mouse
+
+<Api name="DirectionInput" /> turns four direction keys into a vector. Its keymap is `'wasd'`,
+`'arrows'`, `'wasd+arrows'` (the default) or your own codes per direction.
+<Api name="DirectionInput.direction$" /> reports `{ x, y }`, each axis from -1 to 1 (`x` right, `y`
+up or forward), summed from the keys, from directions held by on-screen buttons, and from analog
+sources such as a gamepad stick or a touch stick. Both keys of an axis held together cancel out
+unless <Api name="DirectionInput.oppositeKeys" /> makes one of them win. Read `direction$`, not
+`output$`, if your code should also follow sticks and tilt: `output$` reports held directions only.
+
+<Api name="MouseInput" /> reports pointer movement in pixels on <Api name="MouseInput.delta$" />, once
+per pointer event. Pass `canvas` to listen on the canvas instead of the whole window, and
+`pointerLock: true` to lock the pointer when the canvas is clicked (not on touch devices). A finger
+dragging on a touch screen is reported as mouse movement too, multiplied by `touchSensitivity` (3 by
+default). `wheel$`, `state$` (which button is dragging) and `twoTouchGestureDelta$` are there as
+well; see <Api name="MouseInputOptions" />.
+
+## Gamepads
+
+The character, car, free-camera and object-grab controllers drive from a gamepad out of the box:
+their `gamepad` option binds sticks and buttons on `world.gamepadInput`, and `null` turns that off.
+For actions of your own, a gamepad button can hold one of your keys, so everything bound to the key
+works from the pad too:
+
+```ts
+import { Gg3dWorld } from '@gg-web-engine/core';
+declare const world: Gg3dWorld;
+declare const horn: { play(): void };
+// ---cut---
+const unbind = world.gamepadInput.bindKeys(world.keyboardInput, { KeyF: 'b2' }); // X holds F until unbind()
+world.gamepadInput.pressed$('b1').subscribe(down => down && horn.play()); // B, read directly
+```
+
+Controls are named by index in the standard mapping (`'b0'` is A, `'b7'` the right trigger). The
+<Api name="GamepadInput" /> page covers analog values, choosing among several gamepads and rumble.
+
+## What filters input
+
+Several things keep a key press from reaching your bindings, on purpose:
+
+- **Focused page elements.** While a text `<input>`, `<textarea>` or `<select>` has focus, no key
+  down reaches the bindings, so typing a name doesn't steer the car. While a button or checkbox has
+  focus, only Enter and Space are skipped (the browser clicks it on those); Escape and WASD still
+  pass, so a pause menu with a focused Resume button still closes on a bound Escape. The flip side:
+  a button left focused by a mouse click swallows a Space bound to jump, so call `button.blur()` in
+  its click handler. The rules are <Api name="KeyboardInput.externalFocusBlacklist" /> and
+  <Api name="KeyboardInput.externalFocusOwnKeys" />; <Api name="KeyboardInput.focusUsesKey" />
+  applies them to a listener of your own.
+- **Auto-repeat.** A held key's repeated keydowns are not new presses.
+- **Losing the key-up.** When the window loses focus or pointer lock ends, the keyboard releases
+  every key (<Api name="KeyboardInput.resetAllKeys" />), so no key stays stuck down. A key still
+  held counts again from its next press.
+- **`inputEnabled`.** Setting <Api name="GgWorld.inputEnabled" /> to `false` stops the world's
+  keyboard and gamepad (releasing what they hold), and every built-in controller stops its mouse and
+  direction inputs and lets go of pointer lock. The world keeps running.
+
+Pausing is a different switch. `world.pauseWorld()` stops the clock, not the input: a pause key bound
+on `world.keyboardInput` can still resume the game, and controllers stop acting because they act on
+ticks. Event handlers still run, though: a jump pressed during the pause sets the character's
+takeoff velocity, a mouse moved turns the stored look direction, and both show on the first tick
+after the pause. A game that should ignore the player while paused also sets `inputEnabled = false`,
+which is exactly what <Api name="ScreenManager" /> does for the world of a screen covered by a pause
+menu (see [Screens, loading and touch controls](/learn/building/screens-and-ui/)).
+
+An input you create yourself is not covered by `inputEnabled`. Start and stop it with
+<Api name="runWhileInputEnabled" />, as the built-in controllers do.
+
+## Input controllers and the tick order
+
+Input arrives as DOM events, between ticks. Handlers only store what was pressed; a controller
+applies it on its tick, scaled by the tick's time, so behavior doesn't depend on the frame rate or
+on when the event came. Where a controller ticks decides what it sees and what it can drive:
+
+- **`TickOrder.INPUT_CONTROLLERS` (0)**, first: <Api name="CarHandlingController" />,
+  <Api name="GgCarHandlingController" />, <Api name="FreeCameraController" />,
+  <Api name="OrbitCameraController" />. Their output reaches the movers in the same tick.
+- **`PHYSICS_SIMULATION - 5`**, right before the physics step: the character controller entities,
+  `GgCarEntity` and <Api name="ObjectGrabController" />, which set velocities the step integrates.
+- **`TickOrder.CONTROLLERS` (800)**, after physics: <Api name="PlayerCharacterController" /> and
+  <Api name="PlayerCharacterController2d" />. Their key handlers write the character's
+  `moveDirection`, `isRunning` and `isCrouching` as the keys change; the tick moves the camera to
+  where the character ended up this frame (in 3D it also turns the character to the look direction).
+
+<TickOrder />
+
+To suspend a controller (a cutscene, a dialog), set its `active` to `false`. An inactive entity gets
+no ticks, and the player controllers also zero what they last wrote, so the character doesn't keep
+walking.
+
+A controller of your own follows the same pattern: inputs created in the constructor, started with
+`runWhileInputEnabled`, events storing state, the tick applying it.
+
+```ts
+import { DirectionInput, Entity3d, GgWorld, IEntity, KeyboardInput, MouseInput, Pnt3, Qtrn, runWhileInputEnabled, TickOrder } from '@gg-web-engine/core';
+// ---cut---
+class TurretController extends IEntity {
+  static readonly entityTypeName: string = 'TurretController';
+  readonly tickOrder = TickOrder.INPUT_CONTROLLERS;
+
+  private readonly mouse: MouseInput;
+  private readonly turn: DirectionInput;
+  private yaw = 0;
+
+  constructor(keyboard: KeyboardInput, canvas: HTMLCanvasElement, private readonly turret: Entity3d) {
+    super();
+    this.mouse = new MouseInput({ canvas, pointerLock: true });
+    this.turn = new DirectionInput(keyboard, { up: [], down: [], left: 'KeyA', right: 'KeyD' });
+  }
+
+  onSpawned(world: GgWorld<any, any>) {
+    super.onSpawned(world);
+    runWhileInputEnabled(
+      world,
+      this.onRemoved$,
+      () => {
+        this.mouse.start();
+        this.turn.start();
+      },
+      () => {
+        this.mouse.stop();
+        this.turn.stop();
+      },
+    );
+    // between ticks: store
+    this.whileSpawned(this.mouse.delta$).subscribe(d => (this.yaw -= d.x * 0.002));
+    // on the tick: apply, in radians per second for the keys
+    this.onTick((_, delta) => {
+      this.yaw -= this.turn.direction.x * 2 * (delta / 1000);
+      this.turret.rotation = Qtrn.fromAngle(Pnt3.Z, this.yaw);
+    });
+  }
+
+  onRemoved() {
+    super.onRemoved();
+    this.mouse.stop();
+    this.turn.stop();
+  }
+}
+```
+
+A controller that sets a body's velocity for this tick's physics step ticks below
+`TickOrder.PHYSICS_SIMULATION` instead; one that follows the settled scene (a camera) ticks above it.
+
+## Emulating input in tests
+
+Every input takes emulated events through the same path as real ones, which is also how on-screen
+controls and gamepads feed them:
+
+- <Api name="KeyboardInput.emulateKeyDown" /> and `emulateKeyUp` hold and release a key;
+  <Api name="KeyboardInput.emulateKeyPress" /> does both. Pass a `holder` token when two sources may
+  hold the same key, so one doesn't release the other's hold.
+- <Api name="DirectionInput.pressDirection" /> holds a direction like a key would;
+  <Api name="DirectionInput.setAnalogDirection" /> adds an analog push.
+- <Api name="MouseInput.emulateMove" /> reports a movement on `delta$`.
+
+All of them are ignored while the input isn't running. A controller's own inputs run only while it
+is in a world whose input is enabled, so add it to the world first.
+
+To check what happens on a tick, start the world, pause it, and advance it by hand with
+<Api name="PausableClock.step" />: each call is exactly one tick of the given length. A world needs
+no renderer or physics engine for this:
+
+```ts
+import { Gg3dWorld, GgWorld, IEntity, TickOrder } from '@gg-web-engine/core';
+declare const test: (name: string, body: () => Promise<void>) => void;
+declare const expect: (value: unknown) => { toBe(expected: unknown): void };
+// ---cut---
+class JumpCounter extends IEntity {
+  static readonly entityTypeName: string = 'JumpCounter';
+  readonly tickOrder = TickOrder.INPUT_CONTROLLERS;
+  jumps = 0;
+  private jumpRequested = false;
+
+  onSpawned(world: GgWorld<any, any>) {
+    super.onSpawned(world);
+    this.whileSpawned(world.keyboardInput.bind('Space')).subscribe(down => {
+      if (down) this.jumpRequested = true;
+    });
+    this.onTick(() => {
+      if (this.jumpRequested) {
+        this.jumps++;
+        this.jumpRequested = false;
+      }
+    });
+  }
+}
+
+test('Space jumps on the next tick', async () => {
+  const world = new Gg3dWorld({});
+  await world.init();
+  world.start();
+  world.pauseWorld(); // from here on, only step() ticks
+  const counter = new JumpCounter();
+  world.addEntity(counter);
+
+  world.keyboardInput.emulateKeyPress('Space');
+  expect(counter.jumps).toBe(0); // nothing is applied between ticks
+  world.worldClock.step(1000 / 60);
+  expect(counter.jumps).toBe(1);
+  world.dispose();
+});
+```
+
+Real DOM events work as well under jsdom: `window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }))`
+goes through the focus and auto-repeat rules above, which emulated keys skip. For a gamepad, stub
+`navigator.getGamepads` and call <Api name="GamepadInput.poll" /> after changing what it returns.
+
+<Aside title="Touch screens">
+On phones and tablets, `@gg-web-engine/mobile-controls` puts sticks and buttons over the canvas and
+feeds them into these same inputs, so every controller works by touch without changes. See
+[Screens, loading and touch controls](/learn/building/screens-and-ui/#touch-controls).
+</Aside>
+
+## Related API
+
+<ApiCards names={['KeyboardInput', 'DirectionInput', 'MouseInput', 'GamepadInput', 'runWhileInputEnabled', 'TickOrder']} />

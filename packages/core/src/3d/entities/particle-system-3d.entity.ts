@@ -74,6 +74,12 @@ export class ParticleSystem3dEntity<VTypeDoc extends VisualTypeDocRepo3D = Visua
   // target's final transform, and right before the renderers draw what was simulated
   public readonly tickOrder = TickOrder.RENDERING - 10;
 
+  /**
+   * The simulation behind this system: the particle pool (sized by the component's `capacity`), its
+   * emission and motion settings (`simulation.options`), and the render buffers handed to the
+   * component. The entity advances it on its tick; the members it proxies (`emit`, `emitting`,
+   * `count`, ...) are the usual way in.
+   */
   public readonly simulation: ParticleSimulation<Point3, T>;
 
   private readonly attachment = new Attachment<Point3, Point4>(
@@ -117,6 +123,15 @@ export class ParticleSystem3dEntity<VTypeDoc extends VisualTypeDocRepo3D = Visua
     return this.simulation.options.space === 'local';
   }
 
+  /**
+   * Wraps `particleSystem` in an entity with a new simulation built from `options`. Without
+   * `attachTo`, the emitter starts at the origin with no rotation.
+   * @param particleSystem - The visual component this entity owns and draws through, from
+   * `visualScene.factory.createParticleSystem`; added as the entity's component, so it joins and
+   * leaves the scene with the entity and is disposed with it. Its `capacity` bounds the live
+   * particles.
+   * @param options - The simulation settings (durations in seconds) and what the emitter follows
+   */
   constructor(
     public readonly particleSystem: VTypeDoc['particleSystem'],
     options: ParticleSystem3dOptions<T> = {},
@@ -241,6 +256,10 @@ export class ParticleSystem3dEntity<VTypeDoc extends VisualTypeDocRepo3D = Visua
     this.particleSystem.setParticles(this.simulation.writeRenderBuffers());
   }
 
+  /**
+   * Shows or hides the particles according to `worldVisible`, hiding them also while the entity the
+   * emitter follows is outside any world, then updates the children.
+   */
   public updateVisibility(): void {
     this.particleSystem.visible = this.worldVisible && !this.attachment.away;
     super.updateVisibility();

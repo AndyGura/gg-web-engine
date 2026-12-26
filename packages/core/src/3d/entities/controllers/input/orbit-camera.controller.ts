@@ -21,13 +21,14 @@ import { Renderer3dEntity } from '../../renderer-3d.entity';
 import { IFrameSwitchable } from '../../../interfaces/i-frame-switchable';
 import { Frame3d } from '../../../models/frame-3d';
 
+/** Options for an `OrbitCameraController`; every field is optional when constructing one. */
 export type OrbitCameraControllerOptions = {
   /**
    * Options for configuring mouse input.
    */
   mouseOptions: Partial<MouseInputOptions>;
   /**
-   * Orbiting options. false disables orbiting, sensitivity fields are the speed in radians per 1000px mouse movement. 1 by default
+   * Orbiting options. false disables orbiting, sensitivity fields are the speed in radians per 1000px mouse movement. 2 by default
    */
   orbiting: { sensitivityX: number; sensitivityY: number } | false;
   /**
@@ -81,12 +82,26 @@ export class OrbitCameraController extends IEntity implements IFrameSwitchable {
   public readonly tickOrder = TickOrder.INPUT_CONTROLLERS;
 
   protected readonly options: OrbitCameraControllerOptions;
+  /**
+   * The mouse (and touch) input the gestures are read from, created from `options.mouseOptions`.
+   * Runs while the controller is in a world whose `inputEnabled` is on.
+   */
   public readonly mouseInput: MouseInput;
 
   protected _spherical: MutableSpherical = { phi: 0, radius: 10, theta: 0 };
 
+  /**
+   * The point the camera orbits and looks at, in the world's local coordinates; the origin until
+   * set. Panning moves it. Setting it moves the camera on its next tick, keeping its offset
+   * (`spherical`) from the target.
+   */
   public target: Point3 = Pnt3.O;
 
+  /**
+   * Whether the controller moves the camera; inherited from the parent like any entity's `active`.
+   * Activating it again re-reads the orbit from the camera's current pose (`reset()`), so the view
+   * doesn't jump back to where this controller left it.
+   */
   get active(): boolean {
     return super.active;
   }
@@ -98,6 +113,13 @@ export class OrbitCameraController extends IEntity implements IFrameSwitchable {
     super.active = value;
   }
 
+  /**
+   * The camera's offset from `target` in spherical coordinates (`Pnt3.toSpherical`: `radius` in
+   * meters, `theta` the azimuth from +X, `phi` the angle from +Z, radians). On every tick of the
+   * camera's renderer the camera is placed at `target` plus this offset, looking at `target`.
+   * Setting it moves the camera there (stopping an elastic orbit under way); `phi` is clamped just
+   * inside (0, PI).
+   */
   public get spherical(): Spherical {
     return this._spherical;
   }
@@ -111,7 +133,7 @@ export class OrbitCameraController extends IEntity implements IFrameSwitchable {
 
   protected resetMotion$: Subject<void> = new Subject<void>();
 
-  /** The look target mouse/gamepad input drives the elastic rotation towards; `null` without elasticity. */
+  /** The look target pointer input drives the elastic rotation towards; `null` without elasticity. */
   protected sphericalTarget$: BehaviorSubject<Spherical> | null = null;
 
   /**
@@ -141,6 +163,11 @@ export class OrbitCameraController extends IEntity implements IFrameSwitchable {
     this.mouseInput = new MouseInput(this.options.mouseOptions);
   }
 
+  /**
+   * Re-reads the orbit from the camera's current pose, after something else moved the camera: the
+   * target is put straight ahead of the camera at the current target distance, and an elastic orbit
+   * under way stops.
+   */
   public reset(): void {
     let targetDistance = Pnt3.dist(this.target, this.camera.position);
     this.target = Pnt3.add(this.camera.position, Pnt3.rot({ x: 0, y: 0, z: -targetDistance }, this.camera.rotation));
@@ -148,6 +175,11 @@ export class OrbitCameraController extends IEntity implements IFrameSwitchable {
     this.resetMotion$.next();
   }
 
+  /**
+   * Reads the orbit from the camera's position and `target`, binds the enabled gestures, and starts
+   * placing the camera on each tick of its renderer while `active`. The mouse input runs while the
+   * world's `inputEnabled` is on. All of it ends when the controller is removed.
+   */
   async onSpawned(world: GgWorld<any, any>): Promise<void> {
     await super.onSpawned(world);
     this._spherical = Pnt3.toSpherical(Pnt3.sub(this.camera.position, this.target));
@@ -283,6 +315,7 @@ export class OrbitCameraController extends IEntity implements IFrameSwitchable {
     );
   }
 
+  /** Leaves the world and stops the mouse input, releasing pointer lock. */
   async onRemoved(): Promise<void> {
     await super.onRemoved();
     await this.mouseInput.stop(true);

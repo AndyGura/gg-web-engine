@@ -31,8 +31,12 @@ const DEFAULT_CLIP_MAP: Required<CharacterAnimationClipMap> = {
   jump: 'jump',
 };
 
+/** Settings of a `CharacterAnimationController`; every field is optional when constructing one. */
 export type CharacterAnimationControllerOptions = {
-  /** Overrides `DEFAULT_CLIP_MAP` per state - see {@link CharacterAnimationClipMap}. */
+  /**
+   * The clip to play per state - see {@link CharacterAnimationClipMap}. A state left out plays the
+   * clip named like the state (`'idle'`, `'walk'`, `'run'`, `'crouch'`, `'jump'`). Default `{}`.
+   */
   clipMap: CharacterAnimationClipMap;
   /** Crossfade duration (seconds) applied on every state switch. Default 0.2. */
   fadeDuration: number;
@@ -100,6 +104,10 @@ export class CharacterAnimationController<TypeDoc extends Gg3dWorldTypeDocRepo =
   static readonly entityTypeName: string = 'CharacterAnimationController';
   public readonly tickOrder = TickOrder.ANIMATION_MIXERS;
 
+  /**
+   * The settings in use: the constructor's options over the defaults. Read on every tick, so
+   * changing a field takes effect from the next one.
+   */
   public readonly options: CharacterAnimationControllerOptions;
 
   private _currentState: CharacterAnimationState | null = null;
@@ -116,6 +124,11 @@ export class CharacterAnimationController<TypeDoc extends Gg3dWorldTypeDocRepo =
    * debounce window doesn't count as having "survived" it. */
   private _pendingGroundedElapsed: number = 0;
 
+  /**
+   * @param character - The character whose movement state picks the animation, and whose
+   * `object3D` is animated (read on every tick, so a model swapped in later is picked up)
+   * @param options - Overrides of the defaults
+   */
   constructor(
     protected readonly character: CharacterController3dEntity<TypeDoc>,
     options: Partial<CharacterAnimationControllerOptions> = {},
@@ -124,6 +137,7 @@ export class CharacterAnimationController<TypeDoc extends Gg3dWorldTypeDocRepo =
     this.options = { ...DEFAULT_OPTIONS, ...options, clipMap: { ...DEFAULT_OPTIONS.clipMap, ...options.clipMap } };
   }
 
+  /** Starts updating the animation on every tick, until the controller is removed. */
   onSpawned(world: Gg3dWorld<TypeDoc>): void {
     super.onSpawned(world);
     this.onTick((_, delta) => this.update(delta / 1000));

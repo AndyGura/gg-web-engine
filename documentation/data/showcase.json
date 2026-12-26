@@ -1,0 +1,44 @@
+{
+  "$comment": "Games and apps built with GG Web Engine and running in production, shown on the docs site's Showcase page in this order. Add one by pull request: an entry here plus a 1200x630 JPEG banner in documentation/public/showcase/ (`image` is its file name). `facts` are up to three short numbers; `stack` names the rendering and physics behind it (`url` optional); `tags` are free text.",
+  "entries": [
+    {
+      "title": "The Need for Speed Web",
+      "url": "https://tnfsw.guraklgames.com",
+      "image": "tnfs-web.jpg",
+      "imageAlt": "TNFS Web: a yellow sports car racing on a city highway",
+      "description": "A fan-made browser remake of The Need for Speed (1994), the PC Special Edition. All 9 cars and tracks, the rare Over Drivin' Nissans from the Saturn and PS1 versions, HD rendering and replays. Its physics and AI are the original game's simulation, recreated in C by tnfs-1995, compiled with Emscripten and plugged in as a GG Web Engine physics backend of its own.",
+      "stack": [
+        {
+          "label": "Rendering",
+          "value": "Three.js"
+        },
+        {
+          "label": "Physics",
+          "value": "tnfs-1995 (C, via Emscripten)",
+          "url": "https://github.com/marcos2250/tnfs-1995"
+        }
+      ],
+      "facts": [
+        {
+          "value": "8",
+          "label": "players online"
+        },
+        {
+          "value": "9",
+          "label": "cars and tracks"
+        },
+        {
+          "value": "0",
+          "label": "downloads"
+        }
+      ],
+      "tags": [
+        "3D",
+        "Vehicles",
+        "Multiplayer",
+        "Replays",
+        "Custom physics backend"
+      ]
+    }
+  ]
+}

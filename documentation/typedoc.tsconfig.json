@@ -1,0 +1,16 @@
+{
+  // TypeDoc's view of the monorepo: every package's sources at once, with @gg-web-engine/* imports
+  // resolved to the local sources instead of the published builds (see scripts/lib/typedoc.mjs).
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "incremental": false,
+    "noEmit": true,
+    "baseUrl": "..",
+    "paths": { "@gg-web-engine/*": ["packages/*/src"] },
+    "types": [],
+    "typeRoots": ["../node_modules/@types"]
+  },
+  "include": ["../packages/*/src/**/*.ts"],
+  "exclude": ["../packages/*/src/**/*.spec.ts"]
+}

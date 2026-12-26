@@ -1,30 +1,36 @@
 {
   "name": "gg-web-engine-docs",
   "version": "0.0.000",
-  "description": "API documentation site generator for gg-web-engine (docs-ts + mkdocs)",
+  "private": true,
+  "type": "module",
+  "description": "Documentation site for gg-web-engine: Astro + Starlight, API pages generated from the TypeScript sources by TypeDoc, guides in src/content/docs",
   "scripts": {
     "generate": "bash generate.sh",
-    "run-doc-gen": "docs-ts && docs-ts-mkdocs",
-    "deploy": "mkdocs gh-deploy"
+    "data": "node scripts/build-data.mjs",
+    "dev": "node scripts/build-data.mjs && astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "node scripts/check-docs.mjs",
+    "banners": "node scripts/capture-banners.mjs"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/AndyGura/gg-web-engine.git"
   },
-  "keywords": [
-    "game-development",
-    "game-engine",
-    "game-engine-framework",
-    "gamedev"
-  ],
   "author": "AndyGura",
   "license": "Apache-2.0",
-  "bugs": {
-    "url": "https://github.com/AndyGura/gg-web-engine/issues"
-  },
-  "homepage": "https://github.com/AndyGura/gg-web-engine#readme",
   "dependencies": {
-    "docs-ts": "^0.7.0",
-    "docs-ts-mkdocs": "^0.0.2"
+    "@astrojs/markdown-remark": "7.3.10",
+    "@astrojs/starlight": "0.43.2",
+    "@fontsource-variable/jetbrains-mono": "5.2.8",
+    "@fontsource/ibm-plex-sans": "5.2.8",
+    "@fontsource/sora": "5.2.8",
+    "astro": "7.4.14",
+    "marked": "18.4.0",
+    "typedoc": "0.28.20",
+    "typescript": "~6.0.3"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
   }
 }

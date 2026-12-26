@@ -1,0 +1,648 @@
+---
+title: Rendering
+description: How a world is drawn - renderers and canvas sizing, then cameras, materials, lights, shadows, skies, backdrops, reflections, sprites and render layers in 3D, and sprites, text, parallax layers and the camera in 2D.
+sidebar:
+  order: 1
+sources:
+  - packages/core/src/base/components/rendering
+  - packages/core/src/base/entities/i-renderer.entity.ts
+  - packages/core/src/base/models/render-layer.ts
+  - packages/core/src/3d/gg-3d-world.ts
+  - packages/core/src/3d/factories.ts
+  - packages/core/src/3d/models/lights.ts
+  - packages/core/src/3d/models/environment.ts
+  - packages/core/src/3d/models/procedural-sky.ts
+  - packages/core/src/3d/models/backdrop.ts
+  - packages/core/src/3d/components/rendering
+  - packages/core/src/3d/entities/backdrop-3d.entity.ts
+  - packages/core/src/3d/entities/light-3d.entity.ts
+  - packages/core/src/3d/entities/sprite-3d.entity.ts
+  - packages/core/src/3d/entities/sprite-batch-3d.entity.ts
+  - packages/core/src/3d/entities/reflection-probe-3d.entity.ts
+  - packages/core/src/3d/entities/ground-projected-sky-3d.entity.ts
+  - packages/core/src/2d/gg-2d-world.ts
+  - packages/core/src/2d/factories.ts
+  - packages/core/src/2d/models/environment.ts
+  - packages/core/src/2d/models/text.ts
+  - packages/core/src/2d/components/rendering
+  - packages/three/src
+  - packages/pixi/src
+  - examples/3d/sky
+  - examples/3d/backdrop
+  - examples/3d/fly-city/src/app
+  - examples/2d/player-character
+  - examples/2d/coin-run
+  - examples/2d/platformer
+verified: 35a1eee7
+---
+import Api from '../../../../components/guides/Api.astro';
+import BackendMatrix from '../../../../components/guides/BackendMatrix.astro';
+import ExampleCards from '../../../../components/guides/ExampleCards.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+A world draws through its `visualScene`: `@gg-web-engine/three` in 3D, `@gg-web-engine/pixi` in 2D.
+Game code never talks to three.js or pixi.js directly. It asks the world (`world.addLight`,
+`world.addSprite`, ...) or the scene's factory (`world.visualScene.factory`) for components, and
+wraps them in entities. That keeps the game portable to another renderer, and it keeps rendering in
+step with the [tick loop](/learn/concepts/entities-and-tick-loop/). The [components and
+backends](/learn/concepts/components-and-backends/) page explains the split.
+
+The first section applies to both dimensions. The rest is 3D, then 2D.
+
+## The renderer and its canvas
+
+<Api name="Gg3dWorld.addRenderer" /> (and <Api name="Gg2dWorld.addRenderer" />) creates a renderer
+that draws the scene through a camera onto a canvas, and returns a renderer entity. That entity is
+also how you move the camera: its `position` and `rotation` are the camera's. It draws one frame on
+every world tick, at `TickOrder.RENDERING`, after physics and controllers have settled.
+
+```ts
+import { Gg3dWorld, Pnt3, Qtrn } from '@gg-web-engine/core';
+import { ThreeGgWorld, ThreeSceneComponent } from '@gg-web-engine/three';
+import { BehaviorSubject } from 'rxjs';
+// ---cut---
+const world: ThreeGgWorld = new Gg3dWorld({ visualScene: new ThreeSceneComponent() });
+await world.init(); // factories and addRenderer need an initialized world
+
+// render pixels per CSS pixel; a quality menu can push 1 or 0.5 later, applied live
+const resolution$ = new BehaviorSubject(window.devicePixelRatio);
+const renderer = world.addRenderer(
+  world.visualScene.factory.createPerspectiveCamera({ fov: 60, frustrum: { near: 0.1, far: 2000 } }),
+  document.getElementById('gg') as HTMLCanvasElement, // must already be in the page
+  {
+    size: 'fullscreen', // the default: the page's visible area, followed on resize and rotation
+    forceResolution: resolution$,
+    background: 0x87ceeb, // clear color, shown where nothing else is drawn
+  },
+);
+// 3D worlds are Z-up: 10 m back along -Y, 4 m up, looking at the origin
+renderer.position = { x: 0, y: -10, z: 4 };
+renderer.rotation = Qtrn.lookAt(renderer.position, Pnt3.O);
+world.start();
+```
+
+The options are <Api name="RendererOptions" /> plus the adapter's own:
+
+- **`size`**, in CSS pixels. `'fullscreen'` (the default) measures the page's visible area with
+  <Api name="measureViewport" /> and follows it, and gives the canvas `position: absolute`. A
+  function maps that measured area to a size (a 16:9 box inside the page, say). A fixed `{ x, y }`
+  or an `Observable` of sizes works too. `renderer.rendererSize$` emits every size the canvas gets.
+  App code that lays out its own DOM around the game can follow the same measurement through
+  <Api name="viewportSize$" />.
+- **`forceResolution`**: unset means `devicePixelRatio`. A number fixes it. An `Observable` changes it
+  while the game runs, without recreating the renderer. Start it with a `BehaviorSubject`, as above,
+  or the device resolution is used until the first value.
+- **`transparent`**, **`background`** and **`antialias`**: an alpha channel (for a HUD canvas over
+  another canvas), the clear color, and antialiasing (on by default).
+- **`redrawWhenPaused`** (on by default): a paused world still redraws once after a resize, so a
+  pause menu doesn't sit over a blank canvas.
+- With three.js, any `WebGLRendererParameters` (`powerPreference`, `preserveDrawingBuffer`, ...) are
+  passed to the `WebGLRenderer`. With pixi.js, any pixi `ApplicationOptions`.
+
+One canvas hosts one renderer. Disposing a renderer (with `world.dispose()` or
+`removeEntity(renderer, true)`) releases the canvas's WebGL context at once, because a page gets
+only about 16 of them, and a released context can't come back. A game that creates a new world on
+the same `<canvas>` element passes <Api name="replaceCanvas" /> to the next `addRenderer`: it swaps
+in a blank copy of the element and returns it.
+
+A world can have several renderers. Each one draws the same scene through its own camera: a
+split screen, or a rear-view mirror on a second canvas.
+
+## 3D
+
+<BackendMatrix group="rendering-3d" />
+
+### Cameras
+
+<Api name="IDisplayObject3dComponentFactory.createPerspectiveCamera" /> takes `fov` (vertical, in
+degrees), `aspectRatio` (the renderer overwrites it with the canvas's shape) and the clipping
+distances as `frustrum` (the engine's spelling). three.js defaults to a 75° field of view, a near
+plane at 1 m and a far plane at 10 km. Lower `near` to `0.1` or less for a first-person camera, or
+nearby walls get clipped.
+
+A camera looks along its local `-Z`. With no rotation it looks straight down at the ground, so set
+a rotation: `Qtrn.lookAt(eye, target)` aims it from `eye` at `target`, with `+Z` up. After the
+renderer is created, `renderer.camera.fov` changes the field of view at any time.
+
+You rarely place the camera by hand every frame. `FreeCameraController`, `OrbitCameraController`
+and `PlayerCharacterController` move a renderer entity from input; see
+[Input](/learn/concepts/input/) and [Characters](/learn/building/characters/).
+
+### Materials and the `'standart'` spelling
+
+Primitive meshes take a <Api name="DisplayObject3dOpts" />: `color`, `shading`, `diffuse` (a
+texture), `opacity`, `castShadow` and `receiveShadow`. The value that matters most is `shading`:
+
+| `shading` | three.js material | Lights | Environment map | Shadows on it |
+|---|---|---|---|---|
+| `'unlit'` (default) | `MeshBasicMaterial` | ignored | no | no |
+| `'standart'` | `MeshStandardMaterial` (physically based) | yes | yes | yes |
+| `'phong'` | `MeshPhongMaterial` (cheaper) | yes | no | yes |
+| `'wireframe'` | wireframe `MeshBasicMaterial` | ignored | no | no |
+
+<Aside type="caution" title="Lights do nothing on the default material">
+`shading` defaults to `'unlit'`: a flat color that ignores every light and shows no shadow on
+itself, whatever `receiveShadow` says. For a lit, shaded mesh, write `shading: 'standart'`, with
+a `t`. That is the engine's spelling: `'standard'` is a type error in TypeScript, and in a level JSON
+it makes three.js throw when the level loads. Keep `'unlit'` for things that should glow or stay
+flat, such as markers, beacons and debug shapes.
+</Aside>
+
+```ts
+import { Entity3d, Gg3dWorld, Qtrn } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+declare const world: ThreeGgWorld;
+// ---cut---
+// a 4 x 4 m tile repeated across a 40 m floor (see the Assets guide for textures)
+const tiles = await world.loader.loadTexture('textures/tiles.png', { repeat: { x: 10, y: 10 } });
+world.addPrimitiveRigidBody(
+  { shape: { shape: 'BOX', dimensions: { x: 40, y: 40, z: 1 } }, body: { bodyType: 'static' } },
+  { x: 0, y: 0, z: -0.5 },
+  Qtrn.O,
+  { shading: 'standart', diffuse: tiles, receiveShadow: true },
+);
+
+// a display-only mesh: no body, so no physics
+const beacon = new Entity3d({
+  object3D: world.visualScene.factory.createSphere(0.3, { color: 0xff3300 }), // unlit: always bright
+});
+beacon.position = { x: 0, y: 5, z: 3 };
+world.addEntity(beacon);
+```
+
+Models loaded from `.glb` files keep the materials authored in the file (glTF's physically based
+materials), so they react to lights and to the environment map without any of this. Every 3D
+display object also has live `castShadow` and `receiveShadow` properties, which apply to its whole
+hierarchy, a loaded model's included. When one model is shown many times, its copies share
+materials, so change a material only after `makeUnique('materials')`; see
+[Assets and loading](/learn/building/assets/).
+
+### Lights and shadows
+
+<Api name="Gg3dWorld.addLight" /> creates a light from a <Api name="Light3dDescriptor" /> and returns
+a `Light3dEntity`: `AMBIENT`, `HEMISPHERE` (sky color from `+Z`, ground color from below),
+`DIRECTIONAL` (the sun), `POINT` (a bulb) or `SPOT` (a flashlight). Directional and spot lights
+shine along their local `-Z`, like a camera. The optional third argument aims them from their
+position at a target point.
+
+```ts
+import { Pnt3 } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+declare const world: ThreeGgWorld;
+// ---cut---
+world.addLight({ type: 'HEMISPHERE', color: 0xdfefff, groundColor: 0x5a554f, intensity: 1 });
+const sun = world.addLight(
+  {
+    type: 'DIRECTIONAL',
+    intensity: 2.5,
+    castShadow: true,
+    shadow: { mapSize: 2048, area: 50, near: 1, far: 200 },
+  },
+  { x: 30, y: -20, z: 40 }, // position
+  Pnt3.O, // target
+);
+sun.light.intensity = 1.5; // color, intensity, castShadow and visible are live
+```
+
+A shadow needs three things: a light with `castShadow: true`, meshes with `castShadow`, and meshes
+with `receiveShadow` that use a lit material. three.js renders soft (PCF) shadow maps.
+`shadow.area` is the half-size of the square around the directional light's own position that gets
+shadows. Without it, three.js shadows only a 10 × 10 m square. A larger area covers more of the
+level at a lower resolution. In a big level, move the light along with the player every tick: its
+rotation, and so the direction of the shadows, stays as it is. `bias` and `normalBias` fight shadow
+acne.
+
+Every light is shaded for each pixel of every lit material, so keep their number small. With
+three.js, adding or removing lights (hiding one counts) also recompiles the materials, which causes
+a short hitch. The fly-city example keeps eight spot lights and moves them to the street lamps
+nearest the camera, dimming them with `intensity`. By day it takes them out of the scene
+(`light.light.visible = false`), and it switches all of them at one moment, at dusk and at dawn.
+
+### Sky, fog and image-based lighting
+
+<Api name="IVisualScene3dComponent.setEnvironment" /> sets three things. Each call changes only the
+fields it is given, and `null` clears a field:
+
+- **`background`**: a `0xRRGGBB` color; a cube-map sky from `world.loader.loadCubeTexture({ px, nx,
+  py, ny, pz, nz })` (faces named after the world direction they are seen in, `pz` overhead); a 2:1
+  panorama from `world.loader.loadTexture(url, { mapping: 'equirectangular' })` (with three.js, a
+  `.hdr` URL is decoded as HDR); or a procedural sky (below).
+- **`environmentMap`**: what `'standart'` and PBR materials reflect and are lit by. It takes the same
+  textures, or a procedural sky.
+- **`fog`**: `{ type: 'LINEAR', color, near, far }` or `{ type: 'EXPONENTIAL', color, density }`.
+
+```ts
+import { ThreeGgWorld } from '@gg-web-engine/three';
+declare const world: ThreeGgWorld;
+// ---cut---
+const sky = await world.loader.loadCubeTexture({
+  px: 'sky/px.jpg', nx: 'sky/nx.jpg', py: 'sky/py.jpg', ny: 'sky/ny.jpg', pz: 'sky/pz.jpg', nz: 'sky/nz.jpg',
+});
+world.visualScene.setEnvironment({
+  background: sky,
+  environmentMap: sky,
+  fog: { type: 'LINEAR', color: 0xc4d6e6, near: 80, far: 225 },
+});
+```
+
+**The procedural sky** is a <Api name="ProceduralSky3dOpts" />: a sky drawn by a shader, with no image
+files, with sun, haze, clouds, an optional cirrus layer, stars and a moon. `timeOfDay` runs from `0`
+to `24` (sunrise at 6, sunset at 18). Its `mode` is `'DYNAMIC'` (the default: drawn every frame,
+clouds drift on the world clock and stop when the world pauses) or `'BAKED'` (drawn into a cube
+texture only when a setting changes, which costs almost nothing per frame, but the clouds stand
+still). As an `environmentMap` it is always baked and then prefiltered, which is expensive, so
+don't pass a new one every frame. A sky object replaces the previous one as a whole, so pass all of
+it with each change.
+
+The sky lights nothing by itself. <Api name="ProceduralSkyBodies" label="proceduralSkyBodies(sky)" />
+returns where the sun and moon are and how strong the sunlight is, for aiming a directional light.
+<Api name="proceduralSkyColor" /> gives the color of the sky's air in a direction, which you can use
+as a fog color that matches the horizon at any hour. A day-night cycle, simplified from
+`examples/3d/fly-city`:
+
+```ts
+import { createInlineTickController, Pnt3, ProceduralSky3dOpts, proceduralSkyBodies, Qtrn } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+declare const world: ThreeGgWorld;
+// ---cut---
+const sun = world.addLight({ type: 'DIRECTIONAL', intensity: 3 });
+const base: ProceduralSky3dOpts = { type: 'PROCEDURAL', haze: 0.3, clouds: { coverage: 0.35 }, cirrus: {} };
+let hours = 16.75;
+let bakedAt = Number.NaN;
+
+createInlineTickController(world).subscribe(([, delta]) => {
+  hours = (hours + (delta / 1000) * 0.08) % 24; // a day in five minutes
+  const sky: ProceduralSky3dOpts = { ...base, timeOfDay: hours };
+  const { sunDirection, sunLight } = proceduralSkyBodies(sky);
+  sun.position = Pnt3.scalarMult(sunDirection, 100);
+  sun.rotation = Qtrn.lookAt(sun.position, Pnt3.O);
+  sun.light.color = sunLight.color;
+  sun.light.intensity = sunLight.intensity * 3; // 0 at night and under full overcast
+  // the background every tick, the costly environment map every tenth of an in-game hour
+  const rebake = !(Math.abs(hours - bakedAt) < 0.1);
+  if (rebake) bakedAt = hours;
+  world.visualScene.setEnvironment(rebake ? { background: sky, environmentMap: sky } : { background: sky });
+});
+```
+
+**A ground-projected sky** suits a photographed panorama. A panorama used as `background` is drawn
+infinitely far away, so a model in front of it floats. <Api name="Gg3dWorld.addGroundProjectedSky" />
+draws the panorama on a sphere whose lower half is flattened into a ground, so a model placed at the
+entity's position stands on the photo's ground. `height` is how high the panorama's camera was
+(about 1.7 m for a tripod). `radius` (default 100 m, and more than `1.5 * height`) is how far cameras
+may go before the sphere shows from outside. The sky lights nothing; set the same panorama as
+`environmentMap` for reflections:
+
+```ts
+import { ThreeGgWorld } from '@gg-web-engine/three';
+declare const world: ThreeGgWorld;
+// ---cut---
+const panorama = await world.loader.loadTexture('assets/street.jpg', { mapping: 'equirectangular' });
+world.addGroundProjectedSky({ texture: panorama, height: 1.7, radius: 200 });
+world.visualScene.setEnvironment({ environmentMap: panorama });
+```
+
+The level JSON has matching `"Light"`, `"Environment"` and `"GroundProjectedSky"` classes; see
+[Levels](/learn/building/levels/).
+
+### Backdrops: distant scenery
+
+Mountains on the horizon or a city skyline would need a huge far plane and shadow frustum if placed
+at their real distance, and they would move on every frame switch (`world.switchFrame`).
+A <Api name="Backdrop3dEntity" /> is a miniature scene every renderer draws behind the world, from
+the world camera mapped through `anchorInBackdrop + scale * (P - anchor)`. It works like the "3D
+skybox" of the Source engine. `scale` defaults to 1/16, and `0` places the backdrop infinitely far
+away: it turns with the camera but never moves.
+
+```ts
+import { Entity3d, Light3dEntity } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+declare const world: ThreeGgWorld;
+// ---cut---
+world.visualScene.setEnvironment({ background: { type: 'PROCEDURAL', timeOfDay: 15.5 } }); // the one sky
+const horizon = await world.addBackdrop({ scale: 1 / 256 }); // one backdrop unit is 256 m
+// everything inside is in backdrop units, fog distances included
+horizon.setEnvironment({ fog: { type: 'LINEAR', color: 0xc4d6e6, near: 10, far: 75 } });
+horizon.addChildren(new Light3dEntity(world.visualScene.factory.createLight({ type: 'HEMISPHERE', intensity: 1.2 })));
+for (let i = 0; i < 18; i++) {
+  const angle = (i / 18) * Math.PI * 2;
+  // radius 7, 5 tall: about 3.6 km across and 1.3 km high, 10 km away
+  const peak = new Entity3d({
+    object3D: world.visualScene.factory.createCone(7, 5, { color: 0x5d6b5a, shading: 'standart' }),
+  });
+  peak.position = { x: Math.cos(angle) * 40, y: Math.sin(angle) * 40, z: 2.5 };
+  horizon.addChildren(peak);
+}
+```
+
+Children of a backdrop are ordinary entities: they tick, get world-unique names and are found with
+`getEntityByName`. Their meshes, lights and particle systems draw into the backdrop's own scene.
+Bodies and positional audio are refused, because they would live at the wrong scale.
+`addPrimitiveRigidBody` and the `"Primitive"` level class build a body whenever the world has
+physics, so give a backdrop display-only `Entity3d`s like the cones above. The world's sky stays
+the world's `background` and is drawn behind the farthest backdrop. Each backdrop has its own `fog`
+and `environmentMap`, but no background of its own. With several
+backdrops, the smallest `scale` draws first; `scale` and the anchors can change at any time. A
+renderer that must show the world alone, such as a rear-view mirror, takes `drawBackdrops: false`
+(or toggles `renderer.drawBackdrops`). In a world with backdrops, a ground-projected sky goes into
+the farthest backdrop, sized in its units, or it covers the backdrops.
+
+### Reflection probes
+
+An environment map only holds the sky. A car should also reflect the street it drives through.
+<Api name="Gg3dWorld.addReflectionProbe" /> creates a probe that draws its surroundings into a cube
+texture before each frame. The lit materials of its targets reflect that cube instead of the
+environment map, and the targets are left out of the capture:
+
+```ts
+import { Entity3d } from '@gg-web-engine/core';
+import { ThreeGgWorld, ThreeTypeDoc } from '@gg-web-engine/three';
+declare const world: ThreeGgWorld;
+declare const car: Entity3d<ThreeTypeDoc>;
+// ---cut---
+const reflections = world.addReflectionProbe(
+  { resolution: 128, far: 80, facesPerFrame: 2 }, // a third of the cube per frame
+  { attachTo: car, offset: { x: 0, y: 0, z: 1 } }, // a meter above the car's origin
+);
+car.object3D!.makeUnique('materials'); // other copies of this model keep their own reflections
+reflections.probe.addTarget(car.object3D!);
+car.addChildren(reflections); // removed and disposed with the car
+```
+
+A capture renders the scene six more times, at a small size, and then prefilters the cube for rough
+materials. The prefiltering costs more than the views. Keep `resolution` and `far` small, and set
+`facesPerFrame` to `2`: each face is then redrawn every third frame, and the cube is prefiltered once
+every three frames. A probe with no targets costs only its views. How much a target shows depends
+on its material: metallic or smooth surfaces mirror the surroundings, while non-metallic paint
+reflects only a little head-on and strongly at grazing angles.
+
+### Sprites and sprite batches
+
+A sprite is a textured quad that faces the camera: a marker over a car, a name label, the glow of a
+lamp. <Api name="Gg3dWorld.addSprite" /> takes <Api name="Sprite3dOptions" /> and an optional
+placement that makes it follow an entity. `size` is in meters by default, or in CSS pixels of the
+canvas with `sizeMode: 'screen'` (the same size at any distance). `anchor` is the point of the image
+drawn at the sprite's position: `{ x: 0.5, y: 1 }` stands it on its bottom edge.
+
+```ts
+import { Entity3d } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+declare const world: ThreeGgWorld;
+declare const car: Entity3d;
+declare const nameCanvas: HTMLCanvasElement;
+declare const glowCanvas: HTMLCanvasElement;
+// ---cut---
+// a name label 24 px tall, drawn over everything, the same size at any distance
+const label = world.addSprite(
+  {
+    texture: world.visualScene.factory.createTextureFromCanvas(nameCanvas),
+    sizeMode: 'screen',
+    size: { x: 96, y: 24 },
+    anchor: { x: 0.5, y: 1 },
+    depthTest: false,
+    renderOrder: 1000,
+  },
+  { attachTo: car, offset: { x: 0, y: 0, z: 2.5 } },
+);
+car.addChildren(label); // shown, hidden, removed and disposed with the car
+
+// a lamp glow, drawn half a meter nearer the camera so the lamp's housing doesn't hide it
+const glow = world.addSprite({
+  texture: world.visualScene.factory.createTextureFromCanvas(glowCanvas),
+  blending: 'additive',
+  color: 0xffc87a,
+  depthBias: 0.5,
+});
+glow.position = { x: 4, y: 0, z: 5 };
+glow.sprite.onBeforeDraw = view => {
+  // per camera, before every draw: fade it out beyond 150 m
+  if (view.distance > 150) return false;
+  return { opacity: Math.min(1, (150 - view.distance) / 30) };
+};
+```
+
+`color`, `opacity`, `angle`, `region` (an atlas frame), `size` and `depthBias` change live on
+`entity.sprite`. `blending`, `alphaTest`, `depthTest`/`depthWrite`, `fog`, `renderOrder` and
+`billboard` (`'vertical'` keeps trees and signs upright) are fixed at creation. A cut-out sprite
+that hides what is behind it is `{ alphaTest: 0.5, depthWrite: true }`.
+
+One sprite is one draw call. For many sprites of one texture, such as every street light of a city,
+<Api name="Gg3dWorld.addSpriteBatch" /> draws up to `capacity` sprites in one call:
+
+```ts
+import { Point3 } from '@gg-web-engine/core';
+import { Texture } from 'three';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+declare const world: ThreeGgWorld;
+declare const glowTexture: Texture;
+declare const lampPositions: Point3[];
+// ---cut---
+const flares = world.addSpriteBatch({
+  capacity: 2000,
+  texture: glowTexture,
+  blending: 'additive',
+  sort: false, // additive light doesn't depend on draw order
+});
+flares.batch.setSprites(lampPositions.map(position => ({ position, size: 1.5, color: 0xffc87a, depthBias: 4 })));
+```
+
+`setSprites` is the simple way in. Code that rewrites thousands of sprites every frame writes
+`batch.sprites` directly instead (`writeBatchSprite`, or the typed arrays, then `count` and
+`batch.changed()`). The arrays start zero-filled, so fill every entry once with
+<Api name="writeBatchSprite" /> before writing only positions. A zero texture region samples a
+single texel, which makes a glow invisible. A batch's own `onBeforeDraw(view, sprites)` can resize
+or fade each sprite per camera, as the street lights of fly-city do. Particles, sprite batches and
+sprites share one shader in three.js; for particles, see [Particles](/learn/building/particles/).
+
+### Render layers
+
+Render layers decide which camera draws what. Every display object starts on
+<Api name="MAIN_RENDER_LAYER" />, and every camera starts rendering every layer. A camera draws an
+object when they share at least one enabled layer. The same `enableRenderLayer` and
+`disableRenderLayer` methods work on objects and on cameras. To keep a label in the main view but
+out of a mirror:
+
+```ts
+import { MAIN_RENDER_LAYER, Renderer3dEntity, Sprite3dEntity } from '@gg-web-engine/core';
+import { ThreeGgWorld, ThreeVisualTypeDocRepo } from '@gg-web-engine/three';
+declare const world: ThreeGgWorld;
+declare const label: Sprite3dEntity<ThreeVisualTypeDocRepo>;
+declare const mirror: Renderer3dEntity<ThreeVisualTypeDocRepo>;
+// ---cut---
+const mainViewOnly = world.visualScene.registerRenderLayer();
+label.sprite.enableRenderLayer(mainViewOnly);
+label.sprite.disableRenderLayer(MAIN_RENDER_LAYER);
+mirror.camera.disableRenderLayer(mainViewOnly); // every other camera still renders it
+```
+
+Allocate layers with <Api name="IVisualScene3dComponent.registerRenderLayer" /> rather than picking
+numbers, so unrelated systems never collide. <Api name="SELF_VIEW_HIDDEN_RENDER_LAYER" /> is
+reserved: a character's own mesh lives there, so a first-person camera can hide the player's body
+while other cameras still see it.
+
+### Post-processing (three.js)
+
+`world.addRenderer` always creates a plain renderer. For post-processing,
+<Api name="three:ThreeSceneComponent.createComposerRenderer" /> creates a renderer that draws through
+an `EffectComposer` (`nativeComposer`, with the world pass first). Wrap it in a `Renderer3dEntity`
+and add that to the world yourself, then add three.js passes to `nativeComposer`. That part of the
+game is then tied to three.js.
+
+## 2D
+
+<BackendMatrix group="rendering-2d" />
+
+The 2D world is measured in meters with `+y` pointing down, like the physics. Screen pixels come from
+the scene's `pixelsPerMeter`, set as `new PixiSceneComponent({ pixelsPerMeter })` (default 100). That
+is how many screen pixels a meter covers at camera zoom 1, and how many texels of an image fit in a
+meter: at 100 px/m, a 48 × 72 px sprite frame is 0.48 × 0.72 m. Sizes you pass to the engine are
+meters. Texture, text and stroke sizes stay pixels.
+
+### Sprites
+
+A 2D sprite is a textured primitive: a `BOX` (or `CIRCLE`) with a `texture` in its
+<Api name="DisplayObject2dOpts" />, stretched over the shape's size in meters. Wrap it in an
+`Entity2d`, or give it a body with `addPrimitiveRigidBody`:
+
+```ts
+import { Entity2d, Gg2dWorld } from '@gg-web-engine/core';
+import { PixiGgWorld, PixiSceneComponent } from '@gg-web-engine/pixi';
+// ---cut---
+const world: PixiGgWorld = new Gg2dWorld({ visualScene: new PixiSceneComponent() }); // 100 px per meter
+await world.init();
+world.addRenderer(world.visualScene.factory.createCamera(), document.getElementById('gg') as HTMLCanvasElement);
+
+const crateImage = await world.loader.loadTexture('img/crate.png', { filter: 'nearest' }); // crisp pixel art
+const crate = new Entity2d({
+  object2D: world.visualScene.factory.createBox({ x: 0.5, y: 0.5 }, { texture: crateImage }),
+});
+crate.position = { x: 1, y: 2 }; // meters, y down
+crate.object2D!.zIndex = 1; // drawn over everything at the default 0
+world.addEntity(crate);
+world.start();
+```
+
+Every 2D display object has a live `zIndex` (higher draws on top), `tint` and `opacity`. An
+untextured shape takes `color` and a `stroke: { color, width }` outline (width in screen pixels at
+zoom 1).
+
+### Animated sprites
+
+A frame-by-frame character comes from a sprite sheet laid out as a grid, one row per clip.
+`createAnimatedSprite` is pixi's own (<Api name="pixi:PixiFactory.createAnimatedSprite" />), not part
+of the core factory. The sprite's natural size is one frame's texels over `pixelsPerMeter`, and
+`scale` is relative to that:
+
+```ts
+import { CharacterAnimation2dController, CharacterController2dEntity } from '@gg-web-engine/core';
+import { PixiGgWorld } from '@gg-web-engine/pixi';
+declare const world: PixiGgWorld;
+// ---cut---
+const atlas = await world.loader.loadTexture('/assets/characters/character-atlas.png', { filter: 'nearest' });
+const sprite = world.visualScene.factory.createAnimatedSprite(atlas, {
+  frameWidth: 48,
+  frameHeight: 72,
+  clips: {
+    idle: { row: 0, frameCount: 4, fps: 6 },
+    walk: { row: 1, frameCount: 6, fps: 10 },
+    run: { row: 2, frameCount: 6, fps: 14 },
+    jump: { row: 3, frameCount: 6, fps: 10 },
+    crouch: { row: 4, frameCount: 4, fps: 6 },
+  },
+});
+sprite.scale = { x: 1.2, y: 1.2 }; // 0.58 x 0.86 m
+
+// the sprite as a character's display object; the controller picks the clip from its state
+const player = new CharacterController2dEntity(
+  { radius: 0.2, centersDistance: 0.4 },
+  sprite,
+  world.physicsWorld!.factory.createCharacterController({ radius: 0.2, centersDistance: 0.4 }),
+);
+world.addEntity(player);
+world.addEntity(new CharacterAnimation2dController(player));
+```
+
+Animated sprites don't advance on their own. A character's animation controller drives them;
+anything else calls `sprite.playAnimation(name)` when the clip changes and
+`sprite.updateAnimations(seconds)` every tick. `examples/2d/player-character` builds the whole
+character.
+
+### Text
+
+<Api name="IDisplayObject2dComponentFactory.createText" /> returns an <Api name="IText2dComponent" />.
+It is rasterized at `fontSize` pixels, so it stays sharp at zoom 1. Change the string with `text` and
+the look with `setStyle`, which keeps the fields you don't pass:
+
+```ts
+import { Entity2d } from '@gg-web-engine/core';
+import { PixiGgWorld } from '@gg-web-engine/pixi';
+declare const world: PixiGgWorld;
+// ---cut---
+const score = world.visualScene.factory.createText('0', {
+  fontFamily: 'monospace',
+  fontSize: 20,
+  fontWeight: 'bold',
+  color: 0xffffff,
+  stroke: { color: 0x000000, width: 4 },
+  anchor: { x: 0.5, y: 1 }, // the bottom middle sits at the entity's position
+});
+const label = new Entity2d({ object2D: score });
+label.position = { x: 0, y: -2 };
+world.addEntity(label);
+score.text = '+1';
+score.setStyle({ color: 0xffd23f });
+```
+
+### Background and parallax layers
+
+`world.visualScene.setEnvironment({ background })` takes a color or a texture. A texture is fixed
+to the screen and scaled to cover the whole view. For scenery that scrolls,
+<Api name="Gg2dWorld.addParallaxLayer" /> adds a texture that moves at `parallax` times the world's
+rate as the camera moves. `0` stays on screen, `1` moves with the world, and anything in between
+reads as distance. It repeats along `'x'` by default, draws at `zIndex` `-1` (behind the world) unless
+told otherwise, and `offset` is the texture's world position while the camera is at the origin:
+
+```ts
+import { PixiGgWorld } from '@gg-web-engine/pixi';
+declare const world: PixiGgWorld;
+declare const sky: HTMLCanvasElement;
+declare const farHills: HTMLCanvasElement;
+declare const nearHills: HTMLCanvasElement;
+// ---cut---
+const texture = (canvas: HTMLCanvasElement) => world.visualScene.factory.createTextureFromCanvas(canvas);
+world.visualScene.setEnvironment({ background: texture(sky) });
+world.addParallaxLayer({ texture: texture(farHills), parallax: 0.25, zIndex: -2, offset: { x: 0, y: -3.6 } });
+world.addParallaxLayer({ texture: texture(nearHills), parallax: 0.5, zIndex: -1, offset: { x: 0, y: -2.5 } });
+```
+
+Each renderer positions the layers for its own camera, so they look right in a split screen too.
+The level JSON has matching `"ParallaxLayer"` and `"Environment"` classes.
+
+### The 2D camera
+
+`world.visualScene.factory.createCamera()` makes an <Api name="ICamera2dComponent" />. Its position
+(the renderer entity's `position`) is the world point at the center of the view. `zoom` scales the
+view around it, and the renderer entity's `rotation` turns it. A common job is fitting a playfield
+to whatever size the canvas gets:
+
+```ts
+import { PixiGgWorld } from '@gg-web-engine/pixi';
+declare const world: PixiGgWorld;
+// ---cut---
+const renderer = world.addRenderer(world.visualScene.factory.createCamera(), document.getElementById('gg') as HTMLCanvasElement);
+const ppm = world.visualScene.pixelsPerMeter;
+renderer.rendererSize$.subscribe(size => {
+  // a 10 x 7 m room always fits, never magnified past zoom 1
+  if (size) renderer.camera.zoom = Math.min(size.x / (10 * ppm), size.y / (7 * ppm), 1);
+});
+```
+
+`camera.origin = 'top-left'` makes `position` the view's top-left corner instead. Together with a
+scene at `pixelsPerMeter: 1` and a `transparent` renderer, that turns a second world into a HUD laid
+out in canvas pixels; see [Screens and UI](/learn/building/screens-and-ui/). To follow a character,
+`PlayerCharacterController2d` moves the camera after it, smoothed and with an optional look-ahead
+([Characters](/learn/building/characters/)).
+
+## Examples
+
+<ExampleCards dirs={['3d/sky', '3d/backdrop', '3d/fly-city', '2d/player-character', '2d/coin-run', '2d/platformer']} />

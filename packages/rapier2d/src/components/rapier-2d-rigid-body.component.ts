@@ -41,6 +41,15 @@ function rapierBodyTypeToBodyType(status: RigidBodyType): BodyType {
   }
 }
 
+/**
+ * Wraps a Rapier 2D `RigidBody` and its colliders as an `IRigidBody2dComponent`. Built by
+ * `Rapier2dFactory.createRigidBody`. The native body and colliders exist only while the component is
+ * in a world: `addToWorld` creates them from stored descriptors and `removeFromWorld` frees them,
+ * first saving the pose and velocities into the descriptor, so a body removed and added again
+ * resumes where it was. Out of a world, `position`/`rotation` read and write the descriptor and
+ * velocity writes are ignored. A `'kinematic_pos'` body's pose setters set Rapier's next kinematic
+ * target, reached in the next step. Pose and velocity setters wake a sleeping body.
+ */
 export class Rapier2dRigidBodyComponent implements IRigidBody2dComponent<Rapier2dPhysicsTypeDocRepo> {
   public entity: Entity2d | null = null;
 
@@ -160,6 +169,10 @@ export class Rapier2dRigidBodyComponent implements IRigidBody2dComponent<Rapier2
   protected _nativeBody: RigidBody | null = null;
   protected _nativeBodyColliders: Collider[] | null = null;
 
+  /**
+   * The underlying Rapier `RigidBody`; `null` while the component is not in a world. Setting it to
+   * `null` (or to the current body) does nothing.
+   */
   get nativeBody(): RigidBody | null {
     return this._nativeBody;
   }
@@ -269,6 +282,13 @@ export class Rapier2dRigidBodyComponent implements IRigidBody2dComponent<Rapier2
     this.onCollisionEnd$.next(otherBody);
   }
 
+  /**
+   * Fresh copies of what this body is built from, as `[colliders, shape, body, collider options]`:
+   * the collider descriptors (shape, offsets, mass mode, friction, restitution, events, sensor flag),
+   * the shape descriptor, a body descriptor with the current pose and velocities (of the native
+   * body while in a world), and the friction/restitution/group options. `clone()` builds the copy's
+   * constructor arguments from it.
+   */
   public get factoryProps(): [
     ColliderDesc[],
     Shape2DDescriptor,
@@ -355,6 +375,15 @@ export class Rapier2dRigidBodyComponent implements IRigidBody2dComponent<Rapier2
     };
   }
 
+  /**
+   * Wraps descriptors for a body that is created when the component joins a world;
+   * `Rapier2dFactory.createRigidBody` builds them from a shape and body options.
+   * @param _colliderDescr - one Rapier collider descriptor per collider (per part of a `COMPOUND`).
+   * @param shape - the shape descriptor the colliders were built from.
+   * @param _bodyDescr - the Rapier body descriptor: body type, pose, velocities, `ccd`, `canSleep`.
+   * @param _colliderOptions - friction and restitution applied to every collider, and the collision
+   * groups (the world's `mainCollisionGroup` when left out).
+   */
   constructor(
     protected readonly world: Rapier2dWorldComponent,
     protected _colliderDescr: ColliderDesc[],

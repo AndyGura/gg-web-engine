@@ -1,0 +1,126 @@
+---
+// The examples gallery: every example in examples/examples.json with its screenshot, filterable by
+// tags. Dimension and add-on package tags are derived; topic tags come from examples.json.
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import ExampleCard from '../../components/ExampleCard.astro';
+import { examplesData } from '../../lib/data';
+import { DEMOS_URL } from '../../../scripts/lib/config.mjs';
+
+const ex = examplesData();
+const tagLabels = Object.fromEntries(ex.tags.map((t: any) => [t.id, t]));
+const count = (id: string) => ex.examples.filter((e: any) => e.allTags.includes(id)).length;
+const GROUPS = [
+  { id: 'dimension', label: 'Dimension', note: 'from the folder' },
+  { id: 'package', label: 'Add-ons', note: 'from dependencies' },
+  { id: 'topic', label: 'Topic', note: 'from examples.json' },
+];
+---
+
+<StarlightPage
+  frontmatter={{
+    title: 'Examples',
+    description: `${ex.examples.length} runnable examples of GG Web Engine, each on every physics backend of its dimension, filterable by topic.`,
+    editUrl: 'https://github.com/AndyGura/gg-web-engine/edit/main/examples/examples.json',
+    lastUpdated: false,
+    tableOfContents: false,
+  }}
+  hasSidebar={false}
+>
+  <p class="gg-lead">
+    {ex.examples.length} small, focused demos. Each runs in the browser on every physics backend of its dimension (switch it in the <a href={DEMOS_URL}
+      >live gallery</a
+    >), opens in StackBlitz pinned to v{ex.version}, and doubles as a manual integration test of the engine.
+  </p>
+
+  <div class="gg-tagfilter not-content" data-tagfilter>
+    {
+      GROUPS.map(g => (
+        <div class="row">
+          <div class="gl">
+            {g.label}
+            <small>{g.note}</small>
+          </div>
+          <div class="chips">
+            {ex.tags
+              .filter((t: any) => t.group === g.id)
+              .map((t: any) => (
+                <button type="button" class:list={['gg-tagchip', g.id !== 'topic' && 'auto']} data-tag={t.id} aria-pressed="false">
+                  {t.label} <span class="c">{count(t.id)}</span>
+                </button>
+              ))}
+          </div>
+        </div>
+      ))
+    }
+    <div class="foot">
+      <span data-status>Showing all {ex.examples.length} examples.</span>
+      <button type="button" data-clear hidden>Clear filters</button>
+    </div>
+  </div>
+
+  <div class="gg-exgrid not-content" data-grid>
+    {ex.examples.map((e: any) => <ExampleCard ex={e} tagLabels={tagLabels} linkTags={false} />)}
+  </div>
+  <p class="gg-noresult not-content" data-empty hidden>No example has all of the selected tags.</p>
+
+  <div class="gg-callout-box not-content">
+    <b>Adding an example?</b> Register it in <code>examples/examples.json</code> with its topic <code>tags</code> (from the list at the top of that file). The
+    dimension and add-on tags are filled in automatically, and the docs build fails on a tag that isn't in the list. Its screenshot is captured by <code
+      >documentation/scripts/capture-banners.mjs</code
+    >.
+  </div>
+</StarlightPage>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-tagfilter]')!;
+  const chips = [...root.querySelectorAll<HTMLButtonElement>('button[data-tag]')];
+  const cards = [...document.querySelectorAll<HTMLElement>('[data-grid] .gg-ex')];
+  const status = root.querySelector<HTMLElement>('[data-status]')!;
+  const clear = root.querySelector<HTMLButtonElement>('[data-clear]')!;
+  const empty = document.querySelector<HTMLElement>('[data-empty]')!;
+  const selected = new Set<string>(new URLSearchParams(location.search).get('tags')?.split(',').filter(Boolean) ?? []);
+  const tagsOf = (el: HTMLElement) => el.dataset.tags!.split(' ');
+
+  function apply() {
+    let shown = 0;
+    for (const card of cards) {
+      const ok = [...selected].every(t => tagsOf(card).includes(t));
+      card.hidden = !ok;
+      if (ok) shown++;
+    }
+    // faceted counts: how many examples would remain with this tag added to the selection
+    for (const chip of chips) {
+      const t = chip.dataset.tag!;
+      const on = selected.has(t);
+      const n = cards.filter(c => [...selected, t].every(x => tagsOf(c).includes(x))).length;
+      chip.setAttribute('aria-pressed', String(on));
+      chip.classList.toggle('on', on);
+      chip.querySelector('.c')!.textContent = String(n);
+      chip.disabled = !on && n === 0;
+    }
+    for (const card of cards) {
+      for (const b of card.querySelectorAll<HTMLButtonElement>('button[data-tag]')) b.classList.toggle('on', selected.has(b.dataset.tag!));
+    }
+    status.textContent = selected.size ? `Showing ${shown} of ${cards.length} examples.` : `Showing all ${cards.length} examples.`;
+    clear.hidden = !selected.size;
+    empty.hidden = shown > 0;
+    const url = new URL(location.href);
+    if (selected.size) url.searchParams.set('tags', [...selected].join(','));
+    else url.searchParams.delete('tags');
+    history.replaceState(null, '', url);
+  }
+  const toggle = (t: string) => {
+    selected.has(t) ? selected.delete(t) : selected.add(t);
+    apply();
+  };
+  for (const chip of chips) chip.addEventListener('click', () => toggle(chip.dataset.tag!));
+  document.querySelector('[data-grid]')!.addEventListener('click', e => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-tag]');
+    if (b) toggle(b.dataset.tag!);
+  });
+  clear.addEventListener('click', () => {
+    selected.clear();
+    apply();
+  });
+  apply();
+</script>

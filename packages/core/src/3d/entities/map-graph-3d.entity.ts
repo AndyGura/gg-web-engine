@@ -22,21 +22,34 @@ import { IRenderable3dEntity } from './i-renderable-3d.entity';
 import { IFrameSwitchable, isFrameSwitchable } from '../interfaces/i-frame-switchable';
 import { Frame3d } from '../models/frame-3d';
 
+/**
+ * One chunk of a streamed map: a `.glb`/`.meta` pair loaded with `Gg3dLoader.loadGgGlb` at a place
+ * in the world. A `MapGraph` links chunks to their neighbours.
+ */
 export type MapGraphNodeType = {
+  /** Path (URL or path prefix, without extension) of the chunk's `.glb`/`.meta` pair. */
   path: string;
+  /** Where the chunk's origin is placed, in the world's local coordinates (meters, Z-up). */
   position: Point3;
+  /** Rotation of the chunk around its origin; none when left out. */
   rotation?: Point4;
+  /** Further `loadGgGlb` options for this chunk (caching, props, name scope, shadows). */
   loadOptions: Partial<Omit<LoadOptions, 'position' | 'rotation'>>;
 };
 
+/**
+ * A graph of map chunks (`MapGraphNodeType`) linked to their neighbours, which `MapGraph3dEntity`
+ * streams in and out around a cursor. Each `MapGraph` object is one node carrying one chunk in
+ * `data`; links go both ways. Build one with `fromMapArray` (a path, optionally a loop) or
+ * `fromMapSquareGrid`, or link nodes yourself with `addAdjacent`.
+ */
 export class MapGraph extends Graph<MapGraphNodeType> {
   /**
    * Creates a new MapGraph instance from an array of elements, where each element in the array is a node in the graph.
    * The first element of the array is used as the root node of the graph.
    * @param array The array of elements to create the graph from.
    * @param closed An optional boolean indicating whether the graph is closed, meaning that the last node is adjacent to the first node.
-   * @returns A new Graph instance created from the array.
-   * @typeparam T The type of elements in the array and nodes in the graph.
+   * @returns The node of the array's first element.
    */
   static fromMapArray(array: MapGraphNodeType[], closed: boolean = false): MapGraph {
     const root = new MapGraph(array[0]);
@@ -57,8 +70,7 @@ export class MapGraph extends Graph<MapGraphNodeType> {
    * The top-left element of the grid is used as the root node of the graph.
    * The nodes in the graph are created in the same order as the elements in the grid, from left to right and then from top to bottom.
    * @param grid The two-dimensional square grid of elements to create the graph from.
-   * @returns A new Graph instance created from the square grid.
-   * @typeparam T The type of elements in the square grid and nodes in the graph.
+   * @returns The node of the grid's top-left element.
    */
   static fromMapSquareGrid(grid: MapGraphNodeType[][]): MapGraph {
     const nodes = grid.map(sgrid => sgrid.map(item => new MapGraph(item)));
@@ -76,6 +88,12 @@ export class MapGraph extends Graph<MapGraphNodeType> {
     return nodes[0][0];
   }
 
+  /**
+   * Returns the node of `thisNodes` whose chunk `position` is nearest to `cursor` (straight-line
+   * distance), or this node when `thisNodes` is empty. A linear scan over every node.
+   * @param thisNodes - The nodes to search, normally `nodes()` of this graph
+   * @param cursor - The point to measure from, in the same coordinates as the chunks' positions
+   */
   public getNearestDummy(thisNodes: Graph<MapGraphNodeType>[], cursor: Point3): Graph<MapGraphNodeType> {
     let min = Infinity;
     let node: Graph<MapGraphNodeType> = this;
@@ -95,26 +113,45 @@ export class MapGraph extends Graph<MapGraphNodeType> {
   }
 
   // TODO return iterable?
+  /** Every node connected to this one, directly or through others, this one included (breadth first). */
   nodes(): MapGraph[] {
     return Array.from(this.walkRead(-1)) as MapGraph[];
   }
 }
 
+/** Settings of a `MapGraph3dEntity`; every field is optional when constructing one. */
 export type Gg3dMapGraphEntityOptions = {
-  // depth in tree to load. 0 means load only the nearest node, 1 means nearest + all of it's neighbours etc.
+  /**
+   * How many graph steps around the node nearest to the cursor are loaded: `0` the nearest node
+   * only, `1` it and its neighbours, and so on. Default `5`.
+   */
   loadDepth: number;
-  // additional depth, means unload delay. Nodes with this depth won't load, but if already loaded, will not be destroyed
+  /**
+   * Extra steps beyond `loadDepth` that delay unloading: a chunk this far is not loaded, but stays
+   * loaded if it already is, so moving back and forth across a boundary doesn't reload chunks.
+   * Default `0`.
+   */
   inertia: number;
-  // max amount of nodes that can be loaded on single tick. Use this to avoid framerate drop when loading multiple heavy nodes at once
+  /**
+   * The most chunk loads started per tick, to avoid a frame-rate drop when several heavy chunks
+   * become due at once. The first batch (the chunks in range when the entity is spawned) is loaded
+   * at once regardless. Default `1`.
+   */
   maxNodesLoadingPerTick: number;
-  // load again, after a growing delay, a chunk whose load failed on the network (see `isTransientLoadError`: no connection,
-  // a download that stalled, a 5xx answer), for as long as it stays within `loadDepth`. Off, such a chunk is only asked for
-  // again when the nearest node changes. Either way the failure is a `console.warn` and a `chunkLoadFailed$` event, never an
-  // error passed on
+  /**
+   * Whether a chunk whose load failed on the network (see `isTransientLoadError`: no connection, a
+   * download that stalled, a 5xx answer) is loaded again after a growing delay, for as long as it
+   * stays within `loadDepth`. Off, such a chunk is only asked for again when the nearest node
+   * changes. Either way the failure is a `console.warn` and a `chunkLoadFailed$` event, never an
+   * error passed on. Default `true`.
+   */
   retryNetworkFailures: boolean;
-  // delay before the first retry of a chunk, in milliseconds; doubles with each retry that fails too
+  /**
+   * Delay before the first retry of a chunk, in milliseconds; doubles with each retry that fails
+   * too. Default `1000`.
+   */
   retryDelay: number;
-  // longest delay between two retries of a chunk, in milliseconds
+  /** Longest delay between two retries of a chunk, in milliseconds. Default `30000`. */
   maxRetryDelay: number;
 };
 
@@ -143,6 +180,35 @@ export type MapGraphChunkLoadFailure = {
   retryIn: number | null;
 };
 
+/**
+ * Streams a large map in chunks: keeps the `MapGraph` nodes within `loadDepth` steps of the node
+ * nearest to `loaderCursor$` loaded (each a `.glb`/`.meta` pair, through the world's loader), adds
+ * their entities as children, and unloads and disposes the chunks that fall out of range. Feed the
+ * cursor from the player's position. Created by the `"MapGraph"` level class, or by hand from a
+ * `MapGraph`.
+ *
+ * Which chunks are wanted is recomputed when the nearest node changes, checked `loadRateLimit`
+ * times per second of world time; loads start and unloads happen on the entity's own tick
+ * (`TickOrder.POST_RENDERING`), at most `maxNodesLoadingPerTick` loads per tick once the first
+ * batch is in. The first batch is loaded on spawn, even before the world is started.
+ * `initialLoadComplete$`, `chunkLoaded$` and `chunkLoadFailed$` report progress;
+ * `attachToChunk`/`detachFromChunk` tie app content to a chunk's lifetime; subclasses add per-chunk
+ * work in `prepareChunk`.
+ * @template TypeDoc - The world type document repository
+ *
+ * @example
+ * ```ts
+ * const map = new MapGraph3dEntity(
+ *   MapGraph.fromMapArray([
+ *     { path: 'assets/road_0', position: { x: 0, y: 0, z: 0 }, loadOptions: {} },
+ *     { path: 'assets/road_1', position: { x: 0, y: 100, z: 0 }, loadOptions: {} },
+ *   ]),
+ *   { loadDepth: 1 },
+ * );
+ * world.addEntity(map);
+ * world.createClock(true).tick$.subscribe(() => map.loaderCursor$.next(car.position));
+ * ```
+ */
 export class MapGraph3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTypeDocRepo>
   extends IRenderable3dEntity<TypeDoc>
   implements IFrameSwitchable
@@ -150,7 +216,17 @@ export class MapGraph3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTy
   static readonly entityTypeName: string = 'MapGraph3dEntity';
   public readonly tickOrder = TickOrder.POST_RENDERING;
 
+  /**
+   * The point chunks are loaded around, in the world's local coordinates: push the player's (or
+   * camera's) position into it as it moves. A frame switch moves it with the world; it is reset to
+   * the origin when the entity leaves the world.
+   */
   public readonly loaderCursor$: BehaviorSubject<Point3> = new BehaviorSubject<Point3>(Pnt3.O);
+  /**
+   * The chunks loaded now, keyed by their node objects (the ones `chunkLoaded$` carries), each with
+   * the entities that unload with it: the chunk's own, `prepareChunk`'s extras and whatever
+   * `attachToChunk` added. Read it; change it only through `attachToChunk`/`detachFromChunk`.
+   */
   readonly loaded: Map<MapGraphNodeType, (IEntity & IPositionable3d)[]> = new Map();
 
   /**
@@ -211,6 +287,7 @@ export class MapGraph3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTy
   private _nearestDummy$: BehaviorSubject<Graph<MapGraphNodeType> | null> =
     new BehaviorSubject<Graph<MapGraphNodeType> | null>(null);
 
+  /** The graph node nearest to `loaderCursor$` as of the last load scan; `null` before the first one. */
   public get nearestDummy(): Graph<MapGraphNodeType> | null {
     return this._nearestDummy$.getValue();
   }
@@ -276,6 +353,11 @@ export class MapGraph3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTy
   protected loadClock: PausableClock | null = null;
 
   private _loadRateLimit: number = 1;
+  /**
+   * How many times per second of world time the entity looks for the node nearest to the cursor
+   * (and, when it changed, recomputes which chunks to load and unload); `0` on every world tick.
+   * Default `1`; can be changed at any time.
+   */
   get loadRateLimit(): number {
     return this._loadRateLimit;
   }
@@ -287,6 +369,11 @@ export class MapGraph3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTy
     }
   }
 
+  /**
+   * @param mapGraph - The graph to stream (any of its nodes): kept, and its nodes' `position`/
+   * `rotation` rewritten in place by a frame switch
+   * @param options - Overrides of the defaults
+   */
   constructor(
     public readonly mapGraph: MapGraph,
     options: Partial<Gg3dMapGraphEntityOptions> = {},
@@ -305,6 +392,10 @@ export class MapGraph3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTy
     return [...nearest.walkRead(this.options.loadDepth)].map(node => node.data);
   }
 
+  /**
+   * Starts streaming: the load clock (`loadRateLimit`), the retries of chunks that failed on the
+   * network, and the first batch of chunks around `loaderCursor$`, whose loads start right away.
+   */
   onSpawned(world: Gg3dWorld<TypeDoc>) {
     super.onSpawned(world);
     this.chunkLoads = new AbortController();
@@ -570,6 +661,11 @@ export class MapGraph3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTy
     }
   }
 
+  /**
+   * Stops streaming: cancels the chunk loads in flight and the pending retries, stops the load
+   * clock and resets `loaderCursor$` to the origin. The loaded chunks leave the world with the
+   * entity (they are children) and stay in `loaded`.
+   */
   onRemoved() {
     super.onRemoved();
     this.stopChunkRetries?.();
@@ -710,8 +806,7 @@ export class MapGraph3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTy
    * itself part of the chunk's GLB (e.g. traffic placed per-chunk by app code) - without this, such
    * content has no lifecycle tied to the chunk at all, and leaks (and, if it reuses names on a later
    * reload while the leaked copy is still around, collides with them) once the chunk unloads.
-   * @param node - The chunk this content belongs to, as received via `chunkLoaded$`'s third tuple element
-   * @param entities - The entities to attach
+   *
    * An entity currently attached to another chunk (or detached earlier via `detachFromChunk`) is
    * moved over in place: it stays spawned throughout, only the chunk it unloads with changes.
    * @param node - The chunk this content belongs to, as received via `chunkLoaded$`'s third tuple element

@@ -207,17 +207,20 @@
                     "type": "object",
                     "properties": {
                       "bodyType": {
-                        "$ref": "#/$defs/BodyType"
+                        "$ref": "#/$defs/BodyType",
+                        "description": "How the body moves; see `BodyType`. When left out, adapters make a body with a non-zero `mass` dynamic and one without static."
                       },
                       "mass": {
                         "type": "number",
                         "description": "Total mass of a dynamic body. In 3D the body's centre of mass is its origin, whatever its shape (a `COMPOUND`'s parts don't move it), so where a model's origin sits is where its weight is - low between the wheels for a car chassis. How rotational inertia follows from the shape is up to each physics adapter."
                       },
                       "restitution": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Bounciness of the surface: 0 absorbs an impact, 1 bounces back with no energy loss."
                       },
                       "friction": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Sliding friction coefficient of the surface; 0 is frictionless."
                       },
                       "ownCollisionGroups": {
                         "anyOf": [
@@ -231,7 +234,8 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "interactWithCollisionGroups": {
                         "anyOf": [
@@ -245,10 +249,12 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "ccd": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "Continuous collision detection: sweeps a fast dynamic body's motion over each step so it can't pass through thin geometry. Costs performance; only meaningful for a dynamic body. An adapter without CCD (matter-js) warns once and ignores it."
                       },
                       "canSleep": {
                         "type": "boolean",
@@ -339,17 +345,20 @@
                     "type": "object",
                     "properties": {
                       "bodyType": {
-                        "$ref": "#/$defs/BodyType"
+                        "$ref": "#/$defs/BodyType",
+                        "description": "How the body moves; see `BodyType`. When left out, adapters make a body with a non-zero `mass` dynamic and one without static."
                       },
                       "mass": {
                         "type": "number",
                         "description": "Total mass of a dynamic body. In 3D the body's centre of mass is its origin, whatever its shape (a `COMPOUND`'s parts don't move it), so where a model's origin sits is where its weight is - low between the wheels for a car chassis. How rotational inertia follows from the shape is up to each physics adapter."
                       },
                       "restitution": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Bounciness of the surface: 0 absorbs an impact, 1 bounces back with no energy loss."
                       },
                       "friction": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Sliding friction coefficient of the surface; 0 is frictionless."
                       },
                       "ownCollisionGroups": {
                         "anyOf": [
@@ -363,7 +372,8 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "interactWithCollisionGroups": {
                         "anyOf": [
@@ -377,10 +387,12 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "ccd": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "Continuous collision detection: sweeps a fast dynamic body's motion over each step so it can't pass through thin geometry. Costs performance; only meaningful for a dynamic body. An adapter without CCD (matter-js) warns once and ignores it."
                       },
                       "canSleep": {
                         "type": "boolean",
@@ -475,17 +487,20 @@
                     "type": "object",
                     "properties": {
                       "bodyType": {
-                        "$ref": "#/$defs/BodyType"
+                        "$ref": "#/$defs/BodyType",
+                        "description": "How the body moves; see `BodyType`. When left out, adapters make a body with a non-zero `mass` dynamic and one without static."
                       },
                       "mass": {
                         "type": "number",
                         "description": "Total mass of a dynamic body. In 3D the body's centre of mass is its origin, whatever its shape (a `COMPOUND`'s parts don't move it), so where a model's origin sits is where its weight is - low between the wheels for a car chassis. How rotational inertia follows from the shape is up to each physics adapter."
                       },
                       "restitution": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Bounciness of the surface: 0 absorbs an impact, 1 bounces back with no energy loss."
                       },
                       "friction": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Sliding friction coefficient of the surface; 0 is frictionless."
                       },
                       "ownCollisionGroups": {
                         "anyOf": [
@@ -499,7 +514,8 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "interactWithCollisionGroups": {
                         "anyOf": [
@@ -513,10 +529,12 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "ccd": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "Continuous collision detection: sweeps a fast dynamic body's motion over each step so it can't pass through thin geometry. Costs performance; only meaningful for a dynamic body. An adapter without CCD (matter-js) warns once and ignores it."
                       },
                       "canSleep": {
                         "type": "boolean",
@@ -611,17 +629,20 @@
                     "type": "object",
                     "properties": {
                       "bodyType": {
-                        "$ref": "#/$defs/BodyType"
+                        "$ref": "#/$defs/BodyType",
+                        "description": "How the body moves; see `BodyType`. When left out, adapters make a body with a non-zero `mass` dynamic and one without static."
                       },
                       "mass": {
                         "type": "number",
                         "description": "Total mass of a dynamic body. In 3D the body's centre of mass is its origin, whatever its shape (a `COMPOUND`'s parts don't move it), so where a model's origin sits is where its weight is - low between the wheels for a car chassis. How rotational inertia follows from the shape is up to each physics adapter."
                       },
                       "restitution": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Bounciness of the surface: 0 absorbs an impact, 1 bounces back with no energy loss."
                       },
                       "friction": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Sliding friction coefficient of the surface; 0 is frictionless."
                       },
                       "ownCollisionGroups": {
                         "anyOf": [
@@ -635,7 +656,8 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "interactWithCollisionGroups": {
                         "anyOf": [
@@ -649,10 +671,12 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "ccd": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "Continuous collision detection: sweeps a fast dynamic body's motion over each step so it can't pass through thin geometry. Costs performance; only meaningful for a dynamic body. An adapter without CCD (matter-js) warns once and ignores it."
                       },
                       "canSleep": {
                         "type": "boolean",
@@ -746,17 +770,20 @@
                     "type": "object",
                     "properties": {
                       "bodyType": {
-                        "$ref": "#/$defs/BodyType"
+                        "$ref": "#/$defs/BodyType",
+                        "description": "How the body moves; see `BodyType`. When left out, adapters make a body with a non-zero `mass` dynamic and one without static."
                       },
                       "mass": {
                         "type": "number",
                         "description": "Total mass of a dynamic body. In 3D the body's centre of mass is its origin, whatever its shape (a `COMPOUND`'s parts don't move it), so where a model's origin sits is where its weight is - low between the wheels for a car chassis. How rotational inertia follows from the shape is up to each physics adapter."
                       },
                       "restitution": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Bounciness of the surface: 0 absorbs an impact, 1 bounces back with no energy loss."
                       },
                       "friction": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Sliding friction coefficient of the surface; 0 is frictionless."
                       },
                       "ownCollisionGroups": {
                         "anyOf": [
@@ -770,7 +797,8 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "interactWithCollisionGroups": {
                         "anyOf": [
@@ -784,10 +812,12 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "ccd": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "Continuous collision detection: sweeps a fast dynamic body's motion over each step so it can't pass through thin geometry. Costs performance; only meaningful for a dynamic body. An adapter without CCD (matter-js) warns once and ignores it."
                       },
                       "canSleep": {
                         "type": "boolean",
@@ -881,17 +911,20 @@
                     "type": "object",
                     "properties": {
                       "bodyType": {
-                        "$ref": "#/$defs/BodyType"
+                        "$ref": "#/$defs/BodyType",
+                        "description": "How the body moves; see `BodyType`. When left out, adapters make a body with a non-zero `mass` dynamic and one without static."
                       },
                       "mass": {
                         "type": "number",
                         "description": "Total mass of a dynamic body. In 3D the body's centre of mass is its origin, whatever its shape (a `COMPOUND`'s parts don't move it), so where a model's origin sits is where its weight is - low between the wheels for a car chassis. How rotational inertia follows from the shape is up to each physics adapter."
                       },
                       "restitution": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Bounciness of the surface: 0 absorbs an impact, 1 bounces back with no energy loss."
                       },
                       "friction": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Sliding friction coefficient of the surface; 0 is frictionless."
                       },
                       "ownCollisionGroups": {
                         "anyOf": [
@@ -905,7 +938,8 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "interactWithCollisionGroups": {
                         "anyOf": [
@@ -919,10 +953,12 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "ccd": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "Continuous collision detection: sweeps a fast dynamic body's motion over each step so it can't pass through thin geometry. Costs performance; only meaningful for a dynamic body. An adapter without CCD (matter-js) warns once and ignores it."
                       },
                       "canSleep": {
                         "type": "boolean",
@@ -988,17 +1024,20 @@
       "type": "object",
       "properties": {
         "x": {
-          "type": "number"
+          "type": "number",
+          "description": "X component."
         },
         "y": {
-          "type": "number"
+          "type": "number",
+          "description": "Y component."
         }
       },
       "required": [
         "x",
         "y"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "A 2D vector or point as plain `{ x, y }` data. Any object with those fields satisfies it, so an adapter's native vector can be passed directly. Helpers: `Pnt2`."
     },
     "DisplayObject2dOpts": {
       "type": "object",
@@ -1007,7 +1046,9 @@
           "type": "number",
           "description": "Fill color of an untextured shape; with a `texture`, a tint multiplied over it instead."
         },
-        "texture": {},
+        "texture": {
+          "description": "An image to draw instead of a flat fill, e.g. from `world.loader.loadTexture`. A textured `BOX` or `CIRCLE` shows the image stretched over the shape's bounding box (a circle's image is not clipped to the circle); the pixi adapter ignores a texture on the other shapes."
+        },
         "stroke": {
           "type": "object",
           "properties": {
@@ -1030,7 +1071,8 @@
           "description": "Opacity from `0` (invisible) to `1` (opaque, the default), see `IDisplayObject2dComponent.opacity`."
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "The look of a primitive display object built by `IDisplayObject2dComponentFactory.createPrimitive` and its shortcuts (`createBox`, `createCircle`,...): fill color, texture, outline and opacity. Every field is optional."
     },
     "BodyType": {
       "type": "string",
@@ -1039,10 +1081,12 @@
         "static",
         "kinematic_pos",
         "kinematic_vel"
-      ]
+      ],
+      "description": "How a rigid body moves:\n- `'dynamic'`: simulated - moved by gravity, forces and collisions, according to its `mass`.\n- `'static'`: never moves; other bodies collide with it.\n- `'kinematic_pos'`: moved by the app writing `position`/`rotation`; not affected by forces or collisions, but pushes the dynamic bodies it moves into.\n- `'kinematic_vel'`: moved by the velocity the app sets (`linearVelocity`/`angularVelocity`), which it keeps; not affected by forces or collisions.\n\nAn adapter whose engine lacks a kinematic mode falls back to the closest native one and warns once (matter-js treats both kinematic types as static)."
     },
     "CollisionGroup": {
-      "type": "number"
+      "type": "number",
+      "description": "Identifier of a collision group, as returned by `IPhysicsWorldComponent.registerCollisionGroup` (or `mainCollisionGroup`). Its numeric value is adapter-specific."
     },
     "EntityEventBinding": {
       "anyOf": [
@@ -1846,16 +1890,23 @@
             {
               "type": "number"
             }
-          ]
+          ],
+          "description": "How fast the layer moves relative to the world as the camera moves, per axis (a single number applies to both): `0` stays fixed on screen, `1` moves with the world. Default `0.5`.",
+          "default": 0.5
         },
         "zIndex": {
-          "type": "number"
+          "type": "number",
+          "description": "Draw order relative to every other display object; negative is behind the world. Default `-1`.",
+          "default": -1
         },
         "repeat": {
-          "$ref": "#/$defs/ParallaxLayer2dRepeat"
+          "$ref": "#/$defs/ParallaxLayer2dRepeat",
+          "description": "Axes the texture repeats along. Default `'x'`.",
+          "default": "x"
         },
         "offset": {
-          "$ref": "#/$defs/Point2"
+          "$ref": "#/$defs/Point2",
+          "description": "World position of the texture's top-left corner while the camera is at the origin, in meters."
         },
         "scale": {
           "anyOf": [
@@ -1865,7 +1916,9 @@
             {
               "type": "number"
             }
-          ]
+          ],
+          "description": "Multiplies the texture's natural world size, per axis (a single number applies to both). Default `1`.",
+          "default": 1
         }
       },
       "required": [
@@ -1935,7 +1988,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "What is drawn behind everything: a color number (`0xRRGGBB`, written in decimal in JSON), `{ \"image\": url }` for an image scaled to cover the view, or `null` for the renderer's own clear color. Left out, the background is not changed."
         }
       },
       "additionalProperties": false,
@@ -2021,7 +2075,7 @@
             },
             "walkSpeed": {
               "type": "number",
-              "description": "Walking speed, in world units/s. Default 4.",
+              "description": "Walking speed, in meters per second. Default 4.",
               "default": 4
             },
             "runSpeedMultiplier": {
@@ -2111,19 +2165,24 @@
       "type": "object",
       "properties": {
         "isCrouching": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Whether the character is crouching (see `CharacterController2dEntity.isCrouching`)."
         },
         "isRunning": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Whether the character is running (see `CharacterController2dEntity.isRunning`)."
         },
         "moveDirection": {
-          "type": "number"
+          "type": "number",
+          "description": "The signed move input (see `CharacterController2dEntity.moveDirection`)."
         },
         "fallVelocity": {
-          "$ref": "#/$defs/Point2"
+          "$ref": "#/$defs/Point2",
+          "description": "Velocity from gravity and jumping, in m/s (see `CharacterController2dEntity.fallVelocity`)."
         },
         "airHorizontalVelocity": {
-          "$ref": "#/$defs/Point2"
+          "$ref": "#/$defs/Point2",
+          "description": "Horizontal velocity carried through the air, in m/s (see `CharacterController2dEntity.airHorizontalVelocity`). Non-zero, it keeps the character's airborne momentum on the first tick after it is applied."
         }
       },
       "additionalProperties": false,
@@ -2141,40 +2200,59 @@
           "type": "object",
           "properties": {
             "path": {
-              "type": "string"
+              "type": "string",
+              "description": "URL of the clip to load."
             },
             "loop": {
-              "type": "boolean"
+              "type": "boolean",
+              "description": "Whether to loop. Defaults to `true` - static/ambient sounds are normally continuous.",
+              "default": true
             },
             "volume": {
-              "type": "number"
+              "type": "number",
+              "description": "Linear gain: `1` plays the clip at its own level, `0` is silent. Defaults to `1`.",
+              "default": 1
             },
             "playbackRate": {
-              "type": "number"
+              "type": "number",
+              "description": "Playback speed factor, which also shifts the pitch. Defaults to `1`.",
+              "default": 1
             },
             "spatial": {
-              "type": "boolean"
+              "type": "boolean",
+              "description": "Positional audio (panned and attenuated by distance) vs. flat. Defaults to `true`.",
+              "default": true
             },
             "bus": {
-              "type": "string"
+              "type": "string",
+              "description": "Output bus/category (e.g. `\"sfx\"`, `\"music\"`, `\"ambient\"`). Defaults to `\"sfx\"`.",
+              "default": "sfx"
             },
             "autoplay": {
-              "type": "boolean"
+              "type": "boolean",
+              "description": "Whether to start playing as soon as the level loads. Defaults to `true`.",
+              "default": true
             },
             "priority": {
-              "type": "number"
+              "type": "number",
+              "description": "Voice priority, higher is more important - see `AudioSourceDescriptor.priority`. Defaults to `0`.",
+              "default": 0
             },
             "refDistance": {
-              "type": "number"
+              "type": "number",
+              "description": "Distance in meters up to which the source plays at full volume - see `IAudioSource2dComponent.refDistance`."
             },
             "maxDistance": {
-              "type": "number"
+              "type": "number",
+              "description": "Distance in meters where the `'linear'` model is quietest - see `IAudioSource2dComponent.maxDistance`."
             },
             "rolloffFactor": {
-              "type": "number"
+              "type": "number",
+              "description": "How quickly the volume falls off with distance - see `IAudioSource2dComponent.rolloffFactor`."
             },
             "distanceModel": {
-              "$ref": "#/$defs/AudioDistanceModel"
+              "$ref": "#/$defs/AudioDistanceModel",
+              "description": "The attenuation curve - see `AudioDistanceModel`."
             }
           },
           "required": [
@@ -2282,10 +2360,12 @@
       "type": "object",
       "properties": {
         "from": {
-          "$ref": "#/$defs/BlueprintPinRef"
+          "$ref": "#/$defs/BlueprintPinRef",
+          "description": "The output pin the wire starts at."
         },
         "to": {
-          "$ref": "#/$defs/BlueprintPinRef"
+          "$ref": "#/$defs/BlueprintPinRef",
+          "description": "The input pin the wire feeds, triggered with each value `from` fires."
         }
       },
       "required": [

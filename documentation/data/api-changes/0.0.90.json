@@ -1,0 +1,563 @@
+{
+ "version": "0.0.90",
+ "previous": "0.0.89",
+ "added": [
+  {
+   "key": "core:Camera2dEntity",
+   "pkg": "core",
+   "name": "Camera2dEntity",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:GamepadInput.canRumble",
+   "pkg": "core",
+   "name": "GamepadInput.canRumble",
+   "kind": "accessor",
+   "member": true,
+   "from": "GamepadInput"
+  },
+  {
+   "key": "core:GamepadInput.rumble",
+   "pkg": "core",
+   "name": "GamepadInput.rumble",
+   "kind": "method",
+   "member": true,
+   "from": "GamepadInput"
+  },
+  {
+   "key": "core:GamepadInput.stopRumble",
+   "pkg": "core",
+   "name": "GamepadInput.stopRumble",
+   "kind": "method",
+   "member": true,
+   "from": "GamepadInput"
+  },
+  {
+   "key": "core:KeyboardInput.static externalFocusOwnKeys",
+   "pkg": "core",
+   "name": "KeyboardInput.static externalFocusOwnKeys",
+   "kind": "property",
+   "member": true,
+   "from": "KeyboardInput"
+  },
+  {
+   "key": "core:KeyboardInput.static focusUsesKey",
+   "pkg": "core",
+   "name": "KeyboardInput.static focusUsesKey",
+   "kind": "method",
+   "member": true,
+   "from": "KeyboardInput"
+  },
+  {
+   "key": "core:Camera2DSettings",
+   "pkg": "core",
+   "name": "Camera2DSettings",
+   "kind": "interface",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:GamepadRumble",
+   "pkg": "core",
+   "name": "GamepadRumble",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:GgCarWheelLayoutSettings",
+   "pkg": "core",
+   "name": "GgCarWheelLayoutSettings",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "matter:MatterRigidBodyComponent.collidingWith",
+   "pkg": "matter",
+   "name": "MatterRigidBodyComponent.collidingWith",
+   "kind": "property",
+   "member": true,
+   "from": "MatterRigidBodyComponent"
+  },
+  {
+   "key": "matter:MatterRigidBodyComponent.emitCollisionEnd",
+   "pkg": "matter",
+   "name": "MatterRigidBodyComponent.emitCollisionEnd",
+   "kind": "method",
+   "member": true,
+   "from": "MatterRigidBodyComponent"
+  },
+  {
+   "key": "matter:MatterRigidBodyComponent.emitCollisionStart",
+   "pkg": "matter",
+   "name": "MatterRigidBodyComponent.emitCollisionStart",
+   "kind": "method",
+   "member": true,
+   "from": "MatterRigidBodyComponent"
+  },
+  {
+   "key": "matter:MatterRigidBodyComponent.trackCollisionEnd",
+   "pkg": "matter",
+   "name": "MatterRigidBodyComponent.trackCollisionEnd",
+   "kind": "method",
+   "member": true,
+   "from": "MatterRigidBodyComponent"
+  },
+  {
+   "key": "matter:MatterRigidBodyComponent.trackCollisionStart",
+   "pkg": "matter",
+   "name": "MatterRigidBodyComponent.trackCollisionStart",
+   "kind": "method",
+   "member": true,
+   "from": "MatterRigidBodyComponent"
+  },
+  {
+   "key": "matter:MatterTriggerComponent.collidingWith",
+   "pkg": "matter",
+   "name": "MatterTriggerComponent.collidingWith",
+   "kind": "property",
+   "member": true,
+   "from": "MatterRigidBodyComponent"
+  },
+  {
+   "key": "matter:MatterTriggerComponent.emitCollisionEnd",
+   "pkg": "matter",
+   "name": "MatterTriggerComponent.emitCollisionEnd",
+   "kind": "method",
+   "member": true,
+   "from": "MatterRigidBodyComponent"
+  },
+  {
+   "key": "matter:MatterTriggerComponent.emitCollisionStart",
+   "pkg": "matter",
+   "name": "MatterTriggerComponent.emitCollisionStart",
+   "kind": "method",
+   "member": true,
+   "from": "MatterRigidBodyComponent"
+  },
+  {
+   "key": "matter:MatterTriggerComponent.trackCollisionEnd",
+   "pkg": "matter",
+   "name": "MatterTriggerComponent.trackCollisionEnd",
+   "kind": "method",
+   "member": true,
+   "from": "MatterRigidBodyComponent"
+  },
+  {
+   "key": "matter:MatterTriggerComponent.trackCollisionStart",
+   "pkg": "matter",
+   "name": "MatterTriggerComponent.trackCollisionStart",
+   "kind": "method",
+   "member": true,
+   "from": "MatterRigidBodyComponent"
+  },
+  {
+   "key": "pixi:PixiCameraComponent.pixelsPerMeter",
+   "pkg": "pixi",
+   "name": "PixiCameraComponent.pixelsPerMeter",
+   "kind": "property",
+   "member": true,
+   "from": "PixiCameraComponent"
+  },
+  {
+   "key": "pixi:PixiFactory.pixelsPerMeter",
+   "pkg": "pixi",
+   "name": "PixiFactory.pixelsPerMeter",
+   "kind": "accessor",
+   "member": true,
+   "from": "PixiFactory"
+  },
+  {
+   "key": "pixi:PixiParallaxLayerComponent.pixelsPerMeter",
+   "pkg": "pixi",
+   "name": "PixiParallaxLayerComponent.pixelsPerMeter",
+   "kind": "property",
+   "member": true,
+   "from": "PixiParallaxLayerComponent"
+  },
+  {
+   "key": "pixi:PixiParticleSystemComponent.pixelsPerMeter",
+   "pkg": "pixi",
+   "name": "PixiParticleSystemComponent.pixelsPerMeter",
+   "kind": "property",
+   "member": true,
+   "from": "PixiParticleSystemComponent"
+  },
+  {
+   "key": "pixi:PixiSceneComponent.pixelsPerMeter",
+   "pkg": "pixi",
+   "name": "PixiSceneComponent.pixelsPerMeter",
+   "kind": "property",
+   "member": true,
+   "from": "PixiSceneComponent"
+  },
+  {
+   "key": "pixi:PixiTextComponent.pixelsPerMeter",
+   "pkg": "pixi",
+   "name": "PixiTextComponent.pixelsPerMeter",
+   "kind": "property",
+   "member": true,
+   "from": "PixiTextComponent"
+  },
+  {
+   "key": "pixi:PixiSceneOptions",
+   "pkg": "pixi",
+   "name": "PixiSceneOptions",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "rapier2d:Rapier2dRigidBodyComponent.collidingWith",
+   "pkg": "rapier2d",
+   "name": "Rapier2dRigidBodyComponent.collidingWith",
+   "kind": "property",
+   "member": true,
+   "from": "Rapier2dRigidBodyComponent"
+  },
+  {
+   "key": "rapier2d:Rapier2dRigidBodyComponent.emitCollisionEnd",
+   "pkg": "rapier2d",
+   "name": "Rapier2dRigidBodyComponent.emitCollisionEnd",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier2dRigidBodyComponent"
+  },
+  {
+   "key": "rapier2d:Rapier2dRigidBodyComponent.emitCollisionStart",
+   "pkg": "rapier2d",
+   "name": "Rapier2dRigidBodyComponent.emitCollisionStart",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier2dRigidBodyComponent"
+  },
+  {
+   "key": "rapier2d:Rapier2dRigidBodyComponent.notifyCollisionEnd",
+   "pkg": "rapier2d",
+   "name": "Rapier2dRigidBodyComponent.notifyCollisionEnd",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier2dRigidBodyComponent"
+  },
+  {
+   "key": "rapier2d:Rapier2dRigidBodyComponent.notifyCollisionStart",
+   "pkg": "rapier2d",
+   "name": "Rapier2dRigidBodyComponent.notifyCollisionStart",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier2dRigidBodyComponent"
+  },
+  {
+   "key": "rapier2d:Rapier2dRigidBodyComponent.trackCollisionEnd",
+   "pkg": "rapier2d",
+   "name": "Rapier2dRigidBodyComponent.trackCollisionEnd",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier2dRigidBodyComponent"
+  },
+  {
+   "key": "rapier2d:Rapier2dRigidBodyComponent.trackCollisionStart",
+   "pkg": "rapier2d",
+   "name": "Rapier2dRigidBodyComponent.trackCollisionStart",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier2dRigidBodyComponent"
+  },
+  {
+   "key": "rapier2d:Rapier2dTriggerComponent.collidingWith",
+   "pkg": "rapier2d",
+   "name": "Rapier2dTriggerComponent.collidingWith",
+   "kind": "property",
+   "member": true,
+   "from": "Rapier2dRigidBodyComponent"
+  },
+  {
+   "key": "rapier2d:Rapier2dTriggerComponent.emitCollisionEnd",
+   "pkg": "rapier2d",
+   "name": "Rapier2dTriggerComponent.emitCollisionEnd",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier2dRigidBodyComponent"
+  },
+  {
+   "key": "rapier2d:Rapier2dTriggerComponent.emitCollisionStart",
+   "pkg": "rapier2d",
+   "name": "Rapier2dTriggerComponent.emitCollisionStart",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier2dRigidBodyComponent"
+  },
+  {
+   "key": "rapier2d:Rapier2dTriggerComponent.notifyCollisionEnd",
+   "pkg": "rapier2d",
+   "name": "Rapier2dTriggerComponent.notifyCollisionEnd",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier2dRigidBodyComponent"
+  },
+  {
+   "key": "rapier2d:Rapier2dTriggerComponent.notifyCollisionStart",
+   "pkg": "rapier2d",
+   "name": "Rapier2dTriggerComponent.notifyCollisionStart",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier2dRigidBodyComponent"
+  },
+  {
+   "key": "rapier2d:Rapier2dTriggerComponent.trackCollisionEnd",
+   "pkg": "rapier2d",
+   "name": "Rapier2dTriggerComponent.trackCollisionEnd",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier2dRigidBodyComponent"
+  },
+  {
+   "key": "rapier2d:Rapier2dTriggerComponent.trackCollisionStart",
+   "pkg": "rapier2d",
+   "name": "Rapier2dTriggerComponent.trackCollisionStart",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier2dRigidBodyComponent"
+  },
+  {
+   "key": "rapier2d:Rapier2dWorldComponent.collectCollisionEvents",
+   "pkg": "rapier2d",
+   "name": "Rapier2dWorldComponent.collectCollisionEvents",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier2dWorldComponent"
+  },
+  {
+   "key": "rapier2d:Rapier2dWorldComponent.computeContactGeometry",
+   "pkg": "rapier2d",
+   "name": "Rapier2dWorldComponent.computeContactGeometry",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier2dWorldComponent"
+  },
+  {
+   "key": "rapier2d:Rapier2dWorldComponent.fallbackContactGeometry",
+   "pkg": "rapier2d",
+   "name": "Rapier2dWorldComponent.fallbackContactGeometry",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier2dWorldComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dRaycastVehicleComponent.emitCollisionEnd",
+   "pkg": "rapier3d",
+   "name": "Rapier3dRaycastVehicleComponent.emitCollisionEnd",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier3dRigidBodyComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dRaycastVehicleComponent.emitCollisionStart",
+   "pkg": "rapier3d",
+   "name": "Rapier3dRaycastVehicleComponent.emitCollisionStart",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier3dRigidBodyComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dRaycastVehicleComponent.trackCollisionEnd",
+   "pkg": "rapier3d",
+   "name": "Rapier3dRaycastVehicleComponent.trackCollisionEnd",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier3dRigidBodyComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dRaycastVehicleComponent.trackCollisionStart",
+   "pkg": "rapier3d",
+   "name": "Rapier3dRaycastVehicleComponent.trackCollisionStart",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier3dRigidBodyComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dRigidBodyComponent.emitCollisionEnd",
+   "pkg": "rapier3d",
+   "name": "Rapier3dRigidBodyComponent.emitCollisionEnd",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier3dRigidBodyComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dRigidBodyComponent.emitCollisionStart",
+   "pkg": "rapier3d",
+   "name": "Rapier3dRigidBodyComponent.emitCollisionStart",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier3dRigidBodyComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dRigidBodyComponent.trackCollisionEnd",
+   "pkg": "rapier3d",
+   "name": "Rapier3dRigidBodyComponent.trackCollisionEnd",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier3dRigidBodyComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dRigidBodyComponent.trackCollisionStart",
+   "pkg": "rapier3d",
+   "name": "Rapier3dRigidBodyComponent.trackCollisionStart",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier3dRigidBodyComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dTriggerComponent.emitCollisionEnd",
+   "pkg": "rapier3d",
+   "name": "Rapier3dTriggerComponent.emitCollisionEnd",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier3dRigidBodyComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dTriggerComponent.emitCollisionStart",
+   "pkg": "rapier3d",
+   "name": "Rapier3dTriggerComponent.emitCollisionStart",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier3dRigidBodyComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dTriggerComponent.trackCollisionEnd",
+   "pkg": "rapier3d",
+   "name": "Rapier3dTriggerComponent.trackCollisionEnd",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier3dRigidBodyComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dTriggerComponent.trackCollisionStart",
+   "pkg": "rapier3d",
+   "name": "Rapier3dTriggerComponent.trackCollisionStart",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier3dRigidBodyComponent"
+  }
+ ],
+ "removed": [
+  {
+   "key": "matter:MatterRigidBodyComponent.currentContacts",
+   "pkg": "matter",
+   "name": "MatterRigidBodyComponent.currentContacts",
+   "kind": "property",
+   "member": true,
+   "from": "MatterRigidBodyComponent"
+  },
+  {
+   "key": "matter:MatterTriggerComponent.currentContacts",
+   "pkg": "matter",
+   "name": "MatterTriggerComponent.currentContacts",
+   "kind": "property",
+   "member": true,
+   "from": "MatterRigidBodyComponent"
+  },
+  {
+   "key": "rapier2d:Rapier2dRigidBodyComponent.activeContacts",
+   "pkg": "rapier2d",
+   "name": "Rapier2dRigidBodyComponent.activeContacts",
+   "kind": "property",
+   "member": true,
+   "from": "Rapier2dRigidBodyComponent"
+  },
+  {
+   "key": "rapier2d:Rapier2dTriggerComponent.activeContacts",
+   "pkg": "rapier2d",
+   "name": "Rapier2dTriggerComponent.activeContacts",
+   "kind": "property",
+   "member": true,
+   "from": "Rapier2dRigidBodyComponent"
+  }
+ ],
+ "changed": [
+  {
+   "key": "core:GgCar3DSettings",
+   "pkg": "core",
+   "name": "GgCar3DSettings",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:VERSION",
+   "pkg": "core",
+   "name": "VERSION",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "pixi:PixiAnimatedSpriteComponent.constructor",
+   "pkg": "pixi",
+   "name": "PixiAnimatedSpriteComponent.constructor",
+   "kind": "constructor",
+   "member": true,
+   "from": "PixiAnimatedSpriteComponent"
+  },
+  {
+   "key": "pixi:PixiCameraComponent.constructor",
+   "pkg": "pixi",
+   "name": "PixiCameraComponent.constructor",
+   "kind": "constructor",
+   "member": true,
+   "from": "PixiCameraComponent"
+  },
+  {
+   "key": "pixi:PixiFactory.constructor",
+   "pkg": "pixi",
+   "name": "PixiFactory.constructor",
+   "kind": "constructor",
+   "member": true,
+   "from": "PixiFactory"
+  },
+  {
+   "key": "pixi:PixiParallaxLayerComponent.constructor",
+   "pkg": "pixi",
+   "name": "PixiParallaxLayerComponent.constructor",
+   "kind": "constructor",
+   "member": true,
+   "from": "PixiParallaxLayerComponent"
+  },
+  {
+   "key": "pixi:PixiParticleSystemComponent.constructor",
+   "pkg": "pixi",
+   "name": "PixiParticleSystemComponent.constructor",
+   "kind": "constructor",
+   "member": true,
+   "from": "PixiParticleSystemComponent"
+  },
+  {
+   "key": "pixi:PixiSceneComponent.constructor",
+   "pkg": "pixi",
+   "name": "PixiSceneComponent.constructor",
+   "kind": "constructor",
+   "member": true,
+   "from": "PixiSceneComponent"
+  },
+  {
+   "key": "pixi:PixiTextComponent.constructor",
+   "pkg": "pixi",
+   "name": "PixiTextComponent.constructor",
+   "kind": "constructor",
+   "member": true,
+   "from": "PixiTextComponent"
+  }
+ ],
+ "moved": [],
+ "counts": {
+  "added": 55,
+  "removed": 4,
+  "changed": 9,
+  "moved": 0,
+  "newSymbols": 5,
+  "newMembers": 50
+ }
+}

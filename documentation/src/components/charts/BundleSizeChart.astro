@@ -1,0 +1,80 @@
+---
+// What each package adds to an app's download, gzipped: its own code and the library it wraps,
+// as stacked bars. Data: the README's bundle-size table, which etc/bundle_sizes.mjs rewrites at
+// every release.
+import ChartFrame from './ChartFrame.astro';
+import { backends, url } from '../../lib/data';
+
+const { rows, version, notes } = backends().bundles;
+const W = 760;
+const LABEL = 150;
+const BAR = 18;
+const GAP = 12;
+const max = Math.max(...rows.map((r: any) => r.own + r.lib));
+const scale = (v: number) => (v / max) * (W - LABEL - 90);
+const H = rows.length * (BAR + GAP) + 26;
+const kb = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(2)} MB` : `${n.toFixed(1)} kB`);
+const ticks = [0, 500, 1000, 1500].filter(t => t <= max);
+---
+
+<ChartFrame
+  id="bundle-sizes"
+  title="Download size per package (gzipped)"
+  legend={[
+    { label: 'Own code', color: 'var(--gg-series-1)' },
+    { label: 'Wrapped library', color: 'var(--gg-series-2)' },
+  ]}
+  caption={`Measured for v${version} by <code>etc/bundle_sizes.mjs</code>: minified with esbuild, then gzipped, every export included. Apps import less, so their bundles tree-shake below these sums. ${notes.replace(/<\/?p>/g, '')}`}
+>
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Stacked bar chart of each package's own code and wrapped library size">
+    {
+      ticks.map(t => (
+        <g>
+          <line x1={LABEL + scale(t)} x2={LABEL + scale(t)} y1="0" y2={H - 20} stroke="var(--gg-line)" stroke-width="1" />
+          <text x={LABEL + scale(t)} y={H - 6} font-size="11" fill="var(--gg-faint)" text-anchor="middle">
+            {t === 0 ? '0' : kb(t)}
+          </text>
+        </g>
+      ))
+    }
+    {
+      rows.map((r: any, i: number) => {
+        const y = i * (BAR + GAP) + 4;
+        const own = Math.max(2, scale(r.own));
+        const lib = r.lib ? Math.max(2, scale(r.lib)) : 0;
+        const tip = `<b>@gg-web-engine/${r.pkg}</b><br>Own code: ${kb(r.own)}${r.lib ? `<br>${r.libLabel}: ${kb(r.lib)}` : r.libNote ? `<br>${r.libNote}` : ''}`;
+        return (
+          <g>
+            <a href={url(`/api/${r.pkg}/`)}>
+              <text x={LABEL - 10} y={y + BAR / 2 + 4} font-size="12" text-anchor="end" fill="var(--gg-fg)" font-family="var(--sl-font-mono)">
+                {r.pkg}
+              </text>
+            </a>
+            <rect x={LABEL} y={y} width={own} height={BAR} rx="4" style="fill:var(--gg-series-1)" data-tip={tip} tabindex="0" />
+            {lib > 0 && <rect x={LABEL + own + 2} y={y} width={lib} height={BAR} rx="4" style="fill:var(--gg-series-2)" data-tip={tip} tabindex="0" />}
+            <text x={LABEL + own + (lib ? lib + 2 : 0) + 8} y={y + BAR / 2 + 4} font-size="11.5" fill="var(--gg-muted)">
+              {kb(r.own + r.lib)}
+            </text>
+          </g>
+        );
+      })
+    }
+  </svg>
+  <table class="gg-plain" slot="table">
+    <thead>
+      <tr><th>Package</th><th class="num">Own code</th><th class="num">Wrapped library</th><th>Library</th></tr>
+    </thead>
+    <tbody>
+      {
+        rows.map((r: any) => (
+          <tr>
+            <td><code>@gg-web-engine/{r.pkg}</code></td>
+            <td class="num">{kb(r.own)}</td>
+            <td class="num">{r.lib ? kb(r.lib) : '-'}</td>
+            <td>{r.libNote ?? '-'}</td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</ChartFrame>

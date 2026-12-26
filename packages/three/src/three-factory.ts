@@ -48,9 +48,23 @@ import {
 import { ThreeSpriteComponent } from './components/three-sprite.component';
 import { ThreeSpriteBatchComponent } from './components/three-sprite-batch.component';
 
+/** Material options of a three.js primitive: core's `DisplayObject3dOpts` with three's `Texture`. */
 export type ThreeDisplayObject3dOpts = DisplayObject3dOpts<Texture>;
 
+/**
+ * The three.js `IDisplayObject3dComponentFactory` (`ThreeSceneComponent.factory`): builds
+ * primitives, cameras, lights, particle systems, sprites, skies and reflection probes as three.js
+ * objects wrapped in this package's components. Primitives whose three.js geometry is Y-up
+ * (capsule, cylinder, cone, sphere) have the geometry turned to the engine's Z-up axis.
+ */
 export class ThreeFactory extends IDisplayObject3dComponentFactory<ThreeVisualTypeDocRepo> {
+  /**
+   * Builds the three.js material `descr.shading` names: `'unlit'` (default) a `MeshBasicMaterial`,
+   * `'standart'` a `MeshStandardMaterial`, `'phong'` a `MeshPhongMaterial`, `'wireframe'` a
+   * wireframe `MeshBasicMaterial` (which ignores `diffuse`). Without `color` or `diffuse` it gets a
+   * random color; an `opacity` below 1 makes it transparent.
+   * @throws Error for a `shading` not listed here.
+   */
   createMaterial(descr: ThreeDisplayObject3dOpts): Material {
     let color: {} | { color: number } = {};
     if (descr.color) {
@@ -93,6 +107,16 @@ export class ThreeFactory extends IDisplayObject3dComponentFactory<ThreeVisualTy
     object.geometry.rotateX(Math.PI / 2);
   }
 
+  /**
+   * Builds a `Mesh` for `descriptor` with a material from `createMaterial(material)`, wrapped in a
+   * `ThreeDisplayObjectComponent` that keeps `material` as its `materialOptions`. A `'PLANE'` lies
+   * in the XY ground plane facing `+Z`, 10000 m square when `dimensions` is not given. Capsules,
+   * cylinders, cones and spheres have their axis along `Z`. A `'COMPOUND'` becomes a `Group` with
+   * one child mesh per part, each with a material of its own. A `'MESH'` geometry gets positions
+   * and indices only, no normals or UVs, so lit shading needs `computeVertexNormals()` on it.
+   * `castShadow`/`receiveShadow` in `material` are applied to the whole result.
+   * @throws Error for a shape this factory has no mesh for.
+   */
   createPrimitive(
     descriptor: Shape3DMeshDescriptor,
     material: ThreeDisplayObject3dOpts = {},
@@ -198,6 +222,11 @@ export class ThreeFactory extends IDisplayObject3dComponentFactory<ThreeVisualTy
     return result;
   }
 
+  /**
+   * Builds a `PerspectiveCamera` wrapped in a `ThreeCameraComponent`. Unset (or zero) settings
+   * default to `fov` 75 (vertical, degrees), `aspectRatio` 1 (a renderer replaces it with its
+   * canvas's on resize), `near` 1 and `far` 10000 (meters).
+   */
   createPerspectiveCamera(
     settings: {
       fov?: number;

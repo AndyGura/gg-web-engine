@@ -60,6 +60,13 @@ export class GroundProjectedSky3dEntity<VTypeDoc extends VisualTypeDocRepo3D = V
     this._rotation = delta.toGlobalRotation(this._rotation);
   }
 
+  /**
+   * Wraps `sky` in an entity, starting from the sky's current position and rotation.
+   * @param sky - The ground-projected sky component this entity owns, from
+   * `visualScene.factory.createGroundProjectedSky`; added as the entity's component, so it joins
+   * and leaves the scene with the entity and is disposed with it. Its `height`, `radius` and
+   * texture are changed on it directly.
+   */
   constructor(public readonly sky: VTypeDoc['groundProjectedSky']) {
     super();
     this.addComponents(this.sky);
@@ -67,6 +74,7 @@ export class GroundProjectedSky3dEntity<VTypeDoc extends VisualTypeDocRepo3D = V
     this._rotation = this.sky.rotation;
   }
 
+  /** Shows or hides the sky according to `worldVisible`, then updates the children. */
   public updateVisibility(): void {
     this.sky.visible = this.worldVisible;
     super.updateVisibility();

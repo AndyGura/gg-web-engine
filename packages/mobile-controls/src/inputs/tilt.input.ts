@@ -2,6 +2,7 @@ import { BehaviorSubject, Observable } from 'rxjs';
 import { distinctUntilChanged } from 'rxjs/operators';
 import { IInput } from '@gg-web-engine/core';
 
+/** Options of {@link TiltInput}; every field is optional when passed to its constructor. */
 export type TiltInputOptions = {
   /** The tilt, in degrees, that reads as full deflection. 30 by default. */
   maxAngle: number;
@@ -33,6 +34,10 @@ export class TiltInput extends IInput {
     return typeof window !== 'undefined' && 'DeviceOrientationEvent' in window;
   }
 
+  /**
+   * The options in effect, defaults filled in. Read on every orientation event, so changing a field
+   * applies from the next one.
+   */
   public readonly options: TiltInputOptions;
 
   private readonly _value$: BehaviorSubject<number> = new BehaviorSubject<number>(0);
@@ -45,10 +50,16 @@ export class TiltInput extends IInput {
     return this._value$.pipe(distinctUntilChanged());
   }
 
+  /** The tilt right now, -1 to 1; 0 while stopped or before the first orientation event. */
   public get value(): number {
     return this._value$.getValue();
   }
 
+  /**
+   * Whether the page may read device orientation, starting with the current state: `'unknown'`
+   * until `start()` decides (or, where a prompt is needed, until the user answers it), then
+   * `'granted'` or `'denied'` (no support, not served over https, or the prompt refused).
+   */
   public get permission$(): Observable<'unknown' | 'granted' | 'denied'> {
     return this._permission$.pipe(distinctUntilChanged());
   }

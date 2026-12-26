@@ -7,6 +7,14 @@ import { Gg3dWorldTypeDocPPatch, Gg3dWorldTypeDocRepo, PhysicsTypeDocRepo3D } fr
 import { IFrameSwitchable, switchBodyFrame } from '../interfaces/i-frame-switchable';
 import { Frame3d } from '../models/frame-3d';
 
+/**
+ * An entity wrapping a physics trigger (`ITrigger3dComponent`): a volume that reports bodies
+ * entering and leaving it without colliding with them. Created by the `"Trigger"` level class, or
+ * by hand from `physicsWorld.factory.createTrigger(...)`. Calls the trigger's `checkOverlaps()` on
+ * each of its ticks, at `TickOrder.OBJECTS_BINDING` (after the physics step).
+ * @template PTypeDoc - The physics type document repository (parametrize it the same way the app's
+ * world type is, so the entered entities come back with the adapter-specific body types)
+ */
 export class Trigger3dEntity<PTypeDoc extends PhysicsTypeDocRepo3D = PhysicsTypeDocRepo3D>
   extends IEntity<Point3, Point4, Gg3dWorldTypeDocPPatch<PTypeDoc>>
   implements IPositionable3d, IFrameSwitchable
@@ -14,6 +22,11 @@ export class Trigger3dEntity<PTypeDoc extends PhysicsTypeDocRepo3D = PhysicsType
   static readonly entityTypeName: string = 'Trigger3dEntity';
   public readonly tickOrder = TickOrder.OBJECTS_BINDING;
 
+  /**
+   * Emits the entity of each body (a rigid body or a character controller) that starts overlapping
+   * this trigger - see `ITriggerComponent.onEntityEntered`. A body that belongs to no entity emits
+   * `null`.
+   */
   get onEntityEntered(): Observable<
     IEntity<
       Point3,
@@ -29,6 +42,12 @@ export class Trigger3dEntity<PTypeDoc extends PhysicsTypeDocRepo3D = PhysicsType
     );
   }
 
+  /**
+   * Emits the entity of each body that stops overlapping this trigger, including a body removed
+   * from the world while inside (its entity's `world` is already `null` then) - see
+   * `ITriggerComponent.onEntityLeft`. Nullish when the adapter could not tell which body left, or
+   * the body belongs to no entity.
+   */
   get onEntityLeft(): Observable<
     | (IEntity<
         Point3,
@@ -75,6 +94,13 @@ export class Trigger3dEntity<PTypeDoc extends PhysicsTypeDocRepo3D = PhysicsType
     this._rotation = delta.toGlobalRotation(this._rotation);
   }
 
+  /**
+   * Wraps `objectBody` in an entity. The entity's `position`/`rotation` start at the origin and
+   * identity, whatever pose the trigger already has; setting them moves the trigger.
+   * @param objectBody - The trigger component this entity owns, from
+   * `physicsWorld.factory.createTrigger`; added as the entity's component, so it joins and leaves
+   * the physics world with the entity and is disposed with it
+   */
   constructor(public readonly objectBody: ITrigger3dComponent) {
     super();
     this.tick$.subscribe(() => {

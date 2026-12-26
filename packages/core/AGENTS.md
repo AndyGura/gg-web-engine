@@ -263,12 +263,13 @@ For a larger app, extract a named `TypeDoc` alias once and reuse it everywhere a
 `TypedGg3dWorld<...>` or spelling out the interfaces by hand:
 
 ```typescript
-import { Gg3dWorldTypeDocRepo, TypedGg3dWorld } from '@gg-web-engine/core';
-import { ThreeGgWorld, ThreeVisualTypeDocRepo } from '@gg-web-engine/three';
-import { AmmoGgWorld, AmmoPhysicsTypeDocRepo } from '@gg-web-engine/ammo';
+import { TypeDocOf, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { AmmoGgWorld } from '@gg-web-engine/ammo';
 
-export type AppTypeDoc = { vTypeDoc: ThreeVisualTypeDocRepo; pTypeDoc: AmmoPhysicsTypeDocRepo };
 export type AppWorld = TypedGg3dWorld<ThreeGgWorld, AmmoGgWorld>;
+// the world's full type document (visual, physics and audio halves), derived so it can't drift
+export type AppTypeDoc = TypeDocOf<AppWorld>;
 ```
 
 `AppTypeDoc` is what every other generic in the engine keys off of — pass it (or a `['vTypeDoc']`/
@@ -284,9 +285,10 @@ export type AppWorld = TypedGg3dWorld<ThreeGgWorld, AmmoGgWorld>;
   side only.
 - `RaycastVehicle3dEntity<AppTypeDoc>`, `MapGraph3dEntity<AppTypeDoc, ...>`, `GgCarEntity<AppTypeDoc>`
   — 3D-only built-ins that need both halves, same as `Entity3d`.
-- `TypeDocOf<W>` / `SceneTypeDocOf<W>` (from core) recover `AppTypeDoc`/the scene type from an
-  already-typed world value `W` if you only have `world`'s type in scope and don't want a second
-  hand-written alias to drift out of sync with it.
+- `TypeDocOf<W>` / `SceneTypeDocOf<W>` (from core) recover the type document / the scene type from
+  a world type `W`, as `AppTypeDoc` above does. Don't spell the type document out by hand: it has an
+  audio half (`aTypeDoc`) too, and a literal `{ vTypeDoc; pTypeDoc }` doesn't satisfy
+  `Entity3d<...>`.
 
 Use the extracted-alias form for any app that passes the world/entities across multiple files or
 classes (constructor parameters, helper functions, entity subclasses in their own modules). For a
@@ -1203,8 +1205,8 @@ Rules of thumb:
   `net.send(data)`/`appMessages$`, and give late joiners `net.joinState`.
 - **Possession is game logic**: possess on entering a car / taking a control panel, release on
   leaving, and react to `possessionChanged$` (a race for the same seat is lost by one peer).
-- Set `net.localPosition` to where the player is (`null` while spectating) - distance arbitration
-  and zoning use it.
+- Set `net.localPosition` to a function returning where the player is (`null` while spectating) -
+  distance arbitration and zoning call it.
 - **Room list and lobby**: don't build one on your own database code. `RoomDirectory` over
   `FirebaseLobbyBackend` (or `BroadcastChannelLobbyBackend` for two local tabs) lists rooms
   (`rooms$`: name, capacity, member count, meta, `joinable`) and `createRoom`/`joinRoom` gives a
@@ -1323,7 +1325,7 @@ entity commands that need no game-rules knowledge**:
   and children names.
 - `remove NAME [dispose=0|1]` — `world.removeEntity`, dispose defaults to on.
 - `step [ms]` — advance the world clock by exactly one manual tick of `ms` milliseconds (default
-  `8`, i.e. `1000/120`), for frame-by-frame physics debugging. Only works while the world is
+  `1000/120`, about 8.33), for frame-by-frame physics debugging. Only works while the world is
   paused (`timescale 0`) — it rejects otherwise, since stepping and letting the clock run freely
   don't mix. `worldClock.elapsedTime` genuinely advances by `ms` (never throttled by `fps_limit`),
   so anything keyed off elapsed time — animation mixers, tweens/lerps, child clocks from
@@ -1505,4 +1507,6 @@ on any named entity, including the player.
 ## Reference material
 
 - Root `README.md` — quickstart, feature overview, integrations list.
-- `https://andygura.github.io/gg-web-engine/` — generated API docs (TSDoc/docs-ts).
+- `https://andygura.github.io/gg-web-engine/` — the docs site: guides (`/learn/`), the API reference
+  generated from the doc comments (`/api/`), the examples with their tags, and the changelog with each
+  release's API changes.

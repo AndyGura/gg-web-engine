@@ -16,9 +16,9 @@ import { PhysicsTypeDocRepo2D } from '../../gg-2d-world';
  * regardless of which physics backend is plugged in, instead of relying on (and diverging on) each
  * native engine's own character-controller/kinematic-body model - relevant here specifically
  * because `packages/matter`'s `kinematic_pos`/`kinematic_vel` `BodyType`s have no native matter-js
- * equivalent at all (they fall back to a plain static body - see `Body2DOptions.kinematic_pos`'s
- * doc), so this interface's own `move()` is the *only* way a matter-js-backed character can be
- * driven at all; there is no shortcut through an ordinary kinematic rigid body for that backend.
+ * equivalent at all (they fall back to a plain static body - see `BodyType`'s doc), so this
+ * interface's own `move()` is the *only* way a matter-js-backed character can be driven at all;
+ * there is no shortcut through an ordinary kinematic rigid body for that backend.
  *
  * `removeFromWorld(world, dispose)` (inherited from `IBodyComponent`/`IWorldComponent` - see their
  * doc for the general contract) must free this component's own native shape/body/collider handles
@@ -75,5 +75,10 @@ export interface ICharacterController2dComponent<
    */
   move(desiredTranslation: Point2, dt?: number): void;
 
+  /**
+   * Creates a new controller with the same capsule and options, at this one's current `position`
+   * and `rotation`, with its current `up` and collision groups. The copy is not added to any world,
+   * and its `ignoredBodies` starts empty.
+   */
   clone(): ICharacterController2dComponent<PTypeDoc>;
 }

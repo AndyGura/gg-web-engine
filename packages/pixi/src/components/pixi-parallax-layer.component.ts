@@ -21,6 +21,10 @@ export class PixiParallaxLayerComponent
   extends PixiDisplayObjectComponent
   implements IParallaxLayer2dComponent<PixiVisualTypeDocRepo2D>
 {
+  /**
+   * The layer's pixi.js `TilingSprite`, in pixel space. Its `position`, `width`, `height` and
+   * `tilePosition` are rewritten by each renderer before it draws.
+   */
   public readonly nativeSprite!: TilingSprite;
   private readonly options: ResolvedParallaxLayer2dOpts<Texture>;
 

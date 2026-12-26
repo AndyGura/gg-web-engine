@@ -1,0 +1,66 @@
+{
+ "version": "0.0.88",
+ "previous": "0.0.87",
+ "added": [
+  {
+   "key": "core:DirectionInput.oppositeKeys",
+   "pkg": "core",
+   "name": "DirectionInput.oppositeKeys",
+   "kind": "accessor",
+   "member": true,
+   "from": "DirectionInput"
+  },
+  {
+   "key": "core:CarHandlingControllerOptions.oppositeKeys",
+   "pkg": "core",
+   "name": "CarHandlingControllerOptions.oppositeKeys",
+   "kind": "property",
+   "member": true,
+   "from": "CarHandlingControllerOptions"
+  },
+  {
+   "key": "core:DirectionInputOptions",
+   "pkg": "core",
+   "name": "DirectionInputOptions",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:DirectionOppositeKeys",
+   "pkg": "core",
+   "name": "DirectionOppositeKeys",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  }
+ ],
+ "removed": [],
+ "changed": [
+  {
+   "key": "core:DirectionInput.constructor",
+   "pkg": "core",
+   "name": "DirectionInput.constructor",
+   "kind": "constructor",
+   "member": true,
+   "from": "DirectionInput"
+  },
+  {
+   "key": "core:VERSION",
+   "pkg": "core",
+   "name": "VERSION",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  }
+ ],
+ "moved": [],
+ "counts": {
+  "added": 4,
+  "removed": 0,
+  "changed": 2,
+  "moved": 0,
+  "newSymbols": 2,
+  "newMembers": 2
+ }
+}

@@ -1,0 +1,25 @@
+---
+// A small "Copy" button for a line of code (install commands, import lines).
+interface Props {
+  text: string;
+  label?: string;
+}
+const { text, label = 'Copy' } = Astro.props;
+---
+
+<button type="button" class="gg-copy" data-copy={text} aria-label={`${label}: ${text}`}>{label}</button>
+
+<script>
+  document.addEventListener('click', async e => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.gg-copy');
+    if (!btn) return;
+    try {
+      await navigator.clipboard.writeText(btn.dataset.copy ?? '');
+      const old = btn.textContent;
+      btn.textContent = 'Copied';
+      setTimeout(() => (btn.textContent = old), 1400);
+    } catch {
+      /* clipboard blocked: leave the button as is */
+    }
+  });
+</script>

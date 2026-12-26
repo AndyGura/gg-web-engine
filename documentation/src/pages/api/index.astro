@@ -1,0 +1,56 @@
+---
+// The API reference's front page: the packages laid out by role, with their size and doc coverage.
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { Aside } from '@astrojs/starlight/components';
+import { api, coverage, meta } from '../../lib/data';
+import { apiSidebar } from '../../lib/api-sidebar';
+
+const all = api();
+const cov = coverage();
+const roles = [
+  { role: 'core', title: 'Core', text: 'Worlds, entities, clocks, input, levels, math and the contracts every backend implements.' },
+  { role: 'renderer', title: 'Renderers', text: 'One per dimension. Pick the one that matches your world.' },
+  { role: 'physics', title: 'Physics', text: 'Same API per dimension; each keeps its library’s own simulation behavior.' },
+  { role: 'addon', title: 'Add-ons', text: 'Optional packages that plug into the same world.' },
+];
+const pct = (p: string) => {
+  const c = cov.packages[p];
+  return c ? `${Math.round((c.documented / c.public) * 100)}%` : '';
+};
+const totalPages = Object.keys(all.pages).length;
+const { version } = meta();
+---
+
+<StarlightPage
+  frontmatter={{ title: 'API reference', description: 'Every exported class, interface, function and type of every @gg-web-engine package, generated from the TypeScript sources.', lastUpdated: false, editUrl: false, tableOfContents: false }}
+  sidebar={apiSidebar('core').slice(0, 2)}
+>
+  <p class="gg-lead">
+    Every exported class, interface, function and type of the {all.packages.length} packages, {totalPages} pages in all, generated from the TypeScript sources of
+    v{version}. Inherited members are listed on every class, with a link to where they are declared.
+  </p>
+  <Aside type="tip">Press <kbd>/</kbd> or <kbd>Ctrl</kbd> <kbd>K</kbd> to search every symbol and member by name.</Aside>
+  {
+    roles.map(r => (
+      <>
+        <h2>{r.title}</h2>
+        <p>{r.text}</p>
+        <div class="gg-pkgs not-content">
+          {all.packages
+            .filter(p => p.role === r.role)
+            .map(p => (
+              <a class="gg-pkg" href={p.url}>
+                <div class="nm">{p.npm}</div>
+                <div class="ds">{p.description}</div>
+                <div class="meta">
+                  <span>{p.pageCount} exports</span>
+                  <span>{pct(p.name)} documented</span>
+                  {p.dimension !== 'both' && <span>{p.dimension.toUpperCase()}</span>}
+                </div>
+              </a>
+            ))}
+        </div>
+      </>
+    ))
+  }
+</StarlightPage>

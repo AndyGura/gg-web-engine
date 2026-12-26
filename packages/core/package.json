@@ -16,7 +16,7 @@
     "test": "jest",
     "prettier-format": "prettier --config ../../.prettierrc 'src/**/*.ts' --write",
     "prepublish": "rm -rf ./dist/ && npm run build",
-    "update-version": "VERSION=$(grep '\"version\":' package.json | sed -E 's/.*\"version\": *\"([^\"]+)\".*/\\1/') && echo \"export const VERSION = '$VERSION';\" > src/version.ts",
+    "update-version": "VERSION=$(grep '\"version\":' package.json | sed -E 's/.*\"version\": *\"([^\"]+)\".*/\\1/') && printf \"/** The version of @gg-web-engine/core this build is, e.g. '0.0.93'; written from package.json by the build. */\\nexport const VERSION = '%s';\\n\" \"$VERSION\" > src/version.ts",
     "build": "npm run update-version && tsc"
   },
   "repository": {

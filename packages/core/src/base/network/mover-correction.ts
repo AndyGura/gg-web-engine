@@ -34,11 +34,20 @@ import {
  * input and appears in neither `fv` nor `ahv`).
  */
 export interface MoverNetState<D = unknown, R = unknown> {
+  /** Position. */
   p: D;
+  /** Rotation: radians in 2D, a quaternion in 3D. */
   r: R;
+  /** Fall velocity (`INetworkMover.fallVelocity`), m/s. */
   fv: D;
+  /** Horizontal velocity carried through the air (`INetworkMover.airHorizontalVelocity`), m/s. */
   ahv: D;
+  /** Whether the mover is crouching. */
   crouch: boolean;
+  /**
+   * Velocity the mover actually moved at on its last tick (`INetworkMover.actualVelocity`), m/s.
+   * When absent, extrapolation falls back to `fv + ahv`.
+   */
   v?: D;
 }
 
@@ -47,10 +56,18 @@ export interface MoverNetState<D = unknown, R = unknown> {
  * by `CharacterController3dEntity` and `CharacterController2dEntity`.
  */
 export interface INetworkMover<D, R> {
+  /** Position of the mover; written only by a snap. */
   position: D;
+  /** Rotation of the mover; lerped toward the target, written outright by a snap. */
   rotation: R;
+  /**
+   * Momentum from gravity and jumps, m/s: a full vector, since a tilted gravity adds a sideways
+   * part.
+   */
   fallVelocity: D;
+  /** Ground speed carried through a jump or fall, m/s; zero while grounded. */
   airHorizontalVelocity: D;
+  /** Crouch state; a correction applies the target's value directly. */
   isCrouching: boolean;
   /** consumed (then cleared) by the mover's next `move()`, so corrections slide against geometry */
   externalDisplacement: D;

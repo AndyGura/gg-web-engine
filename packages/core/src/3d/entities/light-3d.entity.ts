@@ -46,6 +46,13 @@ export class Light3dEntity<VTypeDoc extends VisualTypeDocRepo3D = VisualTypeDocR
     this._rotation = delta.toGlobalRotation(this._rotation);
   }
 
+  /**
+   * Wraps `light` in an entity. The entity's `position`/`rotation` start at the origin and identity,
+   * whatever pose the light already has; setting them places the light.
+   * @param light - The light component this entity owns, from `visualScene.factory.createLight`;
+   * added as the entity's component, so it joins and leaves the scene with the entity and is
+   * disposed with it
+   */
   constructor(public readonly light: VTypeDoc['light']) {
     super();
     this.addComponents(this.light);

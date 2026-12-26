@@ -35,10 +35,15 @@ export abstract class IRendererEntity<D, R, VTypeDoc extends VisualTypeDocRepo<D
     return this._rendererSize$.getValue();
   }
 
+  /**
+   * The renderer's options - the renderer component's own object, so a live option written here
+   * (`redrawWhenPaused`) applies to it.
+   */
   public get rendererOptions(): RendererOptions {
     return this.renderer.rendererOptions;
   }
 
+  /** The camera the renderer draws from; this entity's `position`/`rotation` are the camera's. */
   public get camera(): VTypeDoc['camera'] {
     return this.renderer.camera;
   }
@@ -83,8 +88,8 @@ export abstract class IRendererEntity<D, R, VTypeDoc extends VisualTypeDocRepo<D
   }
 
   /**
-   Initializes a new instance of the BaseGgRenderer class.
-   * @param renderer
+   * @param renderer - The renderer component, added as this entity's component. It draws a frame on
+   * every tick of the entity.
    */
   constructor(public readonly renderer: VTypeDoc['renderer']) {
     super();
@@ -94,6 +99,14 @@ export abstract class IRendererEntity<D, R, VTypeDoc extends VisualTypeDocRepo<D
     });
   }
 
+  /**
+   * Spawns the renderer and starts following its size and resolution: `RendererOptions.size`
+   * (`'fullscreen'` and the function form follow the viewport, an observable is followed as it
+   * emits) becomes `resizeRenderer` calls and an observable `forceResolution` becomes
+   * `setResolution` calls (values that are not a positive finite number dropped, repeats skipped),
+   * both until the entity is removed. With `'fullscreen'` or the function form the canvas gets
+   * `position: absolute`. Ends with a redraw when the world is paused (see `redrawWhenPaused`).
+   */
   onSpawned(world: GgWorld<D, R, GgWorldTypeDocVPatch<D, R, VTypeDoc>>) {
     this._rendererSize$.next(null);
     const size = this.rendererOptions.size;

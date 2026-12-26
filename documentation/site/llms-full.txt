@@ -1,6 +1,6 @@
 # GG Web Engine: full guide for AI coding agents
 
-> Generated from the repository (https://github.com/AndyGura/gg-web-engine) at release time: the docs landing page, the
+> Generated from the repository (https://github.com/AndyGura/gg-web-engine) at release time: the docs Introduction page, the
 > app-development guide (also shipped as `node_modules/@gg-web-engine/core/AGENTS.md`), and one
 > complete example game per dimension.
 
@@ -16,7 +16,7 @@ behind it: [Three.js](https://threejs.org/) or [Pixi.js](https://pixijs.com/) fo
 [Live demos](https://gg-web-demos.guraklgames.com/) ·
 [GitHub](https://github.com/AndyGura/gg-web-engine) ·
 [npm](https://www.npmjs.com/package/@gg-web-engine/core) ·
-[Changelog](https://github.com/AndyGura/gg-web-engine/blob/main/CHANGELOG.md)
+[Changelog](https://andygura.github.io/gg-web-engine/changelog/)
 
 ## What it is best at
 
@@ -30,13 +30,12 @@ behind it: [Three.js](https://threejs.org/) or [Pixi.js](https://pixijs.com/) fo
   serialization round trip. 3D scenes can be authored in Blender with the bundled exporter add-on.
 
 Switching to another physics backend of the same dimension takes one line and, apart from a few
-gaps listed in the [FAQ](https://github.com/AndyGura/gg-web-engine#-faq), needs no gameplay-code
-changes. Each backend keeps its own simulation behavior, so expect to retune physics after a switch.
+gaps listed on the [Backends](https://andygura.github.io/gg-web-engine/backends/) page, needs no gameplay-code changes. Each backend keeps
+its own simulation behavior, so expect to retune physics after a switch.
 
-## Install
+## How it fits together
 
-Pick the core, one renderer and one physics engine of the same dimension. Each adapter brings the
-exact library version it is built against.
+Pick the core, one renderer and one physics engine of the same dimension:
 
 | Combination | Install |
 |---|---|
@@ -45,63 +44,20 @@ exact library version it is built against.
 | 2D: Pixi.js + Rapier | `npm install @gg-web-engine/core @gg-web-engine/pixi @gg-web-engine/rapier2d` |
 | 2D: Pixi.js + Matter.js | `npm install @gg-web-engine/core @gg-web-engine/pixi @gg-web-engine/matter` |
 
-Optional: `@gg-web-engine/multiplayer` (peer-to-peer shared worlds), `@gg-web-engine/audio`
+Each adapter brings the exact library version it is built against. Optional add-ons plug into the
+same world: `@gg-web-engine/multiplayer` (peer-to-peer shared worlds), `@gg-web-engine/audio`
 (positional audio), `@gg-web-engine/mobile-controls` (on-screen touch controls).
 
-## Start from a template
-
-Three Vite + TypeScript starter projects live under
-[`templates/`](https://github.com/AndyGura/gg-web-engine/tree/main/templates). Copy one and run it:
-
-```bash
-npx degit AndyGura/gg-web-engine/templates/3d-character my-game
-cd my-game && npm install && npm run dev
-```
-
-| Template | What you get |
-|---|---|
-| `3d-character` | Third-person character in a small arena, Three.js + Rapier |
-| `2d-platformer` | Side-view platformer with coins and a parallax background, Pixi.js + Rapier |
-| `multiplayer-cars` | Peer-to-peer driving arena: share the room link and drive together, Three.js + Rapier |
-
-Each template has an `AGENTS.md` that points a coding agent at the engine guide.
-
-## A first scene
-
-```typescript
-import { Gg3dWorld, LoadingScreen, Pnt3, Qtrn, TypedGg3dWorld } from '@gg-web-engine/core';
-import { ThreeGgWorld, ThreeSceneComponent } from '@gg-web-engine/three';
-import { Rapier3dGgWorld, Rapier3dWorldComponent } from '@gg-web-engine/rapier3d';
-
-const loading = LoadingScreen.show(); // the engine's loading screen, until hide() below
-const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld> = new Gg3dWorld({
-  visualScene: new ThreeSceneComponent(),
-  physicsWorld: new Rapier3dWorldComponent(),
-});
-await world.init();
-
-const renderer = world.addRenderer(
-  world.visualScene.factory.createPerspectiveCamera(),
-  document.getElementById('gg') as HTMLCanvasElement,
-);
-renderer.position = { x: 12, y: 12, z: 12 };
-renderer.rotation = Qtrn.lookAt(renderer.camera.position, Pnt3.O);
-
-world.addPrimitiveRigidBody({
-  shape: { shape: 'BOX', dimensions: { x: 7, y: 7, z: 1 } },
-  body: { bodyType: 'static' },
-});
-const cube = world.addPrimitiveRigidBody({
-  shape: { shape: 'BOX', dimensions: { x: 1, y: 1, z: 1 } },
-  body: { mass: 1 },
-});
-cube.position = { x: 0, y: 0, z: 10 };
-
-world.start();
-loading.hide();
-```
-
 3D worlds are Z-up: `{x, y}` is the ground plane and `+Z` points to the sky.
+
+## Where to go next
+
+- [Installation](https://andygura.github.io/gg-web-engine/learn/start/installation/): packages, starter templates, StackBlitz.
+- [Your first scene](https://andygura.github.io/gg-web-engine/learn/start/first-scene/): a world, a camera and falling boxes in 30 lines.
+- [Entities and the tick loop](https://andygura.github.io/gg-web-engine/learn/concepts/entities-and-tick-loop/): the mental model the
+  rest of the engine builds on.
+- [Examples](https://andygura.github.io/gg-web-engine/examples/): 17 runnable demos, each on every physics backend of its dimension.
+- [API reference](https://andygura.github.io/gg-web-engine/api/): every package, generated from the TypeScript sources.
 
 ## Building with an AI coding agent
 
@@ -115,20 +71,16 @@ npx skills add AndyGura/gg-web-engine --skill gg-engine-app-development -y
 Other agents get the same guide without a step: it ships as
 `node_modules/@gg-web-engine/core/AGENTS.md`. Before installing anything, an agent can read the
 whole engine in one request from [llms-full.txt](https://andygura.github.io/gg-web-engine/llms-full.txt) (pitch, install lines, the guide
-and one complete game per dimension), or start from the [llms.txt](https://andygura.github.io/gg-web-engine/llms.txt) index.
+and one complete game per dimension), or start from the [llms.txt](https://andygura.github.io/gg-web-engine/llms.txt) index. More in
+[Working with coding agents](https://andygura.github.io/gg-web-engine/learn/shipping/ai-agents/).
 
 ## Status
 
 Releases so far are `0.0.N`, and the API can change between any two of them. Starting with 0.1.0,
-breaking changes come only in a minor release (`0.1.x` to `0.2.0`), each listed in the CHANGELOG
-with a migration note; the README's "Project status" has the full versioning policy. The
-[README](https://github.com/AndyGura/gg-web-engine#readme) has an honest "when to use it, and when
-not to" comparison with Three.js, Babylon.js, Phaser and Godot.
-
-## API reference
-
-The [modules](https://andygura.github.io/gg-web-engine/modules/) section documents every package: `core` and each adapter
-(`three`, `pixi`, `ammo`, `rapier2d`, `rapier3d`, `matter`).
+breaking changes come only in a minor release (`0.1.x` to `0.2.0`), each listed in the
+[changelog](https://andygura.github.io/gg-web-engine/changelog/) with a migration note; the README's "Project status" has the full
+versioning policy. The [README](https://github.com/AndyGura/gg-web-engine#readme) has an honest
+"when to use it, and when not to" comparison with Three.js, Babylon.js, Phaser and Godot.
 
 ---
 
@@ -389,12 +341,13 @@ For a larger app, extract a named `TypeDoc` alias once and reuse it everywhere a
 `TypedGg3dWorld<...>` or spelling out the interfaces by hand:
 
 ```typescript
-import { Gg3dWorldTypeDocRepo, TypedGg3dWorld } from '@gg-web-engine/core';
-import { ThreeGgWorld, ThreeVisualTypeDocRepo } from '@gg-web-engine/three';
-import { AmmoGgWorld, AmmoPhysicsTypeDocRepo } from '@gg-web-engine/ammo';
+import { TypeDocOf, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { AmmoGgWorld } from '@gg-web-engine/ammo';
 
-export type AppTypeDoc = { vTypeDoc: ThreeVisualTypeDocRepo; pTypeDoc: AmmoPhysicsTypeDocRepo };
 export type AppWorld = TypedGg3dWorld<ThreeGgWorld, AmmoGgWorld>;
+// the world's full type document (visual, physics and audio halves), derived so it can't drift
+export type AppTypeDoc = TypeDocOf<AppWorld>;
 ```
 
 `AppTypeDoc` is what every other generic in the engine keys off of — pass it (or a `['vTypeDoc']`/
@@ -410,9 +363,10 @@ export type AppWorld = TypedGg3dWorld<ThreeGgWorld, AmmoGgWorld>;
   side only.
 - `RaycastVehicle3dEntity<AppTypeDoc>`, `MapGraph3dEntity<AppTypeDoc, ...>`, `GgCarEntity<AppTypeDoc>`
   — 3D-only built-ins that need both halves, same as `Entity3d`.
-- `TypeDocOf<W>` / `SceneTypeDocOf<W>` (from core) recover `AppTypeDoc`/the scene type from an
-  already-typed world value `W` if you only have `world`'s type in scope and don't want a second
-  hand-written alias to drift out of sync with it.
+- `TypeDocOf<W>` / `SceneTypeDocOf<W>` (from core) recover the type document / the scene type from
+  a world type `W`, as `AppTypeDoc` above does. Don't spell the type document out by hand: it has an
+  audio half (`aTypeDoc`) too, and a literal `{ vTypeDoc; pTypeDoc }` doesn't satisfy
+  `Entity3d<...>`.
 
 Use the extracted-alias form for any app that passes the world/entities across multiple files or
 classes (constructor parameters, helper functions, entity subclasses in their own modules). For a
@@ -1329,8 +1283,8 @@ Rules of thumb:
   `net.send(data)`/`appMessages$`, and give late joiners `net.joinState`.
 - **Possession is game logic**: possess on entering a car / taking a control panel, release on
   leaving, and react to `possessionChanged$` (a race for the same seat is lost by one peer).
-- Set `net.localPosition` to where the player is (`null` while spectating) - distance arbitration
-  and zoning use it.
+- Set `net.localPosition` to a function returning where the player is (`null` while spectating) -
+  distance arbitration and zoning call it.
 - **Room list and lobby**: don't build one on your own database code. `RoomDirectory` over
   `FirebaseLobbyBackend` (or `BroadcastChannelLobbyBackend` for two local tabs) lists rooms
   (`rooms$`: name, capacity, member count, meta, `joinable`) and `createRoom`/`joinRoom` gives a
@@ -1449,7 +1403,7 @@ entity commands that need no game-rules knowledge**:
   and children names.
 - `remove NAME [dispose=0|1]` — `world.removeEntity`, dispose defaults to on.
 - `step [ms]` — advance the world clock by exactly one manual tick of `ms` milliseconds (default
-  `8`, i.e. `1000/120`), for frame-by-frame physics debugging. Only works while the world is
+  `1000/120`, about 8.33), for frame-by-frame physics debugging. Only works while the world is
   paused (`timescale 0`) — it rejects otherwise, since stepping and letting the clock run freely
   don't mix. `worldClock.elapsedTime` genuinely advances by `ms` (never throttled by `fps_limit`),
   so anything keyed off elapsed time — animation mixers, tweens/lerps, child clocks from
@@ -1631,7 +1585,9 @@ on any named entity, including the player.
 ## Reference material
 
 - Root `README.md` — quickstart, feature overview, integrations list.
-- `https://andygura.github.io/gg-web-engine/` — generated API docs (TSDoc/docs-ts).
+- `https://andygura.github.io/gg-web-engine/` — the docs site: guides (`/learn/`), the API reference
+  generated from the doc comments (`/api/`), the examples with their tags, and the changelog with each
+  release's API changes.
 
 ---
 

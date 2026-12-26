@@ -1,7 +1,12 @@
 import type { Particle } from './particle';
 
 /** A keyframe of a {@link ParticleCurve}: `value` at normalized age `t` (`0` = spawn, `1` = death). */
-export type ParticleKeyframe = { readonly t: number; readonly value: number };
+export type ParticleKeyframe = {
+  /** Normalized age of the keyframe, `0` to `1`. */
+  readonly t: number;
+  /** Value of the curve at `t`. */
+  readonly value: number;
+};
 
 /** A function curve: any value from the normalized age and the particle itself. */
 export type ParticleCurveFunction = (t: number, particle: Particle<any, any>) => number;

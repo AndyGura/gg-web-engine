@@ -1,0 +1,107 @@
+---
+// Starlight's header plus the site's section tabs and the engine version.
+import Search from 'virtual:starlight/components/Search';
+import SiteTitle from 'virtual:starlight/components/SiteTitle';
+import SocialIcons from 'virtual:starlight/components/SocialIcons';
+import ThemeSelect from 'virtual:starlight/components/ThemeSelect';
+import { SECTIONS, activeSection } from '../../lib/nav';
+import { meta } from '../../lib/data';
+
+const active = activeSection(Astro.url.pathname);
+const { version } = meta();
+---
+
+<div class="header">
+  <div class="title-wrapper sl-flex"><SiteTitle /></div>
+  <nav class="gg-tabs" aria-label="Sections">
+    {SECTIONS.map(s => <a href={s.href} aria-current={s.label === active ? 'page' : undefined}>{s.label}</a>)}
+  </nav>
+  <div class="sl-flex print:hidden search-wrap"><Search /></div>
+  <div class="sl-hidden md:sl-flex print:hidden right-group">
+    <a class="gg-version" href={`${import.meta.env.BASE_URL}changelog/`} title="Engine version these docs describe">v{version}</a>
+    <div class="sl-flex social-icons"><SocialIcons /></div>
+    <ThemeSelect />
+  </div>
+</div>
+
+<style>
+  .header {
+    display: flex;
+    gap: var(--sl-nav-gap);
+    align-items: center;
+    height: 100%;
+  }
+  .title-wrapper {
+    overflow: clip;
+    padding: 0.25rem;
+    margin: -0.25rem;
+    min-width: 0;
+    flex: none;
+  }
+  .gg-tabs {
+    display: none;
+    gap: 2px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .gg-tabs a {
+    padding: 0.4rem 0.7rem;
+    border-radius: 7px;
+    color: var(--sl-color-gray-3);
+    font-weight: 500;
+    font-size: var(--sl-text-sm);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .gg-tabs a:hover {
+    color: var(--sl-color-white);
+    background: var(--sl-color-gray-6);
+  }
+  .gg-tabs a[aria-current='page'] {
+    color: var(--sl-color-white);
+    background: var(--sl-color-gray-6);
+    box-shadow: inset 0 -2px 0 var(--sl-color-accent);
+  }
+  .search-wrap {
+    margin-inline-start: auto;
+  }
+  .right-group,
+  .social-icons {
+    gap: 1rem;
+    align-items: center;
+  }
+  .social-icons::after {
+    content: '';
+    height: 2rem;
+    border-inline-end: 1px solid var(--sl-color-gray-5);
+  }
+  .gg-version {
+    font-family: var(--sl-font-mono);
+    font-size: 0.75rem;
+    padding: 0.2rem 0.5rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 7px;
+    color: var(--sl-color-gray-3);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .gg-version:hover {
+    color: var(--sl-color-white);
+    border-color: var(--sl-color-accent);
+  }
+  @media (min-width: 50rem) {
+    .gg-tabs {
+      display: flex;
+    }
+    .search-wrap {
+      margin-inline-start: auto;
+    }
+  }
+  @media (min-width: 50rem) and (max-width: 72rem) {
+    .search-wrap :global(button > kbd),
+    .search-wrap :global(button > span) {
+      display: none;
+    }
+  }
+</style>

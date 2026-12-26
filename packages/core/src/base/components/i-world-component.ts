@@ -2,13 +2,27 @@ import { IEntity } from '../entities/i-entity';
 import { GgWorld, GgWorldTypeDocRepo } from '../gg-world';
 import { IComponent } from './i-component';
 
+/**
+ * A component that lives in a world through the entity owning it: a physics body, a display object,
+ * a renderer, an audio source. The entity calls `addToWorld` when it is spawned (or when the
+ * component is added to an entity that already is) and `removeFromWorld` when it leaves the world.
+ * @template D - The position type
+ * @template R - The rotation type
+ * @template TypeDoc - The type document repository
+ */
 export interface IWorldComponent<
   D,
   R,
   TypeDoc extends GgWorldTypeDocRepo<D, R> = GgWorldTypeDocRepo<D, R>,
 > extends IComponent {
+  /** The entity owning this component, or `null`. Set by `IEntity.addComponents`/`removeComponents`. */
   entity: IEntity | null;
 
+  /**
+   * Attaches this component to `world`'s native scenes (adds a body to the physics world, a display
+   * object to the visual scene, ...). Called by the owning entity; not meant to be called directly
+   * for a component that belongs to an entity.
+   */
   addToWorld(world: GgWorld<D, R, TypeDoc>): void;
 
   /**

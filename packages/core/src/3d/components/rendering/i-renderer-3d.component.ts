@@ -17,6 +17,12 @@ export type Renderer3dOptions = RendererOptions & {
 
 const NO_BACKDROPS: ReadonlyArray<never> = [];
 
+/**
+ * Base class of a 3D adapter's renderer: draws the world's visual scene from a camera into a
+ * canvas, behind it the world's backdrops (`Gg3dWorld.backdrops`) unless `drawBackdrops` is off.
+ * Created by `Gg3dWorld.addRenderer` (through `IVisualScene3dComponent.createRenderer`) and
+ * wrapped in a `Renderer3dEntity`, which draws a frame every tick.
+ */
 export abstract class IRenderer3dComponent<
   VTypeDoc extends VisualTypeDocRepo3D = VisualTypeDocRepo3D,
 > extends IRendererComponent<Point3, Point4, VTypeDoc> {

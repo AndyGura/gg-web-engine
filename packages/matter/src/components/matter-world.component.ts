@@ -116,10 +116,15 @@ export class MatterWorldComponent implements IPhysicsWorld2dComponent<MatterPhys
 
   protected matterEngine_: Engine | null = null;
 
+  /**
+   * The underlying matter-js `Engine`, in matter-js's native units (100 per meter); `null` until
+   * `init()`.
+   */
   public get matterEngine(): Engine | null {
     return this.matterEngine_;
   }
 
+  /** The matter-js `World` (the engine's root composite), in native units; `null` until `init()`. */
   public get matterWorld(): World | null {
     return this.matterEngine && this.matterEngine.world;
   }

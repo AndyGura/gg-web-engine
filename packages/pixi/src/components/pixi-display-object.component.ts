@@ -30,6 +30,14 @@ const PIXI_DEFAULT_LABELS: ReadonlySet<string> = new Set([
   'RenderContainer',
 ]);
 
+/**
+ * Wraps a pixi.js `Container` (`nativeSprite`: a `Sprite`, `Graphics`, `Text`, any container) as an
+ * `IDisplayObject2dComponent`. The native object is built in pixel space with a base scale that
+ * brings it to meters (see `baseScale`), so `position` is in meters, `scale` is relative to the
+ * size the object was built at, `rotation` is in radians, `tint` and `opacity` are the native
+ * `tint` and `alpha` (both inherited by children), and `zIndex` sorts it in the scene's world
+ * container. `dispose()` destroys the container together with its children.
+ */
 export class PixiDisplayObjectComponent
   implements
     IDisplayObject2dComponent<PixiVisualTypeDocRepo2D>,
@@ -55,6 +63,13 @@ export class PixiDisplayObjectComponent
    */
   protected readonly baseScale: Point2;
 
+  /**
+   * @param nativeSprite - the underlying pixi.js container. A default label pixi gave it (its class
+   * name, e.g. `"Graphics"`) is cleared, so `name` reads `''` until something names it.
+   * @param materialOptions - the options a primitive was built with (see `materialOptions`).
+   * @param baseScale - the native scale that `scale` 1 stands for; defaults to the container's
+   * current scale.
+   */
   constructor(
     public nativeSprite: Container,
     materialOptions?: DisplayObject2dOpts<Texture>,

@@ -45,6 +45,7 @@ export type ParticleSystemRenderOptions<Tex = unknown> = {
  * this object and read it whenever it draws.
  */
 export type ParticleRenderBuffers = {
+  /** Most particles the arrays hold. */
   readonly capacity: number;
   /** Values per particle in `position`: `3` in 3D, `2` in 2D. */
   readonly dimensions: 2 | 3;
@@ -78,6 +79,11 @@ export type ParticleRenderBuffers = {
   readonly extra: Float32Array;
 };
 
+/**
+ * Allocates zero-filled `ParticleRenderBuffers` for `capacity` particles with `count` 0 - the
+ * buffers a `ParticleSimulation` writes into, and the base of a 3D sprite batch's buffers.
+ * @param dimensions - Floats per `position` entry: `2` for a 2D system, `3` for a 3D one
+ */
 export function createParticleRenderBuffers(capacity: number, dimensions: 2 | 3): ParticleRenderBuffers {
   return {
     capacity,

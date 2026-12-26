@@ -1,0 +1,324 @@
+---
+// The home page: hero (src/components/overrides/Hero.astro), then what the engine is made of and
+// good at, a production game, examples, and how coding agents learn it.
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import ShowcaseFeature from '../components/ShowcaseFeature.astro';
+import ArchitectureGrid from '../components/ArchitectureGrid.astro';
+import ExampleCard from '../components/ExampleCard.astro';
+import CopyButton from '../components/CopyButton.astro';
+import { examplesData, showcase, url } from '../lib/data';
+
+const ex = examplesData();
+const tagLabels = Object.fromEntries(ex.tags.map((t: any) => [t.id, t]));
+const strip = ['3d/fly-city', '3d/tower-climb', '3d/raycast-vehicle', '2d/platformer'].map(d => ex.examples.find((e: any) => e.dir === d)).filter(Boolean);
+const feature = showcase()[0];
+const FEATURES = [
+  {
+    title: 'Shared physics worlds, peer to peer',
+    text: '2-8 players in one physics world over WebRTC. Ownership, late join, reconnection and replica correction are built in. The only backend is a signaling channel.',
+    icon: '<circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M7.3 11 16.7 7M7.3 13l9.4 4M19 8.5v7"/>',
+    links: [
+      ['Multiplayer guide', url('/learn/building/multiplayer/')],
+      ['Car race', 'https://gg-web-demos.guraklgames.com/?example=3d/car-race'],
+    ],
+  },
+  {
+    title: 'Driving games',
+    text: 'A car model with engine, torque table and gearbox, on top of raycast vehicles that work on both 3D physics backends.',
+    icon: '<path d="M3 15h18l-2-5h-4l-2-3H8l-3 3H3z"/><circle cx="7" cy="16.5" r="2"/><circle cx="17" cy="16.5" r="2"/>',
+    links: [
+      ['Vehicles guide', url('/learn/building/vehicles/')],
+      ['Fly city', 'https://gg-web-demos.guraklgames.com/?example=3d/fly-city'],
+    ],
+  },
+  {
+    title: 'Character games',
+    text: 'First- and third-person controllers in 3D and a platformer controller in 2D, on every physics backend.',
+    icon: '<circle cx="12" cy="5" r="2.5"/><path d="M12 8v7M8 11h8M9 21l3-6 3 6"/>',
+    links: [
+      ['Characters guide', url('/learn/building/characters/')],
+      ['Tower climb', 'https://gg-web-demos.guraklgames.com/?example=3d/tower-climb'],
+    ],
+  },
+  {
+    title: 'Levels as data',
+    text: 'JSON levels with your own entity classes, blueprint-wired events and a serialization round trip. Author 3D scenes in Blender with the bundled exporter.',
+    icon: '<path d="M8 3H5a2 2 0 0 0-2 2v4M16 3h3a2 2 0 0 1 2 2v4M8 21H5a2 2 0 0 1-2-2v-4M16 21h3a2 2 0 0 0 2-2v-4"/><path d="M9 9h6v6H9z"/>',
+    links: [
+      ['Levels guide', url('/learn/building/levels/')],
+      ['Prompt to level', 'https://gg-web-demos.guraklgames.com/?example=3d/prompt-to-level'],
+    ],
+  },
+];
+const skillCmd = 'npx skills add AndyGura/gg-web-engine --skill gg-engine-app-development -y';
+---
+
+<StarlightPage
+  frontmatter={{
+    title: 'TypeScript game engine for the browser',
+    description: 'Open-source TypeScript game engine for the browser: peer-to-peer multiplayer physics with no game server, cars and character controllers built in, on Three.js or Pixi.js with Rapier, Ammo.js or Matter.js.',
+    template: 'splash',
+    hero: { title: 'GG Web Engine' },
+    editUrl: false,
+    lastUpdated: false,
+    pagefind: false,
+  }}
+>
+  <div class="gg-home not-content">
+    {
+      feature && (
+        <section>
+          <div class="head">
+            <div>
+              <h2>Made with GG Web Engine</h2>
+              <p>Games running in production on the engine.</p>
+            </div>
+            <a class="more" href={url('/showcase/')}>Showcase →</a>
+          </div>
+          <ShowcaseFeature entry={feature} />
+        </section>
+      )
+    }
+
+    <section>
+      <div class="head">
+        <div>
+          <h2>One API over the engines you choose</h2>
+          <p>Pick one renderer and one physics engine of the same dimension. Switching physics backend is a one-line change; gameplay code stays the same.</p>
+        </div>
+        <a class="more" href={url('/backends/')}>Compare backends →</a>
+      </div>
+      <ArchitectureGrid />
+    </section>
+
+    <section>
+      <div class="head"><div><h2>What it is best at</h2></div></div>
+      <div class="feat">
+        {
+          FEATURES.map(f => (
+            <div class="card">
+              <div class="ico">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" set:html={f.icon} />
+              </div>
+              <h3>{f.title}</h3>
+              <p>{f.text}</p>
+              <div class="links">
+                {f.links.map(([label, href]) => (
+                  <a href={href}>{label}</a>
+                ))}
+              </div>
+            </div>
+          ))
+        }
+      </div>
+    </section>
+
+    <section>
+      <div class="head">
+        <div>
+          <h2>See it running</h2>
+          <p>Every example runs in the browser and opens in StackBlitz pinned to the release.</p>
+        </div>
+        <a class="more" href={url('/examples/')}>All {ex.examples.length} examples →</a>
+      </div>
+      <div class="gg-exgrid">{strip.map((e: any) => <ExampleCard ex={e} tagLabels={tagLabels} compact />)}</div>
+    </section>
+
+    <section>
+      <div class="agents">
+        <div>
+          <h3>Built to be used by coding agents</h3>
+          <p>The engine ships an agent guide in every core install, and this site serves the whole engine as one text file.</p>
+          <ul>
+            <li><code>node_modules/@gg-web-engine/core/AGENTS.md</code> is in every install</li>
+            <li><a href={url('/llms.txt')}>llms.txt</a> and <a href={url('/llms-full.txt')}>llms-full.txt</a> are rebuilt with every release</li>
+            <li>Claude Code skills teach the mental model, API and pitfalls</li>
+          </ul>
+          <p><a href={url('/learn/shipping/ai-agents/')}>Working with coding agents →</a></p>
+        </div>
+        <div class="term">
+          <div class="bar"><span>terminal</span><CopyButton text={skillCmd} /></div>
+          <pre><span class="c"># teach your agent the engine</span>
+npx skills add AndyGura/gg-web-engine \
+  --skill gg-engine-app-development -y
+
+<span class="c"># or start from a template</span>
+npx degit AndyGura/gg-web-engine/templates/3d-character my-game</pre>
+        </div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <span>Apache-2.0</span>
+      <a href="https://github.com/AndyGura/gg-web-engine">GitHub</a>
+      <a href="https://www.npmjs.com/package/@gg-web-engine/core">npm</a>
+      <a href={url('/changelog/')}>Changelog</a>
+      <a href="https://gg-web-demos.guraklgames.com/">Live demos</a>
+    </footer>
+  </div>
+</StarlightPage>
+
+<style>
+  :global(:root[data-has-hero]) {
+    --sl-content-width: 78rem;
+  }
+  .gg-home section {
+    padding-top: 3.5rem;
+  }
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.6rem 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+  .head h2 {
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    font-weight: 700;
+    margin: 0;
+    color: var(--gg-fg);
+  }
+  .head p {
+    color: var(--gg-muted);
+    margin: 0.35rem 0 0;
+    max-width: 62ch;
+  }
+  .more {
+    margin-left: auto;
+    font-weight: 500;
+    white-space: nowrap;
+    text-decoration: none;
+  }
+  .feat {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.9rem;
+  }
+  .card {
+    border: 1px solid var(--gg-line);
+    background: var(--gg-surface);
+    border-radius: 12px;
+    padding: 1.1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .ico {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 9px;
+    display: grid;
+    place-items: center;
+    background: var(--gg-accent-soft);
+    color: var(--gg-accent-ink);
+  }
+  .ico svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  .card h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 0;
+    color: var(--gg-fg);
+  }
+  .card p {
+    color: var(--gg-muted);
+    font-size: 0.88rem;
+    margin: 0;
+    flex: 1;
+  }
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.9rem;
+    font-size: 0.82rem;
+    font-weight: 500;
+  }
+  .links a {
+    text-decoration: none;
+  }
+  .agents {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 1.75rem;
+    align-items: center;
+    border: 1px solid var(--gg-line);
+    border-radius: 14px;
+    background: var(--gg-surface);
+    padding: 1.6rem;
+  }
+  .agents h3 {
+    font-size: 1.25rem;
+    margin: 0 0 0.5rem;
+    color: var(--gg-fg);
+  }
+  .agents p {
+    color: var(--gg-muted);
+    margin: 0 0 0.6rem;
+  }
+  .agents ul {
+    margin: 0 0 0.6rem;
+    padding-left: 1.1rem;
+    color: var(--gg-muted);
+    font-size: 0.88rem;
+  }
+  .term {
+    background: #0d1426;
+    border: 1px solid #1e2a45;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .term .bar {
+    display: flex;
+    align-items: center;
+    padding: 0.4rem 0.6rem 0.4rem 0.9rem;
+    border-bottom: 1px solid #1e2a45;
+    font-family: var(--sl-font-mono);
+    font-size: 0.75rem;
+    color: #8d99b5;
+  }
+  .term pre {
+    margin: 0;
+    padding: 0.9rem 1rem;
+    color: #d6e0f2;
+    font-size: 0.8rem;
+    line-height: 1.65;
+    overflow-x: auto;
+    background: none;
+    border: 0;
+  }
+  .term .c {
+    color: #6f7c99;
+  }
+  .foot {
+    margin-top: 4rem;
+    padding-top: 1.6rem;
+    border-top: 1px solid var(--gg-line);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem 1.75rem;
+    font-size: 0.82rem;
+    color: var(--gg-faint);
+  }
+  .foot a {
+    color: var(--gg-muted);
+    text-decoration: none;
+  }
+  @media (max-width: 66rem) {
+    .feat {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 54rem) {
+    .agents {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 36rem) {
+    .feat {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

@@ -37,9 +37,23 @@ export interface IAudioSource3dComponent<
   /** See {@link AudioPanningModel} - readable/writable at runtime. */
   panningModel: AudioPanningModel;
 
+  /**
+   * Distance from the listener, in meters, up to which the source plays at full volume; the
+   * attenuation `distanceModel` describes starts beyond it. Default `1` in `packages/audio`.
+   */
   refDistance: number;
+  /**
+   * Distance, in meters, at which the `'linear'` model reaches its lowest gain (`1 - rolloffFactor`)
+   * and stays there. The `'inverse'` and `'exponential'` models ignore it and keep falling off.
+   * Default `10000` in `packages/audio`.
+   */
   maxDistance: number;
+  /**
+   * How fast the gain falls off beyond `refDistance` - the Web Audio `PannerNode.rolloffFactor`,
+   * whose exact effect depends on `distanceModel`. Default `1` in `packages/audio`.
+   */
   rolloffFactor: number;
+  /** The curve the gain follows with distance, see {@link AudioDistanceModel}. Defaults to `'linear'`. */
   distanceModel: AudioDistanceModel;
 
   /**
@@ -51,6 +65,11 @@ export interface IAudioSource3dComponent<
    * rotation, or riding an upright entity, aims horizontally the way that entity faces.
    */
   coneInnerAngle: number;
+  /**
+   * Outer angle of the emission cone, in degrees: beyond it the source plays at `coneOuterGain`
+   * (see `coneInnerAngle`). `360` (the default) means no cone.
+   */
   coneOuterAngle: number;
+  /** Gain outside `coneOuterAngle`, `0` (silent) to `1`. Default `0`. */
   coneOuterGain: number;
 }

@@ -61,6 +61,10 @@ export class AmmoWorldComponent implements IPhysicsWorld3dComponent<AmmoPhysicsT
     return this._factory;
   }
 
+  /**
+   * Emits at the end of every `simulate()` call, after the step and the collision events (also for a
+   * call with a zero `delta`, which steps nothing). Completes on `dispose()`.
+   */
   public readonly afterTick$: Subject<void> = new Subject<void>();
   public readonly added$: Subject<AmmoRigidBodyComponent | AmmoTriggerComponent> = new Subject();
   public readonly removed$: Subject<AmmoRigidBodyComponent | AmmoTriggerComponent> = new Subject();
@@ -84,10 +88,12 @@ export class AmmoWorldComponent implements IPhysicsWorld3dComponent<AmmoPhysicsT
    */
   public readonly raycastVehicles: Set<AmmoRaycastVehicleComponent> = new Set();
 
+  /** Adds `body` to `kinematicVelBodies`; called by `AmmoRigidBodyComponent.addToWorld`. */
   registerKinematicVelBody(body: AmmoRigidBodyComponent): void {
     this.kinematicVelBodies.add(body);
   }
 
+  /** Removes `body` from `kinematicVelBodies`; called by `AmmoRigidBodyComponent.removeFromWorld`. */
   unregisterKinematicVelBody(body: AmmoRigidBodyComponent): void {
     this.kinematicVelBodies.delete(body);
   }
@@ -197,6 +203,10 @@ export class AmmoWorldComponent implements IPhysicsWorld3dComponent<AmmoPhysicsT
    */
   public enableCollisionEvents = true;
 
+  /**
+   * The underlying Bullet `btDiscreteDynamicsWorld`; `undefined` until `init()` has resolved and
+   * after `dispose()`.
+   */
   public get dynamicAmmoWorld(): Ammo.btDiscreteDynamicsWorld | undefined {
     return this._dynamicAmmoWorld;
   }

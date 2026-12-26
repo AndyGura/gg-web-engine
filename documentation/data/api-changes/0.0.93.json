@@ -1,0 +1,1102 @@
+{
+ "version": "0.0.93",
+ "previous": "0.0.92",
+ "added": [
+  {
+   "key": "core:Gg3dWorld.addGroundProjectedSky",
+   "pkg": "core",
+   "name": "Gg3dWorld.addGroundProjectedSky",
+   "kind": "method",
+   "member": true,
+   "from": "Gg3dWorld"
+  },
+  {
+   "key": "core:Gg3dWorld.addReflectionProbe",
+   "pkg": "core",
+   "name": "Gg3dWorld.addReflectionProbe",
+   "kind": "method",
+   "member": true,
+   "from": "Gg3dWorld"
+  },
+  {
+   "key": "core:Gg3dWorld.addSprite",
+   "pkg": "core",
+   "name": "Gg3dWorld.addSprite",
+   "kind": "method",
+   "member": true,
+   "from": "Gg3dWorld"
+  },
+  {
+   "key": "core:Gg3dWorld.addSpriteBatch",
+   "pkg": "core",
+   "name": "Gg3dWorld.addSpriteBatch",
+   "kind": "method",
+   "member": true,
+   "from": "Gg3dWorld"
+  },
+  {
+   "key": "core:GgDebuggerUI.perfStatsHierarchy",
+   "pkg": "core",
+   "name": "GgDebuggerUI.perfStatsHierarchy",
+   "kind": "property",
+   "member": true,
+   "from": "GgDebuggerUI"
+  },
+  {
+   "key": "core:GroundProjectedSky3dEntity",
+   "pkg": "core",
+   "name": "GroundProjectedSky3dEntity",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:IDisplayObject3dComponentFactory.createGroundProjectedSky",
+   "pkg": "core",
+   "name": "IDisplayObject3dComponentFactory.createGroundProjectedSky",
+   "kind": "method",
+   "member": true,
+   "from": "IDisplayObject3dComponentFactory"
+  },
+  {
+   "key": "core:IDisplayObject3dComponentFactory.createReflectionProbe",
+   "pkg": "core",
+   "name": "IDisplayObject3dComponentFactory.createReflectionProbe",
+   "kind": "method",
+   "member": true,
+   "from": "IDisplayObject3dComponentFactory"
+  },
+  {
+   "key": "core:IDisplayObject3dComponentFactory.createSprite",
+   "pkg": "core",
+   "name": "IDisplayObject3dComponentFactory.createSprite",
+   "kind": "method",
+   "member": true,
+   "from": "IDisplayObject3dComponentFactory"
+  },
+  {
+   "key": "core:IDisplayObject3dComponentFactory.createSpriteBatch",
+   "pkg": "core",
+   "name": "IDisplayObject3dComponentFactory.createSpriteBatch",
+   "kind": "method",
+   "member": true,
+   "from": "IDisplayObject3dComponentFactory"
+  },
+  {
+   "key": "core:IRendererEntity.redrawWhenPaused",
+   "pkg": "core",
+   "name": "IRendererEntity.redrawWhenPaused",
+   "kind": "accessor",
+   "member": true,
+   "from": "IRendererEntity"
+  },
+  {
+   "key": "core:IRendererEntity.redrawIfPaused",
+   "pkg": "core",
+   "name": "IRendererEntity.redrawIfPaused",
+   "kind": "method",
+   "member": true,
+   "from": "IRendererEntity"
+  },
+  {
+   "key": "core:Ln2",
+   "pkg": "core",
+   "name": "Ln2",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:Ln3",
+   "pkg": "core",
+   "name": "Ln3",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:ParticleSystem2dEntity.offset",
+   "pkg": "core",
+   "name": "ParticleSystem2dEntity.offset",
+   "kind": "accessor",
+   "member": true,
+   "from": "ParticleSystem2dEntity"
+  },
+  {
+   "key": "core:ParticleSystem3dEntity.offset",
+   "pkg": "core",
+   "name": "ParticleSystem3dEntity.offset",
+   "kind": "accessor",
+   "member": true,
+   "from": "ParticleSystem3dEntity"
+  },
+  {
+   "key": "core:PerformanceMeterEntity.paused",
+   "pkg": "core",
+   "name": "PerformanceMeterEntity.paused",
+   "kind": "property",
+   "member": true,
+   "from": "PerformanceMeterEntity"
+  },
+  {
+   "key": "core:PerformanceMeterEntity.hierarchy",
+   "pkg": "core",
+   "name": "PerformanceMeterEntity.hierarchy",
+   "kind": "accessor",
+   "member": true,
+   "from": "PerformanceMeterEntity"
+  },
+  {
+   "key": "core:ReflectionProbe3dEntity",
+   "pkg": "core",
+   "name": "ReflectionProbe3dEntity",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:Renderer2dEntity.redrawWhenPaused",
+   "pkg": "core",
+   "name": "Renderer2dEntity.redrawWhenPaused",
+   "kind": "accessor",
+   "member": true,
+   "from": "IRendererEntity"
+  },
+  {
+   "key": "core:Renderer2dEntity.redrawIfPaused",
+   "pkg": "core",
+   "name": "Renderer2dEntity.redrawIfPaused",
+   "kind": "method",
+   "member": true,
+   "from": "IRendererEntity"
+  },
+  {
+   "key": "core:Renderer3dEntity.redrawWhenPaused",
+   "pkg": "core",
+   "name": "Renderer3dEntity.redrawWhenPaused",
+   "kind": "accessor",
+   "member": true,
+   "from": "IRendererEntity"
+  },
+  {
+   "key": "core:Renderer3dEntity.redrawIfPaused",
+   "pkg": "core",
+   "name": "Renderer3dEntity.redrawIfPaused",
+   "kind": "method",
+   "member": true,
+   "from": "IRendererEntity"
+  },
+  {
+   "key": "core:Sprite3dEntity",
+   "pkg": "core",
+   "name": "Sprite3dEntity",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:SpriteBatch3dEntity",
+   "pkg": "core",
+   "name": "SpriteBatch3dEntity",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:IGroundProjectedSky3dComponent",
+   "pkg": "core",
+   "name": "IGroundProjectedSky3dComponent",
+   "kind": "interface",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:IReflectionProbe3dComponent",
+   "pkg": "core",
+   "name": "IReflectionProbe3dComponent",
+   "kind": "interface",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:ISprite3dComponent",
+   "pkg": "core",
+   "name": "ISprite3dComponent",
+   "kind": "interface",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:ISpriteBatch3dComponent",
+   "pkg": "core",
+   "name": "ISpriteBatch3dComponent",
+   "kind": "interface",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:GgLine",
+   "pkg": "core",
+   "name": "GgLine",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:GroundProjectedSky3dOptions",
+   "pkg": "core",
+   "name": "GroundProjectedSky3dOptions",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:GroundProjectedSky3DSettings",
+   "pkg": "core",
+   "name": "GroundProjectedSky3DSettings",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:Line2",
+   "pkg": "core",
+   "name": "Line2",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:Line3",
+   "pkg": "core",
+   "name": "Line3",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:PerformanceReport",
+   "pkg": "core",
+   "name": "PerformanceReport",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:PerformanceReportEntry",
+   "pkg": "core",
+   "name": "PerformanceReportEntry",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:ReflectionProbe3dOptions",
+   "pkg": "core",
+   "name": "ReflectionProbe3dOptions",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:ReflectionProbe3dPlacement",
+   "pkg": "core",
+   "name": "ReflectionProbe3dPlacement",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:RendererOptions.redrawWhenPaused",
+   "pkg": "core",
+   "name": "RendererOptions.redrawWhenPaused",
+   "kind": "property",
+   "member": true,
+   "from": "RendererOptions"
+  },
+  {
+   "key": "core:Sprite3dOptions",
+   "pkg": "core",
+   "name": "Sprite3dOptions",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:Sprite3dPlacement",
+   "pkg": "core",
+   "name": "Sprite3dPlacement",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:Sprite3DSettings",
+   "pkg": "core",
+   "name": "Sprite3DSettings",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:SpriteBatch3dOptions",
+   "pkg": "core",
+   "name": "SpriteBatch3dOptions",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:SpriteBatchBuffers",
+   "pkg": "core",
+   "name": "SpriteBatchBuffers",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:SpriteBatchDrawHook",
+   "pkg": "core",
+   "name": "SpriteBatchDrawHook",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:SpriteBatchItem",
+   "pkg": "core",
+   "name": "SpriteBatchItem",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:SpriteDrawHook",
+   "pkg": "core",
+   "name": "SpriteDrawHook",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:SpriteDrawOverride",
+   "pkg": "core",
+   "name": "SpriteDrawOverride",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:SpriteDrawView",
+   "pkg": "core",
+   "name": "SpriteDrawView",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:SpriteMaterial3dOptions",
+   "pkg": "core",
+   "name": "SpriteMaterial3dOptions",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:SpriteRegion",
+   "pkg": "core",
+   "name": "SpriteRegion",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:SpriteView",
+   "pkg": "core",
+   "name": "SpriteView",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:VisualTypeDocRepo3D.groundProjectedSky",
+   "pkg": "core",
+   "name": "VisualTypeDocRepo3D.groundProjectedSky",
+   "kind": "property",
+   "member": true,
+   "from": "VisualTypeDocRepo3D"
+  },
+  {
+   "key": "core:VisualTypeDocRepo3D.reflectionProbe",
+   "pkg": "core",
+   "name": "VisualTypeDocRepo3D.reflectionProbe",
+   "kind": "property",
+   "member": true,
+   "from": "VisualTypeDocRepo3D"
+  },
+  {
+   "key": "core:VisualTypeDocRepo3D.sprite",
+   "pkg": "core",
+   "name": "VisualTypeDocRepo3D.sprite",
+   "kind": "property",
+   "member": true,
+   "from": "VisualTypeDocRepo3D"
+  },
+  {
+   "key": "core:VisualTypeDocRepo3D.spriteBatch",
+   "pkg": "core",
+   "name": "VisualTypeDocRepo3D.spriteBatch",
+   "kind": "property",
+   "member": true,
+   "from": "VisualTypeDocRepo3D"
+  },
+  {
+   "key": "core:DEFAULT_GROUND_PROJECTED_SKY_RADIUS",
+   "pkg": "core",
+   "name": "DEFAULT_GROUND_PROJECTED_SKY_RADIUS",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:DEFAULT_GROUND_PROJECTED_SKY_RESOLUTION",
+   "pkg": "core",
+   "name": "DEFAULT_GROUND_PROJECTED_SKY_RESOLUTION",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:GROUND_PROJECTED_SKY_MIN_RADIUS_PER_HEIGHT",
+   "pkg": "core",
+   "name": "GROUND_PROJECTED_SKY_MIN_RADIUS_PER_HEIGHT",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:REFLECTION_PROBE_DEFAULTS",
+   "pkg": "core",
+   "name": "REFLECTION_PROBE_DEFAULTS",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:assertGroundProjectedSkyShape",
+   "pkg": "core",
+   "name": "assertGroundProjectedSkyShape",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:assertGroundProjectedSkySize",
+   "pkg": "core",
+   "name": "assertGroundProjectedSkySize",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:assertReflectionProbeFacesPerFrame",
+   "pkg": "core",
+   "name": "assertReflectionProbeFacesPerFrame",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:assertReflectionProbeIntensity",
+   "pkg": "core",
+   "name": "assertReflectionProbeIntensity",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:assertReflectionProbeRange",
+   "pkg": "core",
+   "name": "assertReflectionProbeRange",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:createSpriteBatchBuffers",
+   "pkg": "core",
+   "name": "createSpriteBatchBuffers",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:proceduralSkyColor",
+   "pkg": "core",
+   "name": "proceduralSkyColor",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:resolveGroundProjectedSky3dOptions",
+   "pkg": "core",
+   "name": "resolveGroundProjectedSky3dOptions",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:resolveReflectionProbe3dOptions",
+   "pkg": "core",
+   "name": "resolveReflectionProbe3dOptions",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:writeBatchSprite",
+   "pkg": "core",
+   "name": "writeBatchSprite",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:writeTintRgba",
+   "pkg": "core",
+   "name": "writeTintRgba",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "three:ThreeFactory.createGroundProjectedSky",
+   "pkg": "three",
+   "name": "ThreeFactory.createGroundProjectedSky",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeFactory"
+  },
+  {
+   "key": "three:ThreeFactory.createReflectionProbe",
+   "pkg": "three",
+   "name": "ThreeFactory.createReflectionProbe",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeFactory"
+  },
+  {
+   "key": "three:ThreeFactory.createSprite",
+   "pkg": "three",
+   "name": "ThreeFactory.createSprite",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeFactory"
+  },
+  {
+   "key": "three:ThreeFactory.createSpriteBatch",
+   "pkg": "three",
+   "name": "ThreeFactory.createSpriteBatch",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeFactory"
+  },
+  {
+   "key": "three:ThreeGroundProjectedSkyComponent",
+   "pkg": "three",
+   "name": "ThreeGroundProjectedSkyComponent",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.buffers",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.buffers",
+   "kind": "property",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.cameraDirection",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.cameraDirection",
+   "kind": "property",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.cameraPosition",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.cameraPosition",
+   "kind": "property",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.dirty",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.dirty",
+   "kind": "property",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.viewUnitScale",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.viewUnitScale",
+   "kind": "property",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.sortEnabled",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.sortEnabled",
+   "kind": "accessor",
+   "member": true,
+   "from": "ThreeParticleSystemComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.beforeUpload",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.beforeUpload",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent"
+  },
+  {
+   "key": "three:ThreeReflectionProbeComponent",
+   "pkg": "three",
+   "name": "ThreeReflectionProbeComponent",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "three:ThreeSpriteBatchComponent",
+   "pkg": "three",
+   "name": "ThreeSpriteBatchComponent",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "three:ThreeSpriteComponent",
+   "pkg": "three",
+   "name": "ThreeSpriteComponent",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "three:ThreeSpriteInstancesComponent",
+   "pkg": "three",
+   "name": "ThreeSpriteInstancesComponent",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "three:ThreeSpriteView",
+   "pkg": "three",
+   "name": "ThreeSpriteView",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "three:ThreeSpriteInstanceBuffers",
+   "pkg": "three",
+   "name": "ThreeSpriteInstanceBuffers",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "three:ThreeSpriteMaterialOptions",
+   "pkg": "three",
+   "name": "ThreeSpriteMaterialOptions",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "three:ThreeVisualTypeDocRepo.groundProjectedSky",
+   "pkg": "three",
+   "name": "ThreeVisualTypeDocRepo.groundProjectedSky",
+   "kind": "property",
+   "member": true,
+   "from": "ThreeVisualTypeDocRepo"
+  },
+  {
+   "key": "three:ThreeVisualTypeDocRepo.reflectionProbe",
+   "pkg": "three",
+   "name": "ThreeVisualTypeDocRepo.reflectionProbe",
+   "kind": "property",
+   "member": true,
+   "from": "ThreeVisualTypeDocRepo"
+  },
+  {
+   "key": "three:ThreeVisualTypeDocRepo.sprite",
+   "pkg": "three",
+   "name": "ThreeVisualTypeDocRepo.sprite",
+   "kind": "property",
+   "member": true,
+   "from": "ThreeVisualTypeDocRepo"
+  },
+  {
+   "key": "three:ThreeVisualTypeDocRepo.spriteBatch",
+   "pkg": "three",
+   "name": "ThreeVisualTypeDocRepo.spriteBatch",
+   "kind": "property",
+   "member": true,
+   "from": "ThreeVisualTypeDocRepo"
+  },
+  {
+   "key": "three:createGroundProjectedSkyGeometry",
+   "pkg": "three",
+   "name": "createGroundProjectedSkyGeometry",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "three:createSpriteQuadGeometry",
+   "pkg": "three",
+   "name": "createSpriteQuadGeometry",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "three:createThreeSpriteMaterial",
+   "pkg": "three",
+   "name": "createThreeSpriteMaterial",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "three:setSpriteDrawUniforms",
+   "pkg": "three",
+   "name": "setSpriteDrawUniforms",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "three:setSpriteMaterialTexture",
+   "pkg": "three",
+   "name": "setSpriteMaterialTexture",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  }
+ ],
+ "removed": [],
+ "changed": [
+  {
+   "key": "core:PerformanceMeterEntity.constructor",
+   "pkg": "core",
+   "name": "PerformanceMeterEntity.constructor",
+   "kind": "constructor",
+   "member": true,
+   "from": "PerformanceMeterEntity"
+  },
+  {
+   "key": "core:PerformanceMeterEntity.avgReport",
+   "pkg": "core",
+   "name": "PerformanceMeterEntity.avgReport",
+   "kind": "accessor",
+   "member": true,
+   "from": "PerformanceMeterEntity"
+  },
+  {
+   "key": "core:PerformanceMeterEntity.peakReport",
+   "pkg": "core",
+   "name": "PerformanceMeterEntity.peakReport",
+   "kind": "accessor",
+   "member": true,
+   "from": "PerformanceMeterEntity"
+  },
+  {
+   "key": "core:GgConsoleHost.createPerformanceMeter",
+   "pkg": "core",
+   "name": "GgConsoleHost.createPerformanceMeter",
+   "kind": "property",
+   "member": true,
+   "from": "GgConsoleHost"
+  },
+  {
+   "key": "core:VERSION",
+   "pkg": "core",
+   "name": "VERSION",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  }
+ ],
+ "moved": [
+  {
+   "key": "three:ThreeParticleSystemComponent.capacity",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.capacity",
+   "kind": "property",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeParticleSystemComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.entity",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.entity",
+   "kind": "property",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeDisplayObjectComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.materialOptions",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.materialOptions",
+   "kind": "property",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeDisplayObjectComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.nativeGeometry",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.nativeGeometry",
+   "kind": "property",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeParticleSystemComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.nativeMaterial",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.nativeMaterial",
+   "kind": "property",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeParticleSystemComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.nativeMesh",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.nativeMesh",
+   "kind": "property",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeParticleSystemComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.resourceOwnership",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.resourceOwnership",
+   "kind": "property",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeDisplayObjectComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.castShadow",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.castShadow",
+   "kind": "accessor",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeParticleSystemComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.name",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.name",
+   "kind": "accessor",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeDisplayObjectComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.position",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.position",
+   "kind": "accessor",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeDisplayObjectComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.receiveShadow",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.receiveShadow",
+   "kind": "accessor",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeParticleSystemComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.rotation",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.rotation",
+   "kind": "accessor",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeDisplayObjectComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.scale",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.scale",
+   "kind": "accessor",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeDisplayObjectComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.visible",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.visible",
+   "kind": "accessor",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeDisplayObjectComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.addChild",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.addChild",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeDisplayObjectComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.addToWorld",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.addToWorld",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeParticleSystemComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.disableRenderLayer",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.disableRenderLayer",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeDisplayObjectComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.dispose",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.dispose",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeParticleSystemComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.enableRenderLayer",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.enableRenderLayer",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeDisplayObjectComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.getBoundings",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.getBoundings",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeDisplayObjectComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.getLocalBoundings",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.getLocalBoundings",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeDisplayObjectComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.isEmpty",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.isEmpty",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeDisplayObjectComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.isRenderLayerEnabled",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.isRenderLayerEnabled",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeDisplayObjectComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.makeUnique",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.makeUnique",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeParticleSystemComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.popChild",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.popChild",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeParticleSystemComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.removeChild",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.removeChild",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeDisplayObjectComponent"
+  },
+  {
+   "key": "three:ThreeParticleSystemComponent.removeFromWorld",
+   "pkg": "three",
+   "name": "ThreeParticleSystemComponent.removeFromWorld",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeSpriteInstancesComponent",
+   "previous": "ThreeParticleSystemComponent"
+  }
+ ],
+ "counts": {
+  "added": 99,
+  "removed": 0,
+  "changed": 6,
+  "moved": 27,
+  "newSymbols": 60,
+  "newMembers": 39
+ }
+}

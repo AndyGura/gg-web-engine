@@ -3,9 +3,18 @@ import { PhysicsTypeDocRepo3D } from '../../gg-3d-world';
 import { Subject } from 'rxjs';
 import { Frame3d } from '../../models/frame-3d';
 
+/**
+ * A 3D physics world: the native simulation one physics adapter (`packages/ammo`,
+ * `packages/rapier3d`) wraps, passed to `Gg3dWorld` as `physicsWorld`. Z-up, measured in meters,
+ * kilograms and seconds; default gravity `{x: 0, y: 0, z: -9.82}`.
+ */
 export interface IPhysicsWorld3dComponent<
   PTypeDoc extends PhysicsTypeDocRepo3D = PhysicsTypeDocRepo3D,
 > extends IPhysicsWorldComponent<Point3, Point4, PTypeDoc> {
+  /**
+   * Builds this world's rigid bodies from a GG `.glb`/`.meta` pair (`IPhysicsBody3dComponentLoader
+   * .loadFromGgGlb`); called by `Gg3dLoader.loadGgGlb`.
+   */
   readonly loader: PTypeDoc['loader'];
 
   /** event emitter, emits newly added physics components */

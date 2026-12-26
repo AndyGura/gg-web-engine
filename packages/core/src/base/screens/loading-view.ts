@@ -5,11 +5,22 @@ import { LoadProgress } from '../assets/load-progress';
  * top of everything it covers; `setProgress` is called with whatever the load reports.
  */
 export interface LoadingView {
+  /**
+   * The view's root element, added to the page by whoever shows the view. It should fill its
+   * parent (the default view is `position: absolute; inset: 0`).
+   */
   readonly element: HTMLElement;
+  /** Shows how far the load has come; called with every progress report of the load. */
   setProgress(progress: LoadProgress): void;
+  /**
+   * Removes `element` from the page and releases what the view holds (animations, timers). Called
+   * once, when the view is no longer shown; the view is not used afterwards. `ScreenManager` relies
+   * on it to take the view off the page.
+   */
   dispose(): void;
 }
 
+/** Options of `DefaultLoadingView`. */
 export type DefaultLoadingViewOptions = {
   /** The word under the cube. `'Loading'` by default. */
   label?: string;

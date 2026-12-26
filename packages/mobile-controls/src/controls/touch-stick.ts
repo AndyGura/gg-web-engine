@@ -2,6 +2,7 @@ import { Pnt2 } from '@gg-web-engine/core';
 import { TouchControlOptions } from './touch-control';
 import { TouchAxisControl } from './touch-axis-control';
 
+/** Options of {@link TouchStick}. */
 export type TouchStickOptions = TouchControlOptions & {
   /**
    * `'fixed'` (default): the stick stays where it is placed. `'floating'`: the control is a touch
@@ -24,8 +25,14 @@ export type TouchStickOptions = TouchControlOptions & {
  * An on-screen analog stick.
  */
 export class TouchStick extends TouchAxisControl {
+  /** Whether the stick stays where placed (`'fixed'`) or appears under the finger (`'floating'`). */
   public readonly mode: 'fixed' | 'floating';
+  /** Which axes the stick moves along; the other axis of its value stays 0. */
   public readonly axes: 'both' | 'x' | 'y';
+  /**
+   * The fraction of the travel around the center that reads as zero; beyond it the value is rescaled
+   * to start from 0.
+   */
   public readonly deadzone: number;
 
   private readonly base: HTMLElement;

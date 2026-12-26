@@ -3,11 +3,15 @@ import { IClock } from './i-clock';
 const now = typeof performance === 'undefined' ? () => Date.now() : () => performance.now();
 
 /**
- * A singleton class, providing ability to track time, fire ticks, provide time elapsed + tick delta.
- * Starts as soon as accessed and counts time from 01/01/1970
+ * The root clock: a singleton ticking once per `requestAnimationFrame` for as long as the page
+ * runs. It is created, and starts ticking, the first time {@link GgGlobalClock.instance} is read.
+ * Its time is `performance.now()` (milliseconds since the page's time origin), or `Date.now()`
+ * where `performance` doesn't exist. It never pauses: every world clock is a `PausableClock`
+ * child of it.
  */
 export class GgGlobalClock extends IClock {
   private static _instance: GgGlobalClock;
+  /** The global clock, created (and started) on first access. */
   public static get instance(): GgGlobalClock {
     if (!GgGlobalClock._instance) {
       GgGlobalClock._instance = new GgGlobalClock();
@@ -15,6 +19,7 @@ export class GgGlobalClock extends IClock {
     return GgGlobalClock._instance;
   }
 
+  /** Current time in milliseconds: `performance.now()`, or `Date.now()` without `performance`. */
   public get elapsedTime(): number {
     return now();
   }
@@ -32,6 +37,10 @@ export class GgGlobalClock extends IClock {
     requestAnimationFrame(tick);
   }
 
+  /**
+   * Always throws: the global clock lives as long as the page.
+   * @throws Error on every call
+   */
   dispose() {
     throw new Error('Cannot dispose global clock');
   }

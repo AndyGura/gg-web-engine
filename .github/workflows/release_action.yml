@@ -42,15 +42,6 @@ jobs:
           chmod +x ./etc/roll_changelog.sh
           ./etc/roll_changelog.sh ${{ env.version }}
 
-      - name: Setup python
-        if: env.PRE_RELEASE == 'true'
-        uses: getsentry/action-setup-venv@v2.1.1
-        with:
-          python-version: 3.10.7
-          cache-dependency-path: ./documentation/requirements.txt
-          install-cmd: pip install -r ./documentation/requirements.txt
-          venv-dir: ./documentation/.venv
-
       - name: Set up Node.js
         if: env.PRE_RELEASE == 'true'
         uses: actions/setup-node@v6
@@ -82,11 +73,13 @@ jobs:
         if: env.PRE_RELEASE == 'true'
         run: npm run bundle-sizes -- --write
 
+      # Builds the docs site into documentation/site and records this release in documentation/data
+      # (API snapshot, the API changes it made, a coverage row); the next step commits data/.
       - name: Update docs
         if: env.PRE_RELEASE == 'true'
         run: |
-          npm i
-          npm run generate
+          npm ci
+          npm run generate -- --release ${{ env.version }}
         working-directory: ./documentation
 
       - name: Update version in git
@@ -96,15 +89,24 @@ jobs:
           commit_message: '${{ env.version }} release'
           tagging_message: ${{ env.version }}
 
+      # The docs deploy replaces the whole site, so pages of symbols that no longer exist disappear.
+      # The Blender extensions repository (blender-extensions/, published by the steps below) is
+      # the one thing on gh-pages the docs build doesn't produce: copy it into the site first.
+      - name: Carry the Blender extensions repository over into the docs site
+        if: env.PRE_RELEASE == 'true'
+        run: |
+          git clone --depth 1 --branch gh-pages "https://github.com/${{ github.repository }}.git" /tmp/gh-pages-checkout 2>/dev/null || true
+          if [ -d /tmp/gh-pages-checkout/blender-extensions ]; then
+            cp -r /tmp/gh-pages-checkout/blender-extensions ./documentation/site/blender-extensions
+          fi
+
       - name: Deploy to GitHub Pages
         if: env.PRE_RELEASE == 'true'
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./documentation/site
-          # Preserve blender-extensions/ (published by the steps below, in the same job)
-          # instead of wiping it out.
-          keep_files: true
+          keep_files: false
 
       # The Blender add-on (blender-addon/) rides along on every engine release rather than
       # needing its own separate tag - it keeps its own version number in

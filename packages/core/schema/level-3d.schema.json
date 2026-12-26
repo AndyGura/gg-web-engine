@@ -301,17 +301,20 @@
                     "type": "object",
                     "properties": {
                       "bodyType": {
-                        "$ref": "#/$defs/BodyType"
+                        "$ref": "#/$defs/BodyType",
+                        "description": "How the body moves; see `BodyType`. When left out, adapters make a body with a non-zero `mass` dynamic and one without static."
                       },
                       "mass": {
                         "type": "number",
                         "description": "Total mass of a dynamic body. In 3D the body's centre of mass is its origin, whatever its shape (a `COMPOUND`'s parts don't move it), so where a model's origin sits is where its weight is - low between the wheels for a car chassis. How rotational inertia follows from the shape is up to each physics adapter."
                       },
                       "restitution": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Bounciness of the surface: 0 absorbs an impact, 1 bounces back with no energy loss."
                       },
                       "friction": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Sliding friction coefficient of the surface; 0 is frictionless."
                       },
                       "ownCollisionGroups": {
                         "anyOf": [
@@ -325,7 +328,8 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "interactWithCollisionGroups": {
                         "anyOf": [
@@ -339,10 +343,12 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "ccd": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "Continuous collision detection: sweeps a fast dynamic body's motion over each step so it can't pass through thin geometry. Costs performance; only meaningful for a dynamic body. An adapter without CCD (matter-js) warns once and ignores it."
                       },
                       "canSleep": {
                         "type": "boolean",
@@ -430,17 +436,20 @@
                     "type": "object",
                     "properties": {
                       "bodyType": {
-                        "$ref": "#/$defs/BodyType"
+                        "$ref": "#/$defs/BodyType",
+                        "description": "How the body moves; see `BodyType`. When left out, adapters make a body with a non-zero `mass` dynamic and one without static."
                       },
                       "mass": {
                         "type": "number",
                         "description": "Total mass of a dynamic body. In 3D the body's centre of mass is its origin, whatever its shape (a `COMPOUND`'s parts don't move it), so where a model's origin sits is where its weight is - low between the wheels for a car chassis. How rotational inertia follows from the shape is up to each physics adapter."
                       },
                       "restitution": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Bounciness of the surface: 0 absorbs an impact, 1 bounces back with no energy loss."
                       },
                       "friction": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Sliding friction coefficient of the surface; 0 is frictionless."
                       },
                       "ownCollisionGroups": {
                         "anyOf": [
@@ -454,7 +463,8 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "interactWithCollisionGroups": {
                         "anyOf": [
@@ -468,10 +478,12 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "ccd": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "Continuous collision detection: sweeps a fast dynamic body's motion over each step so it can't pass through thin geometry. Costs performance; only meaningful for a dynamic body. An adapter without CCD (matter-js) warns once and ignores it."
                       },
                       "canSleep": {
                         "type": "boolean",
@@ -562,17 +574,20 @@
                     "type": "object",
                     "properties": {
                       "bodyType": {
-                        "$ref": "#/$defs/BodyType"
+                        "$ref": "#/$defs/BodyType",
+                        "description": "How the body moves; see `BodyType`. When left out, adapters make a body with a non-zero `mass` dynamic and one without static."
                       },
                       "mass": {
                         "type": "number",
                         "description": "Total mass of a dynamic body. In 3D the body's centre of mass is its origin, whatever its shape (a `COMPOUND`'s parts don't move it), so where a model's origin sits is where its weight is - low between the wheels for a car chassis. How rotational inertia follows from the shape is up to each physics adapter."
                       },
                       "restitution": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Bounciness of the surface: 0 absorbs an impact, 1 bounces back with no energy loss."
                       },
                       "friction": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Sliding friction coefficient of the surface; 0 is frictionless."
                       },
                       "ownCollisionGroups": {
                         "anyOf": [
@@ -586,7 +601,8 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "interactWithCollisionGroups": {
                         "anyOf": [
@@ -600,10 +616,12 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "ccd": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "Continuous collision detection: sweeps a fast dynamic body's motion over each step so it can't pass through thin geometry. Costs performance; only meaningful for a dynamic body. An adapter without CCD (matter-js) warns once and ignores it."
                       },
                       "canSleep": {
                         "type": "boolean",
@@ -698,17 +716,20 @@
                     "type": "object",
                     "properties": {
                       "bodyType": {
-                        "$ref": "#/$defs/BodyType"
+                        "$ref": "#/$defs/BodyType",
+                        "description": "How the body moves; see `BodyType`. When left out, adapters make a body with a non-zero `mass` dynamic and one without static."
                       },
                       "mass": {
                         "type": "number",
                         "description": "Total mass of a dynamic body. In 3D the body's centre of mass is its origin, whatever its shape (a `COMPOUND`'s parts don't move it), so where a model's origin sits is where its weight is - low between the wheels for a car chassis. How rotational inertia follows from the shape is up to each physics adapter."
                       },
                       "restitution": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Bounciness of the surface: 0 absorbs an impact, 1 bounces back with no energy loss."
                       },
                       "friction": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Sliding friction coefficient of the surface; 0 is frictionless."
                       },
                       "ownCollisionGroups": {
                         "anyOf": [
@@ -722,7 +743,8 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "interactWithCollisionGroups": {
                         "anyOf": [
@@ -736,10 +758,12 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "ccd": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "Continuous collision detection: sweeps a fast dynamic body's motion over each step so it can't pass through thin geometry. Costs performance; only meaningful for a dynamic body. An adapter without CCD (matter-js) warns once and ignores it."
                       },
                       "canSleep": {
                         "type": "boolean",
@@ -836,17 +860,20 @@
                         "type": "object",
                         "properties": {
                           "bodyType": {
-                            "$ref": "#/$defs/BodyType"
+                            "$ref": "#/$defs/BodyType",
+                            "description": "How the body moves; see `BodyType`. When left out, adapters make a body with a non-zero `mass` dynamic and one without static."
                           },
                           "mass": {
                             "type": "number",
                             "description": "Total mass of a dynamic body. In 3D the body's centre of mass is its origin, whatever its shape (a `COMPOUND`'s parts don't move it), so where a model's origin sits is where its weight is - low between the wheels for a car chassis. How rotational inertia follows from the shape is up to each physics adapter."
                           },
                           "restitution": {
-                            "type": "number"
+                            "type": "number",
+                            "description": "Bounciness of the surface: 0 absorbs an impact, 1 bounces back with no energy loss."
                           },
                           "friction": {
-                            "type": "number"
+                            "type": "number",
+                            "description": "Sliding friction coefficient of the surface; 0 is frictionless."
                           },
                           "ownCollisionGroups": {
                             "anyOf": [
@@ -860,7 +887,8 @@
                                 "type": "string",
                                 "const": "all"
                               }
-                            ]
+                            ],
+                            "description": "Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                           },
                           "interactWithCollisionGroups": {
                             "anyOf": [
@@ -874,10 +902,12 @@
                                 "type": "string",
                                 "const": "all"
                               }
-                            ]
+                            ],
+                            "description": "Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                           },
                           "ccd": {
-                            "type": "boolean"
+                            "type": "boolean",
+                            "description": "Continuous collision detection: sweeps a fast dynamic body's motion over each step so it can't pass through thin geometry. Costs performance; only meaningful for a dynamic body. An adapter without CCD (matter-js) warns once and ignores it."
                           },
                           "canSleep": {
                             "type": "boolean",
@@ -924,17 +954,20 @@
                         "type": "object",
                         "properties": {
                           "bodyType": {
-                            "$ref": "#/$defs/BodyType"
+                            "$ref": "#/$defs/BodyType",
+                            "description": "How the body moves; see `BodyType`. When left out, adapters make a body with a non-zero `mass` dynamic and one without static."
                           },
                           "mass": {
                             "type": "number",
                             "description": "Total mass of a dynamic body. In 3D the body's centre of mass is its origin, whatever its shape (a `COMPOUND`'s parts don't move it), so where a model's origin sits is where its weight is - low between the wheels for a car chassis. How rotational inertia follows from the shape is up to each physics adapter."
                           },
                           "restitution": {
-                            "type": "number"
+                            "type": "number",
+                            "description": "Bounciness of the surface: 0 absorbs an impact, 1 bounces back with no energy loss."
                           },
                           "friction": {
-                            "type": "number"
+                            "type": "number",
+                            "description": "Sliding friction coefficient of the surface; 0 is frictionless."
                           },
                           "ownCollisionGroups": {
                             "anyOf": [
@@ -948,7 +981,8 @@
                                 "type": "string",
                                 "const": "all"
                               }
-                            ]
+                            ],
+                            "description": "Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                           },
                           "interactWithCollisionGroups": {
                             "anyOf": [
@@ -962,10 +996,12 @@
                                 "type": "string",
                                 "const": "all"
                               }
-                            ]
+                            ],
+                            "description": "Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                           },
                           "ccd": {
-                            "type": "boolean"
+                            "type": "boolean",
+                            "description": "Continuous collision detection: sweeps a fast dynamic body's motion over each step so it can't pass through thin geometry. Costs performance; only meaningful for a dynamic body. An adapter without CCD (matter-js) warns once and ignores it."
                           },
                           "canSleep": {
                             "type": "boolean",
@@ -1064,17 +1100,20 @@
                     "type": "object",
                     "properties": {
                       "bodyType": {
-                        "$ref": "#/$defs/BodyType"
+                        "$ref": "#/$defs/BodyType",
+                        "description": "How the body moves; see `BodyType`. When left out, adapters make a body with a non-zero `mass` dynamic and one without static."
                       },
                       "mass": {
                         "type": "number",
                         "description": "Total mass of a dynamic body. In 3D the body's centre of mass is its origin, whatever its shape (a `COMPOUND`'s parts don't move it), so where a model's origin sits is where its weight is - low between the wheels for a car chassis. How rotational inertia follows from the shape is up to each physics adapter."
                       },
                       "restitution": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Bounciness of the surface: 0 absorbs an impact, 1 bounces back with no energy loss."
                       },
                       "friction": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Sliding friction coefficient of the surface; 0 is frictionless."
                       },
                       "ownCollisionGroups": {
                         "anyOf": [
@@ -1088,7 +1127,8 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "interactWithCollisionGroups": {
                         "anyOf": [
@@ -1102,10 +1142,12 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "ccd": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "Continuous collision detection: sweeps a fast dynamic body's motion over each step so it can't pass through thin geometry. Costs performance; only meaningful for a dynamic body. An adapter without CCD (matter-js) warns once and ignores it."
                       },
                       "canSleep": {
                         "type": "boolean",
@@ -1200,17 +1242,20 @@
                     "type": "object",
                     "properties": {
                       "bodyType": {
-                        "$ref": "#/$defs/BodyType"
+                        "$ref": "#/$defs/BodyType",
+                        "description": "How the body moves; see `BodyType`. When left out, adapters make a body with a non-zero `mass` dynamic and one without static."
                       },
                       "mass": {
                         "type": "number",
                         "description": "Total mass of a dynamic body. In 3D the body's centre of mass is its origin, whatever its shape (a `COMPOUND`'s parts don't move it), so where a model's origin sits is where its weight is - low between the wheels for a car chassis. How rotational inertia follows from the shape is up to each physics adapter."
                       },
                       "restitution": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Bounciness of the surface: 0 absorbs an impact, 1 bounces back with no energy loss."
                       },
                       "friction": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Sliding friction coefficient of the surface; 0 is frictionless."
                       },
                       "ownCollisionGroups": {
                         "anyOf": [
@@ -1224,7 +1269,8 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "interactWithCollisionGroups": {
                         "anyOf": [
@@ -1238,10 +1284,12 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "ccd": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "Continuous collision detection: sweeps a fast dynamic body's motion over each step so it can't pass through thin geometry. Costs performance; only meaningful for a dynamic body. An adapter without CCD (matter-js) warns once and ignores it."
                       },
                       "canSleep": {
                         "type": "boolean",
@@ -1335,17 +1383,20 @@
                     "type": "object",
                     "properties": {
                       "bodyType": {
-                        "$ref": "#/$defs/BodyType"
+                        "$ref": "#/$defs/BodyType",
+                        "description": "How the body moves; see `BodyType`. When left out, adapters make a body with a non-zero `mass` dynamic and one without static."
                       },
                       "mass": {
                         "type": "number",
                         "description": "Total mass of a dynamic body. In 3D the body's centre of mass is its origin, whatever its shape (a `COMPOUND`'s parts don't move it), so where a model's origin sits is where its weight is - low between the wheels for a car chassis. How rotational inertia follows from the shape is up to each physics adapter."
                       },
                       "restitution": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Bounciness of the surface: 0 absorbs an impact, 1 bounces back with no energy loss."
                       },
                       "friction": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Sliding friction coefficient of the surface; 0 is frictionless."
                       },
                       "ownCollisionGroups": {
                         "anyOf": [
@@ -1359,7 +1410,8 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "interactWithCollisionGroups": {
                         "anyOf": [
@@ -1373,10 +1425,12 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "ccd": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "Continuous collision detection: sweeps a fast dynamic body's motion over each step so it can't pass through thin geometry. Costs performance; only meaningful for a dynamic body. An adapter without CCD (matter-js) warns once and ignores it."
                       },
                       "canSleep": {
                         "type": "boolean",
@@ -1482,17 +1536,20 @@
                     "type": "object",
                     "properties": {
                       "bodyType": {
-                        "$ref": "#/$defs/BodyType"
+                        "$ref": "#/$defs/BodyType",
+                        "description": "How the body moves; see `BodyType`. When left out, adapters make a body with a non-zero `mass` dynamic and one without static."
                       },
                       "mass": {
                         "type": "number",
                         "description": "Total mass of a dynamic body. In 3D the body's centre of mass is its origin, whatever its shape (a `COMPOUND`'s parts don't move it), so where a model's origin sits is where its weight is - low between the wheels for a car chassis. How rotational inertia follows from the shape is up to each physics adapter."
                       },
                       "restitution": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Bounciness of the surface: 0 absorbs an impact, 1 bounces back with no energy loss."
                       },
                       "friction": {
-                        "type": "number"
+                        "type": "number",
+                        "description": "Sliding friction coefficient of the surface; 0 is frictionless."
                       },
                       "ownCollisionGroups": {
                         "anyOf": [
@@ -1506,7 +1563,8 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "interactWithCollisionGroups": {
                         "anyOf": [
@@ -1520,10 +1578,12 @@
                             "type": "string",
                             "const": "all"
                           }
-                        ]
+                        ],
+                        "description": "Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                       },
                       "ccd": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "description": "Continuous collision detection: sweeps a fast dynamic body's motion over each step so it can't pass through thin geometry. Costs performance; only meaningful for a dynamic body. An adapter without CCD (matter-js) warns once and ignores it."
                       },
                       "canSleep": {
                         "type": "boolean",
@@ -1590,7 +1650,8 @@
       "type": "object",
       "properties": {
         "color": {
-          "type": "number"
+          "type": "number",
+          "description": "Color of the material, `0xRRGGBB`. Left out, the mesh gets a random color (`randomColor`), unless `diffuse` is set: the texture then shows in its own colors."
         },
         "shading": {
           "type": "string",
@@ -1599,21 +1660,27 @@
             "standart",
             "phong",
             "wireframe"
-          ]
+          ],
+          "description": "How the material reacts to light:\n- `'unlit'` (default): flat `color`/`diffuse`, ignoring every light.\n- `'standart'`: physically based, lit by lights and by the scene's `environmentMap`.\n- `'phong'`: classic lit shading, cheaper than `'standart'`; no `environmentMap`.\n- `'wireframe'`: the triangle edges only, unlit, without `diffuse`."
         },
-        "diffuse": {},
+        "diffuse": {
+          "description": "Texture drawn on the surface (from `IDisplayObject3dComponentLoader.loadTexture` or `IDisplayObject3dComponentFactory.createTextureFromCanvas`), multiplied by `color` when one is set. The mesh doesn't own it: disposing the mesh never frees it."
+        },
         "castShadow": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Whether the mesh casts shadows from lights that have `castShadow` on - see `IDisplayObject3dComponent.castShadow`. Left out: off."
         },
         "receiveShadow": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Whether shadows of other meshes are drawn on this one - see `IDisplayObject3dComponent.receiveShadow`. Left out: off."
         },
         "opacity": {
           "type": "number",
           "description": "Opacity from `0` (invisible) to `1` (opaque, the default). Anything below `1` makes the material render as transparent."
         }
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "The look of a primitive mesh, for `IDisplayObject3dComponentFactory.createPrimitive` and its shortcuts (`createBox`, `createSphere`,...). Every field is optional."
     },
     "BodyType": {
       "type": "string",
@@ -1622,22 +1689,27 @@
         "static",
         "kinematic_pos",
         "kinematic_vel"
-      ]
+      ],
+      "description": "How a rigid body moves:\n- `'dynamic'`: simulated - moved by gravity, forces and collisions, according to its `mass`.\n- `'static'`: never moves; other bodies collide with it.\n- `'kinematic_pos'`: moved by the app writing `position`/`rotation`; not affected by forces or collisions, but pushes the dynamic bodies it moves into.\n- `'kinematic_vel'`: moved by the velocity the app sets (`linearVelocity`/`angularVelocity`), which it keeps; not affected by forces or collisions.\n\nAn adapter whose engine lacks a kinematic mode falls back to the closest native one and warns once (matter-js treats both kinematic types as static)."
     },
     "CollisionGroup": {
-      "type": "number"
+      "type": "number",
+      "description": "Identifier of a collision group, as returned by `IPhysicsWorldComponent.registerCollisionGroup` (or `mainCollisionGroup`). Its numeric value is adapter-specific."
     },
     "Point3": {
       "type": "object",
       "properties": {
         "x": {
-          "type": "number"
+          "type": "number",
+          "description": "X component."
         },
         "y": {
-          "type": "number"
+          "type": "number",
+          "description": "Y component."
         },
         "z": {
-          "type": "number"
+          "type": "number",
+          "description": "Z component; up in the engine's 3D worlds."
         }
       },
       "required": [
@@ -1645,22 +1717,27 @@
         "y",
         "z"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "A 3D vector or point as plain `{ x, y, z }` data. 3D worlds are Z-up: `{x, y}` is the ground plane. Helpers: `Pnt3`."
     },
     "Point4": {
       "type": "object",
       "properties": {
         "x": {
-          "type": "number"
+          "type": "number",
+          "description": "X component (of a quaternion's vector part)."
         },
         "y": {
-          "type": "number"
+          "type": "number",
+          "description": "Y component (of a quaternion's vector part)."
         },
         "z": {
-          "type": "number"
+          "type": "number",
+          "description": "Z component (of a quaternion's vector part)."
         },
         "w": {
-          "type": "number"
+          "type": "number",
+          "description": "W component (a quaternion's scalar part; 1 for the identity rotation)."
         }
       },
       "required": [
@@ -1669,7 +1746,8 @@
         "z",
         "w"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "Four components as plain `{ x, y, z, w }` data - in practice a rotation quaternion, `w` being the scalar part. Helpers: `Qtrn`."
     },
     "EntityEventBinding": {
       "anyOf": [
@@ -3338,17 +3416,20 @@
       "type": "object",
       "properties": {
         "x": {
-          "type": "number"
+          "type": "number",
+          "description": "X component."
         },
         "y": {
-          "type": "number"
+          "type": "number",
+          "description": "Y component."
         }
       },
       "required": [
         "x",
         "y"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "A 2D vector or point as plain `{ x, y }` data. Any object with those fields satisfies it, so an adapter's native vector can be passed directly. Helpers: `Pnt2`."
     },
     "SpriteRegion": {
       "type": "object",
@@ -3555,22 +3636,28 @@
       "type": "object",
       "properties": {
         "px": {
-          "type": "string"
+          "type": "string",
+          "description": "URL of the image seen looking towards `+X`."
         },
         "nx": {
-          "type": "string"
+          "type": "string",
+          "description": "URL of the image seen looking towards `-X`."
         },
         "py": {
-          "type": "string"
+          "type": "string",
+          "description": "URL of the image seen looking towards `+Y`."
         },
         "ny": {
-          "type": "string"
+          "type": "string",
+          "description": "URL of the image seen looking towards `-Y`."
         },
         "pz": {
-          "type": "string"
+          "type": "string",
+          "description": "URL of the image overhead, seen looking up (`+Z`): the sky."
         },
         "nz": {
-          "type": "string"
+          "type": "string",
+          "description": "URL of the image below, seen looking down (`-Z`): the ground."
         }
       },
       "required": [
@@ -3589,7 +3676,8 @@
       "properties": {
         "type": {
           "type": "string",
-          "const": "PROCEDURAL"
+          "const": "PROCEDURAL",
+          "description": "Marks the value as a procedural sky (what `isProceduralSky` checks); always `'PROCEDURAL'`."
         },
         "mode": {
           "type": "string",
@@ -3968,7 +4056,8 @@
                   "$ref": "#/$defs/PlayerModel3DSettings"
                 },
                 "color": {
-                  "type": "number"
+                  "type": "number",
+                  "description": "Color of the material, `0xRRGGBB`. Left out, the mesh gets a random color (`randomColor`), unless `diffuse` is set: the texture then shows in its own colors."
                 },
                 "shading": {
                   "type": "string",
@@ -3977,21 +4066,26 @@
                     "standart",
                     "phong",
                     "wireframe"
-                  ]
+                  ],
+                  "description": "How the material reacts to light:\n- `'unlit'` (default): flat `color`/`diffuse`, ignoring every light.\n- `'standart'`: physically based, lit by lights and by the scene's `environmentMap`.\n- `'phong'`: classic lit shading, cheaper than `'standart'`; no `environmentMap`.\n- `'wireframe'`: the triangle edges only, unlit, without `diffuse`."
                 },
-                "diffuse": {},
+                "diffuse": {
+                  "description": "Texture drawn on the surface (from `IDisplayObject3dComponentLoader.loadTexture` or `IDisplayObject3dComponentFactory.createTextureFromCanvas`), multiplied by `color` when one is set. The mesh doesn't own it: disposing the mesh never frees it."
+                },
                 "castShadow": {
-                  "type": "boolean"
+                  "type": "boolean",
+                  "description": "Whether the mesh casts shadows from lights that have `castShadow` on - see `IDisplayObject3dComponent.castShadow`. Left out: off."
                 },
                 "receiveShadow": {
-                  "type": "boolean"
+                  "type": "boolean",
+                  "description": "Whether shadows of other meshes are drawn on this one - see `IDisplayObject3dComponent.receiveShadow`. Left out: off."
                 },
                 "opacity": {
                   "type": "number",
                   "description": "Opacity from `0` (invisible) to `1` (opaque, the default). Anything below `1` makes the material render as transparent."
                 }
               },
-              "description": "Material options for the auto-generated capsule mesh; omit (along with `model`) for a physics-only, invisible player. `model`, if given, loads an animated character model instead of the capsule mesh entirely - the rest of `display` (`color`/`shading`/...) is then ignored."
+              "description": "Material options for the auto-generated capsule mesh, which is drawn whenever the world has a visual scene (a player is invisible only in a world without one). `model`, if given, loads an animated character model instead of the capsule mesh entirely - the rest of `display` (`color`/`shading`/...) is then ignored."
             },
             "state": {
               "$ref": "#/$defs/CharacterState3d",
@@ -4083,19 +4177,24 @@
       "type": "object",
       "properties": {
         "isCrouching": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Whether the character crouches; applied through the `isCrouching` setter."
         },
         "isRunning": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "The character's `isRunning`."
         },
         "moveDirection": {
-          "$ref": "#/$defs/Point3"
+          "$ref": "#/$defs/Point3",
+          "description": "The character's `moveDirection` (relative to the character, +Y forward, +X right)."
         },
         "fallVelocity": {
-          "$ref": "#/$defs/Point3"
+          "$ref": "#/$defs/Point3",
+          "description": "The character's `fallVelocity`, in m/s."
         },
         "airHorizontalVelocity": {
-          "$ref": "#/$defs/Point3"
+          "$ref": "#/$defs/Point3",
+          "description": "The character's `airHorizontalVelocity`, in m/s. A non-zero value keeps the character's airborne momentum instead of taking it from the ground speed on its next tick."
         }
       },
       "additionalProperties": false,
@@ -4237,17 +4336,20 @@
                       "type": "object",
                       "properties": {
                         "bodyType": {
-                          "$ref": "#/$defs/BodyType"
+                          "$ref": "#/$defs/BodyType",
+                          "description": "How the body moves; see `BodyType`. When left out, adapters make a body with a non-zero `mass` dynamic and one without static."
                         },
                         "mass": {
                           "type": "number",
                           "description": "Total mass of a dynamic body. In 3D the body's centre of mass is its origin, whatever its shape (a `COMPOUND`'s parts don't move it), so where a model's origin sits is where its weight is - low between the wheels for a car chassis. How rotational inertia follows from the shape is up to each physics adapter."
                         },
                         "restitution": {
-                          "type": "number"
+                          "type": "number",
+                          "description": "Bounciness of the surface: 0 absorbs an impact, 1 bounces back with no energy loss."
                         },
                         "friction": {
-                          "type": "number"
+                          "type": "number",
+                          "description": "Sliding friction coefficient of the surface; 0 is frictionless."
                         },
                         "ownCollisionGroups": {
                           "anyOf": [
@@ -4261,7 +4363,8 @@
                               "type": "string",
                               "const": "all"
                             }
-                          ]
+                          ],
+                          "description": "Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                         },
                         "interactWithCollisionGroups": {
                           "anyOf": [
@@ -4275,10 +4378,12 @@
                               "type": "string",
                               "const": "all"
                             }
-                          ]
+                          ],
+                          "description": "Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                         },
                         "ccd": {
-                          "type": "boolean"
+                          "type": "boolean",
+                          "description": "Continuous collision detection: sweeps a fast dynamic body's motion over each step so it can't pass through thin geometry. Costs performance; only meaningful for a dynamic body. An adapter without CCD (matter-js) warns once and ignores it."
                         },
                         "canSleep": {
                           "type": "boolean",
@@ -4300,7 +4405,8 @@
                   "description": "Initial driving state, applied once right after the car is built - see `GgCarStateSettings`."
                 },
                 "suspension": {
-                  "$ref": "#/$defs/SuspensionOptions"
+                  "$ref": "#/$defs/SuspensionOptions",
+                  "description": "Suspension of every wheel, see `SuspensionOptions`."
                 },
                 "tractionBias": {
                   "anyOf": [
@@ -4310,19 +4416,23 @@
                     {
                       "type": "number"
                     }
-                  ]
+                  ],
+                  "description": "Share of the drive force sent to the front axle: `1` front-wheel drive, `0` rear-wheel drive (`RVEntityTractionBias`), anything between splits it."
                 },
                 "mpsToRpmFactor": {
-                  "type": "number"
+                  "type": "number",
+                  "description": "Engine rpm per m/s of speed per unit of gear ratio (rpm = speed × factor × gear ratio). Left out, derived from `transmission.finalDriveRatio` and the driven wheels' radius `r`: `30 × finalDriveRatio / (π × r)`."
                 },
                 "engine": {
                   "type": "object",
                   "properties": {
                     "minRpm": {
-                      "type": "number"
+                      "type": "number",
+                      "description": "Idle: the slowest the engine turns, in rpm. Engine braking is measured from it, and `engineRpm` never drops below it."
                     },
                     "maxRpm": {
-                      "type": "number"
+                      "type": "number",
+                      "description": "Redline: the fastest the engine turns, in rpm. When the wheels would spin it faster, the rev limiter acts (see `overRevBrakeForce`)."
                     },
                     "torques": {
                       "type": "array",
@@ -4341,13 +4451,16 @@
                           "torque"
                         ],
                         "additionalProperties": false
-                      }
+                      },
+                      "description": "The torque curve: engine torque (N·m) at given rpm, sorted by rpm. Smoothly (cubically) interpolated between the points; below the first and above the last it stays at that point's torque."
                     },
                     "maxRpmIncreasePerSecond": {
-                      "type": "number"
+                      "type": "number",
+                      "description": "How fast the rpm can rise, per second. An engine not driving the wheels (neutral, shifting, driven wheels in the air) revs up at up to this rate with the throttle past half way; one driving them follows the wheels' rpm up no faster than this."
                     },
                     "maxRpmDecreasePerSecond": {
-                      "type": "number"
+                      "type": "number",
+                      "description": "How fast the rpm can fall, per second. An engine not driving the wheels falls towards idle at up to this rate with the throttle below half way; one driving them follows the wheels' rpm down no faster than this."
                     },
                     "overRevBrakeForce": {
                       "type": "number",
@@ -4369,7 +4482,8 @@
                     "maxRpmIncreasePerSecond",
                     "maxRpmDecreasePerSecond"
                   ],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "description": "Engine: idle and highest rpm, the torque curve (N·m by rpm), how fast the revs rise and fall, the rev limiter and engine braking - see `GgCarProperties`."
                 },
                 "brake": {
                   "type": "object",
@@ -4390,28 +4504,33 @@
                     "handbrakeForce"
                   ],
                   "additionalProperties": false,
-                  "description": "Brake forces, in Newtons per wheel (see `IRaycastVehicleComponent.applyBrake`): the pedal (`GgCarEntity.brake`, 0..1) scales `frontAxleForce` on each front wheel and `rearAxleForce` on each rear wheel, the handbrake applies `handbrakeForce` to each rear wheel. Until tyre grip runs out, the car decelerates by the sum of all wheels' forces divided by its mass, e.g. 1 g with a 60% front share for a car of mass `m`: `frontAxleForce = 0.6 * m * 9.82 / 2`, `rearAxleForce = 0.4 * m * 9.82 / 2`."
+                  "description": "Brake forces, in Newtons per wheel: `frontAxleForce` and `rearAxleForce`, scaled by the brake pedal, and `handbrakeForce` on the rear wheels - see `GgCarProperties`."
                 },
                 "transmission": {
                   "type": "object",
                   "properties": {
                     "isAuto": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "Whether the gearbox shifts between forward gears by itself (see `upShifts`), checked every 50 ms of world time while the car is on the ground, in a forward gear and not shifting. Reverse, neutral and first are still selected from outside. `GgCarEntity.autoShiftEnabled` pauses it."
                     },
                     "reverseGearRatio": {
-                      "type": "number"
+                      "type": "number",
+                      "description": "Gear ratio of reverse (`gear` -1). Negative (e.g. `-2.33`): its sign is what makes the drive force push the car backwards."
                     },
                     "gearRatios": {
                       "type": "array",
                       "items": {
                         "type": "number"
-                      }
+                      },
+                      "description": "Ratio of each forward gear, 1st first; its length is the number of forward gears."
                     },
                     "drivelineEfficiency": {
-                      "type": "number"
+                      "type": "number",
+                      "description": "Share (0..1) of the engine's torque that reaches the wheels, for every gear."
                     },
                     "finalDriveRatio": {
-                      "type": "number"
+                      "type": "number",
+                      "description": "Ratio of the differential, multiplied onto every gear's ratio."
                     },
                     "upShifts": {
                       "type": "array",
@@ -4438,7 +4557,8 @@
                       "description": "Efficiency of each forward gear (`gearEfficiencies[0]` for 1st), a multiplier on the drive torque on top of `drivelineEfficiency`. Missing entries (and reverse) count as `1`."
                     },
                     "autoHold": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "Whether the brakes hold the car still at low speed: below 3 m/s, in neutral or with the throttle released, the drive force is cut and the brake pedal is pressed to at least about 30% at a standstill (less as the car speeds up). Not while shifting."
                     }
                   },
                   "required": [
@@ -4450,7 +4570,8 @@
                     "upShifts",
                     "autoHold"
                   ],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "description": "Gearbox: automatic or manual, the gear, reverse and final-drive ratios, efficiencies, the automatic's shift points and how long a shift takes - see `GgCarProperties`."
                 },
                 "maxSteerAngle": {
                   "anyOf": [
@@ -4477,7 +4598,7 @@
                       }
                     }
                   ],
-                  "description": "Max steering lock, in radians, applied at `steeringFactor` of ±1.\n\n- A plain `number` applies that angle at every speed (the original, unconditional behavior).\n- An array of `{ atSpeedMs, angleRad }` breakpoints (speed in m/s, angle in radians) instead scales the max angle down as the car speeds up - full lock-to-lock steering at parking-lot speed will otherwise demand more lateral slip than a raycast vehicle's simplified friction model (`frictionSlip * wheelLoad`) can supply, causing the car to snap/spin rather than understeer. Breakpoints must be sorted ascending by `atSpeedMs`; the effective angle is linearly interpolated between the two straddling the current `|getSpeed()|`, clamped to the first entry's `angleRad` below the lowest speed and the last entry's `angleRad` at/above the highest. A validated shape for this: full angle below 5 m/s, linearly tapering to 30% of that by 30 m/s, flat beyond - e.g. `[{ atSpeedMs: 5, angleRad: 0.2 }, { atSpeedMs: 30, angleRad: 0.06 }]`."
+                  "description": "Steering lock at full steering, in radians: one angle, or angles by speed - see `GgCarProperties`."
                 },
                 "aerodynamics": {
                   "type": "object",
@@ -4497,11 +4618,11 @@
                     "frontalArea"
                   ],
                   "additionalProperties": false,
-                  "description": "Air drag, `½ · ρ · Cd · A · v²` against the chassis' velocity, applied through `IRigidBodyComponent.applyForce` every tick, on the ground and in the air. Without it a car is only ever held back by engine braking and the rev limiter, so its top speed is the redline in top gear. `airDensity` (ρ) defaults to 1.225 kg/m³ (sea level); `dragCoefficient` (Cd) is about 0.25-0.35 for a modern road car, `frontalArea` (A) about 2-2.5 m²."
+                  "description": "Air drag (`dragCoefficient`, `frontalArea`, `airDensity`); none when left out."
                 },
                 "rollingResistance": {
                   "type": "number",
-                  "description": "Rolling resistance coefficient (about 0.01-0.015 for car tyres on asphalt): a force of `rollingResistance · m · g` against the chassis' motion whenever the wheels touch the ground, never more than what stops the car within the tick. Applied through `IRigidBodyComponent.applyForce`. Default `0`.",
+                  "description": "Rolling resistance coefficient, about 0.01-0.015 for car tyres on asphalt. Default `0`.",
                   "default": 0
                 }
               },
@@ -4545,17 +4666,20 @@
                       "type": "object",
                       "properties": {
                         "bodyType": {
-                          "$ref": "#/$defs/BodyType"
+                          "$ref": "#/$defs/BodyType",
+                          "description": "How the body moves; see `BodyType`. When left out, adapters make a body with a non-zero `mass` dynamic and one without static."
                         },
                         "mass": {
                           "type": "number",
                           "description": "Total mass of a dynamic body. In 3D the body's centre of mass is its origin, whatever its shape (a `COMPOUND`'s parts don't move it), so where a model's origin sits is where its weight is - low between the wheels for a car chassis. How rotational inertia follows from the shape is up to each physics adapter."
                         },
                         "restitution": {
-                          "type": "number"
+                          "type": "number",
+                          "description": "Bounciness of the surface: 0 absorbs an impact, 1 bounces back with no energy loss."
                         },
                         "friction": {
-                          "type": "number"
+                          "type": "number",
+                          "description": "Sliding friction coefficient of the surface; 0 is frictionless."
                         },
                         "ownCollisionGroups": {
                           "anyOf": [
@@ -4569,7 +4693,8 @@
                               "type": "string",
                               "const": "all"
                             }
-                          ]
+                          ],
+                          "description": "Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                         },
                         "interactWithCollisionGroups": {
                           "anyOf": [
@@ -4583,10 +4708,12 @@
                               "type": "string",
                               "const": "all"
                             }
-                          ]
+                          ],
+                          "description": "Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
                         },
                         "ccd": {
-                          "type": "boolean"
+                          "type": "boolean",
+                          "description": "Continuous collision detection: sweeps a fast dynamic body's motion over each step so it can't pass through thin geometry. Costs performance; only meaningful for a dynamic body. An adapter without CCD (matter-js) warns once and ignores it."
                         },
                         "canSleep": {
                           "type": "boolean",
@@ -4608,7 +4735,8 @@
                   "description": "Initial driving state, applied once right after the car is built - see `GgCarStateSettings`."
                 },
                 "suspension": {
-                  "$ref": "#/$defs/SuspensionOptions"
+                  "$ref": "#/$defs/SuspensionOptions",
+                  "description": "Suspension of every wheel, see `SuspensionOptions`."
                 },
                 "tractionBias": {
                   "anyOf": [
@@ -4618,19 +4746,23 @@
                     {
                       "type": "number"
                     }
-                  ]
+                  ],
+                  "description": "Share of the drive force sent to the front axle: `1` front-wheel drive, `0` rear-wheel drive (`RVEntityTractionBias`), anything between splits it."
                 },
                 "mpsToRpmFactor": {
-                  "type": "number"
+                  "type": "number",
+                  "description": "Engine rpm per m/s of speed per unit of gear ratio (rpm = speed × factor × gear ratio). Left out, derived from `transmission.finalDriveRatio` and the driven wheels' radius `r`: `30 × finalDriveRatio / (π × r)`."
                 },
                 "engine": {
                   "type": "object",
                   "properties": {
                     "minRpm": {
-                      "type": "number"
+                      "type": "number",
+                      "description": "Idle: the slowest the engine turns, in rpm. Engine braking is measured from it, and `engineRpm` never drops below it."
                     },
                     "maxRpm": {
-                      "type": "number"
+                      "type": "number",
+                      "description": "Redline: the fastest the engine turns, in rpm. When the wheels would spin it faster, the rev limiter acts (see `overRevBrakeForce`)."
                     },
                     "torques": {
                       "type": "array",
@@ -4649,13 +4781,16 @@
                           "torque"
                         ],
                         "additionalProperties": false
-                      }
+                      },
+                      "description": "The torque curve: engine torque (N·m) at given rpm, sorted by rpm. Smoothly (cubically) interpolated between the points; below the first and above the last it stays at that point's torque."
                     },
                     "maxRpmIncreasePerSecond": {
-                      "type": "number"
+                      "type": "number",
+                      "description": "How fast the rpm can rise, per second. An engine not driving the wheels (neutral, shifting, driven wheels in the air) revs up at up to this rate with the throttle past half way; one driving them follows the wheels' rpm up no faster than this."
                     },
                     "maxRpmDecreasePerSecond": {
-                      "type": "number"
+                      "type": "number",
+                      "description": "How fast the rpm can fall, per second. An engine not driving the wheels falls towards idle at up to this rate with the throttle below half way; one driving them follows the wheels' rpm down no faster than this."
                     },
                     "overRevBrakeForce": {
                       "type": "number",
@@ -4677,7 +4812,8 @@
                     "maxRpmIncreasePerSecond",
                     "maxRpmDecreasePerSecond"
                   ],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "description": "Engine: idle and highest rpm, the torque curve (N·m by rpm), how fast the revs rise and fall, the rev limiter and engine braking - see `GgCarProperties`."
                 },
                 "brake": {
                   "type": "object",
@@ -4698,28 +4834,33 @@
                     "handbrakeForce"
                   ],
                   "additionalProperties": false,
-                  "description": "Brake forces, in Newtons per wheel (see `IRaycastVehicleComponent.applyBrake`): the pedal (`GgCarEntity.brake`, 0..1) scales `frontAxleForce` on each front wheel and `rearAxleForce` on each rear wheel, the handbrake applies `handbrakeForce` to each rear wheel. Until tyre grip runs out, the car decelerates by the sum of all wheels' forces divided by its mass, e.g. 1 g with a 60% front share for a car of mass `m`: `frontAxleForce = 0.6 * m * 9.82 / 2`, `rearAxleForce = 0.4 * m * 9.82 / 2`."
+                  "description": "Brake forces, in Newtons per wheel: `frontAxleForce` and `rearAxleForce`, scaled by the brake pedal, and `handbrakeForce` on the rear wheels - see `GgCarProperties`."
                 },
                 "transmission": {
                   "type": "object",
                   "properties": {
                     "isAuto": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "Whether the gearbox shifts between forward gears by itself (see `upShifts`), checked every 50 ms of world time while the car is on the ground, in a forward gear and not shifting. Reverse, neutral and first are still selected from outside. `GgCarEntity.autoShiftEnabled` pauses it."
                     },
                     "reverseGearRatio": {
-                      "type": "number"
+                      "type": "number",
+                      "description": "Gear ratio of reverse (`gear` -1). Negative (e.g. `-2.33`): its sign is what makes the drive force push the car backwards."
                     },
                     "gearRatios": {
                       "type": "array",
                       "items": {
                         "type": "number"
-                      }
+                      },
+                      "description": "Ratio of each forward gear, 1st first; its length is the number of forward gears."
                     },
                     "drivelineEfficiency": {
-                      "type": "number"
+                      "type": "number",
+                      "description": "Share (0..1) of the engine's torque that reaches the wheels, for every gear."
                     },
                     "finalDriveRatio": {
-                      "type": "number"
+                      "type": "number",
+                      "description": "Ratio of the differential, multiplied onto every gear's ratio."
                     },
                     "upShifts": {
                       "type": "array",
@@ -4746,7 +4887,8 @@
                       "description": "Efficiency of each forward gear (`gearEfficiencies[0]` for 1st), a multiplier on the drive torque on top of `drivelineEfficiency`. Missing entries (and reverse) count as `1`."
                     },
                     "autoHold": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "Whether the brakes hold the car still at low speed: below 3 m/s, in neutral or with the throttle released, the drive force is cut and the brake pedal is pressed to at least about 30% at a standstill (less as the car speeds up). Not while shifting."
                     }
                   },
                   "required": [
@@ -4758,7 +4900,8 @@
                     "upShifts",
                     "autoHold"
                   ],
-                  "additionalProperties": false
+                  "additionalProperties": false,
+                  "description": "Gearbox: automatic or manual, the gear, reverse and final-drive ratios, efficiencies, the automatic's shift points and how long a shift takes - see `GgCarProperties`."
                 },
                 "maxSteerAngle": {
                   "anyOf": [
@@ -4785,7 +4928,7 @@
                       }
                     }
                   ],
-                  "description": "Max steering lock, in radians, applied at `steeringFactor` of ±1.\n\n- A plain `number` applies that angle at every speed (the original, unconditional behavior).\n- An array of `{ atSpeedMs, angleRad }` breakpoints (speed in m/s, angle in radians) instead scales the max angle down as the car speeds up - full lock-to-lock steering at parking-lot speed will otherwise demand more lateral slip than a raycast vehicle's simplified friction model (`frictionSlip * wheelLoad`) can supply, causing the car to snap/spin rather than understeer. Breakpoints must be sorted ascending by `atSpeedMs`; the effective angle is linearly interpolated between the two straddling the current `|getSpeed()|`, clamped to the first entry's `angleRad` below the lowest speed and the last entry's `angleRad` at/above the highest. A validated shape for this: full angle below 5 m/s, linearly tapering to 30% of that by 30 m/s, flat beyond - e.g. `[{ atSpeedMs: 5, angleRad: 0.2 }, { atSpeedMs: 30, angleRad: 0.06 }]`."
+                  "description": "Steering lock at full steering, in radians: one angle, or angles by speed - see `GgCarProperties`."
                 },
                 "aerodynamics": {
                   "type": "object",
@@ -4805,11 +4948,11 @@
                     "frontalArea"
                   ],
                   "additionalProperties": false,
-                  "description": "Air drag, `½ · ρ · Cd · A · v²` against the chassis' velocity, applied through `IRigidBodyComponent.applyForce` every tick, on the ground and in the air. Without it a car is only ever held back by engine braking and the rev limiter, so its top speed is the redline in top gear. `airDensity` (ρ) defaults to 1.225 kg/m³ (sea level); `dragCoefficient` (Cd) is about 0.25-0.35 for a modern road car, `frontalArea` (A) about 2-2.5 m²."
+                  "description": "Air drag (`dragCoefficient`, `frontalArea`, `airDensity`); none when left out."
                 },
                 "rollingResistance": {
                   "type": "number",
-                  "description": "Rolling resistance coefficient (about 0.01-0.015 for car tyres on asphalt): a force of `rollingResistance · m · g` against the chassis' motion whenever the wheels touch the ground, never more than what stops the car within the tick. Applied through `IRigidBodyComponent.applyForce`. Default `0`.",
+                  "description": "Rolling resistance coefficient, about 0.01-0.015 for car tyres on asphalt. Default `0`.",
                   "default": 0
                 }
               },
@@ -4860,25 +5003,37 @@
           "$ref": "#/$defs/GgCarWheelDisplaySettings"
         },
         "tyreWidth": {
-          "type": "number"
+          "type": "number",
+          "description": "Tyre width, in meters (sizes the mesh only) - see `WheelOptions.tyreWidth`. Default `0.3`.",
+          "default": 0.3
         },
         "tyreRadius": {
-          "type": "number"
+          "type": "number",
+          "description": "Tyre radius, in meters - see `WheelOptions.tyreRadius`. Default `0.4`.",
+          "default": 0.4
         },
         "frictionSlip": {
-          "type": "number"
+          "type": "number",
+          "description": "Tyre friction coefficient with the road - see `WheelOptions.frictionSlip`. Default `1.2`.",
+          "default": 1.2
         },
         "rollInfluence": {
-          "type": "number"
+          "type": "number",
+          "description": "Share (0..1) of the sideways force applied at the contact point - see `WheelOptions.rollInfluence`. Default `0.2`.",
+          "default": 0.2
         },
         "sideFrictionStiffness": {
-          "type": "number"
+          "type": "number",
+          "description": "Multiplier on the tyre's sideways grip - see `WheelOptions.sideFrictionStiffness`. Default `1`.",
+          "default": 1
         },
         "maxTravel": {
-          "type": "number"
+          "type": "number",
+          "description": "How far the wheel can move up from its rest position, in meters - see `WheelOptions.maxTravel`. Defaults to `suspension.restLength`."
         },
         "maxSuspensionForce": {
-          "type": "number"
+          "type": "number",
+          "description": "The most force one wheel's suspension pushes the chassis with, in Newtons - see `WheelOptions.maxSuspensionForce`. Defaults to `defaultMaxSuspensionForce` of the chassis mass."
         }
       },
       "description": "JSON-friendly counterpart of `RVEntitySharedWheelOptions`: identical except `display` is a `GgCarWheelDisplaySettings` descriptor instead of a ready-made `WheelDisplayOptions`."
@@ -4887,10 +5042,12 @@
       "type": "object",
       "properties": {
         "material": {
-          "$ref": "#/$defs/DisplayObject3dOpts"
+          "$ref": "#/$defs/DisplayObject3dOpts",
+          "description": "Look of the generated wheel cylinder; `{}` when left out (see `DisplayObject3dOpts`)."
         },
         "wheelObjectDirection": {
-          "$ref": "#/$defs/AxisDirection3"
+          "$ref": "#/$defs/AxisDirection3",
+          "description": "Which local axis of the wheel mesh is its axle, see `WheelDisplayOptions.wheelObjectDirection`. `'x'` when left out. The generated cylinder's axis is its local `Z`, so `'z'` lines it up with the wheel."
         }
       },
       "additionalProperties": false,
@@ -4909,7 +5066,8 @@
           "type": "string",
           "const": "-z"
         }
-      ]
+      ],
+      "description": "One of the 3D axes, or its negative, named by its component. In 3D worlds `'z'` is up."
     },
     "AxisDirection2": {
       "type": "string",
@@ -4918,7 +5076,8 @@
         "y",
         "-x",
         "-y"
-      ]
+      ],
+      "description": "One of the 2D axes, or its negative, named by its component."
     },
     "GgCarAxleSettings": {
       "type": "object",
@@ -4928,34 +5087,49 @@
           "$ref": "#/$defs/GgCarWheelDisplaySettings"
         },
         "tyreWidth": {
-          "type": "number"
+          "type": "number",
+          "description": "Tyre width, in meters (sizes the mesh only) - see `WheelOptions.tyreWidth`. Default `0.3`.",
+          "default": 0.3
         },
         "tyreRadius": {
-          "type": "number"
+          "type": "number",
+          "description": "Tyre radius, in meters - see `WheelOptions.tyreRadius`. Default `0.4`.",
+          "default": 0.4
         },
         "frictionSlip": {
-          "type": "number"
+          "type": "number",
+          "description": "Tyre friction coefficient with the road - see `WheelOptions.frictionSlip`. Default `1.2`.",
+          "default": 1.2
         },
         "rollInfluence": {
-          "type": "number"
+          "type": "number",
+          "description": "Share (0..1) of the sideways force applied at the contact point - see `WheelOptions.rollInfluence`. Default `0.2`.",
+          "default": 0.2
         },
         "sideFrictionStiffness": {
-          "type": "number"
+          "type": "number",
+          "description": "Multiplier on the tyre's sideways grip - see `WheelOptions.sideFrictionStiffness`. Default `1`.",
+          "default": 1
         },
         "maxTravel": {
-          "type": "number"
+          "type": "number",
+          "description": "How far the wheel can move up from its rest position, in meters - see `WheelOptions.maxTravel`. Defaults to `suspension.restLength`."
         },
         "maxSuspensionForce": {
-          "type": "number"
+          "type": "number",
+          "description": "The most force one wheel's suspension pushes the chassis with, in Newtons - see `WheelOptions.maxSuspensionForce`. Defaults to `defaultMaxSuspensionForce` of the chassis mass."
         },
         "halfAxleWidth": {
-          "type": "number"
+          "type": "number",
+          "description": "Distance from the chassis' center line to each wheel's suspension connection point: the wheels sit at `x = ±halfAxleWidth`, the `+X` one marked as left (see `WheelOptions.isLeft`)."
         },
         "axlePosition": {
-          "type": "number"
+          "type": "number",
+          "description": "Where the axle is along the chassis' `Y`: positive in front of the chassis origin, negative behind."
         },
         "axleHeight": {
-          "type": "number"
+          "type": "number",
+          "description": "Height of the suspension connection points above the chassis origin (`Z`); the wheels hang below it."
         }
       },
       "required": [
@@ -4969,19 +5143,24 @@
       "type": "object",
       "properties": {
         "gear": {
-          "type": "number"
+          "type": "number",
+          "description": "Selected gear: `-1` reverse, `0` neutral, `1` and up the forward gears - see `GgCarEntity.gear`."
         },
         "acceleration": {
-          "type": "number"
+          "type": "number",
+          "description": "Throttle, `0` to `1` - see `GgCarEntity.acceleration`."
         },
         "brake": {
-          "type": "number"
+          "type": "number",
+          "description": "Brake pedal, `0` to `1` - see `GgCarEntity.brake`."
         },
         "handBrake": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Whether the handbrake is pulled - see `GgCarEntity.handBrake`."
         },
         "steeringFactor": {
-          "type": "number"
+          "type": "number",
+          "description": "Steering, `-1` to `1` of the current steering lock (`maxSteerAngle`) - see `GgCarEntity.steeringFactor`."
         }
       },
       "additionalProperties": false,
@@ -4991,16 +5170,20 @@
       "type": "object",
       "properties": {
         "stiffness": {
-          "type": "number"
+          "type": "number",
+          "description": "Spring stiffness. As in Bullet, the spring force is `stiffness × compression length × chassis mass`, so the value is per kilogram of chassis and keeps its feel when the mass changes."
         },
         "damping": {
-          "type": "number"
+          "type": "number",
+          "description": "Damping while the suspension extends (Bullet's `wheelsDampingRelaxation`)."
         },
         "compression": {
-          "type": "number"
+          "type": "number",
+          "description": "Damping while the suspension compresses (Bullet's `wheelsDampingCompression`)."
         },
         "restLength": {
-          "type": "number"
+          "type": "number",
+          "description": "Length of the unloaded suspension, in meters: how far below its connection point (`WheelOptions.position`) the wheel's center rests with no load on it. The wheel's ray reaches `restLength + tyreRadius` below the connection point."
         }
       },
       "required": [
@@ -5009,14 +5192,16 @@
         "compression",
         "restLength"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "description": "Suspension of one raycast-vehicle wheel, given to `IRaycastVehicleComponent.addWheel`. The fields map onto the raycast-vehicle model both 3D adapters share (Bullet's `btRaycastVehicle`, which Rapier's vehicle controller follows), so the same values give a similar, but not identical, ride on each."
     },
     "RVEntityTractionBias": {
       "type": "number",
       "enum": [
         1,
         0
-      ]
+      ],
+      "description": "Named values of `RVEntityProperties.tractionBias`, the share of the drive force on the front axle."
     },
     "GgCarWheelSettings": {
       "type": "object",
@@ -5035,25 +5220,37 @@
           "$ref": "#/$defs/GgCarWheelDisplaySettings"
         },
         "tyreWidth": {
-          "type": "number"
+          "type": "number",
+          "description": "Tyre width, in meters (sizes the mesh only) - see `WheelOptions.tyreWidth`. Default `0.3`.",
+          "default": 0.3
         },
         "tyreRadius": {
-          "type": "number"
+          "type": "number",
+          "description": "Tyre radius, in meters - see `WheelOptions.tyreRadius`. Default `0.4`.",
+          "default": 0.4
         },
         "frictionSlip": {
-          "type": "number"
+          "type": "number",
+          "description": "Tyre friction coefficient with the road - see `WheelOptions.frictionSlip`. Default `1.2`.",
+          "default": 1.2
         },
         "rollInfluence": {
-          "type": "number"
+          "type": "number",
+          "description": "Share (0..1) of the sideways force applied at the contact point - see `WheelOptions.rollInfluence`. Default `0.2`.",
+          "default": 0.2
         },
         "sideFrictionStiffness": {
-          "type": "number"
+          "type": "number",
+          "description": "Multiplier on the tyre's sideways grip - see `WheelOptions.sideFrictionStiffness`. Default `1`.",
+          "default": 1
         },
         "maxTravel": {
-          "type": "number"
+          "type": "number",
+          "description": "How far the wheel can move up from its rest position, in meters - see `WheelOptions.maxTravel`. Defaults to `suspension.restLength`."
         },
         "maxSuspensionForce": {
-          "type": "number"
+          "type": "number",
+          "description": "The most force one wheel's suspension pushes the chassis with, in Newtons - see `WheelOptions.maxSuspensionForce`. Defaults to `defaultMaxSuspensionForce` of the chassis mass."
         }
       },
       "required": [
@@ -5096,6 +5293,7 @@
       "type": "object",
       "properties": {
         "graph": {
+          "description": "The chunks and how they connect. `{ nodes, closed? }` (`type` `'array'`, the default) chains `nodes` in order, the last back to the first when `closed`; `{ type: 'grid', grid }` links every node of a square grid (as many rows as nodes per row) to the nodes beside it in its row and column. Each node is a `.glb`/`.meta` pair (`path`) with its absolute `position`/`rotation` and optional `loadOptions`. Neither may be empty.",
           "type": "object",
           "properties": {
             "type": {
@@ -5228,10 +5426,12 @@
               "description": "See `CachingStrategy`. Cached when left out."
             },
             "loadProps": {
-              "type": "boolean"
+              "type": "boolean",
+              "description": "Whether to also load the `.glb`/`.meta` pairs the file's dummies reference, each placed at its dummy: a dummy with `is_prop` loads `prop_id` from `propsPath`, one with `is_scene` loads the pair at `scene_id`. A scene's own props are loaded too; a prop's are not. `true` when left out."
             },
             "propsPath": {
-              "type": "string"
+              "type": "string",
+              "description": "URL prefix the props' files are looked up under (`propsPath + prop_id`), so it normally ends with `/`. Left out: the directory of the loaded file's own path. Applies to this file's props only, not to those of the scenes it loads."
             },
             "nameScope": {
               "type": [
@@ -5253,16 +5453,20 @@
               "description": "Gives every loaded display object (including nested props) its own copies of these resources, see `IDisplayObject3dComponent.makeUnique` - for a model changed per load (recolored, re-textured, its geometry edited). Left out, the display objects share geometry, materials and textures with the cached original and every other load of the file. Changes nothing with `CachingStrategy.Nothing`, whose result already owns everything."
             }
           },
-          "additionalProperties": false
+          "additionalProperties": false,
+          "description": "Further `loadGgGlb` options for this chunk (caching, props, name scope, shadows)."
         },
         "path": {
-          "type": "string"
+          "type": "string",
+          "description": "Path (URL or path prefix, without extension) of the chunk's `.glb`/`.meta` pair."
         },
         "position": {
-          "$ref": "#/$defs/Point3"
+          "$ref": "#/$defs/Point3",
+          "description": "Where the chunk's origin is placed, in the world's local coordinates (meters, Z-up)."
         },
         "rotation": {
-          "$ref": "#/$defs/Point4"
+          "$ref": "#/$defs/Point4",
+          "description": "Rotation of the chunk around its origin; none when left out."
         }
       },
       "required": [
@@ -5301,10 +5505,14 @@
               "default": true
             },
             "volume": {
-              "type": "number"
+              "type": "number",
+              "description": "Linear gain: `1` plays the clip at its own level, `0` is silent. Defaults to `1`.",
+              "default": 1
             },
             "playbackRate": {
-              "type": "number"
+              "type": "number",
+              "description": "Playback speed factor, which also shifts the pitch: `2` plays twice as fast. Defaults to `1`.",
+              "default": 1
             },
             "spatial": {
               "type": "boolean",
@@ -5331,16 +5539,20 @@
               "description": "`'HRTF'` or `'equalpower'` - see `AudioPanningModel`. Defaults to the audio scene's `defaultPanningModel`."
             },
             "refDistance": {
-              "type": "number"
+              "type": "number",
+              "description": "Meters up to which the sound plays at full volume - see `IAudioSource3dComponent.refDistance`."
             },
             "maxDistance": {
-              "type": "number"
+              "type": "number",
+              "description": "Meters at which the `'linear'` model's falloff ends - see `IAudioSource3dComponent.maxDistance`."
             },
             "rolloffFactor": {
-              "type": "number"
+              "type": "number",
+              "description": "How fast the volume falls off with distance - see `IAudioSource3dComponent.rolloffFactor`."
             },
             "distanceModel": {
-              "$ref": "#/$defs/AudioDistanceModel"
+              "$ref": "#/$defs/AudioDistanceModel",
+              "description": "The falloff curve, see `AudioDistanceModel`. The audio source's default (`'linear'`) when left out."
             }
           },
           "required": [
@@ -5532,10 +5744,12 @@
       "type": "object",
       "properties": {
         "from": {
-          "$ref": "#/$defs/BlueprintPinRef"
+          "$ref": "#/$defs/BlueprintPinRef",
+          "description": "The output pin the wire starts at."
         },
         "to": {
-          "$ref": "#/$defs/BlueprintPinRef"
+          "$ref": "#/$defs/BlueprintPinRef",
+          "description": "The input pin the wire feeds, triggered with each value `from` fires."
         }
       },
       "required": [

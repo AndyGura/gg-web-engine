@@ -1,0 +1,260 @@
+{
+ "version": "0.0.91",
+ "previous": "0.0.90",
+ "added": [
+  {
+   "key": "core:Backdrop3dEntity",
+   "pkg": "core",
+   "name": "Backdrop3dEntity",
+   "kind": "class",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:GamepadInput.static axisRest",
+   "pkg": "core",
+   "name": "GamepadInput.static axisRest",
+   "kind": "method",
+   "member": true,
+   "from": "GamepadInput"
+  },
+  {
+   "key": "core:GamepadInput.static learnAxisRests",
+   "pkg": "core",
+   "name": "GamepadInput.static learnAxisRests",
+   "kind": "method",
+   "member": true,
+   "from": "GamepadInput"
+  },
+  {
+   "key": "core:Gg3dWorld.backdrops",
+   "pkg": "core",
+   "name": "Gg3dWorld.backdrops",
+   "kind": "accessor",
+   "member": true,
+   "from": "Gg3dWorld"
+  },
+  {
+   "key": "core:Gg3dWorld.addBackdrop",
+   "pkg": "core",
+   "name": "Gg3dWorld.addBackdrop",
+   "kind": "method",
+   "member": true,
+   "from": "Gg3dWorld"
+  },
+  {
+   "key": "core:Backdrop3DSettings",
+   "pkg": "core",
+   "name": "Backdrop3DSettings",
+   "kind": "interface",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:ISceneOwner",
+   "pkg": "core",
+   "name": "ISceneOwner",
+   "kind": "interface",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:IVisualScene3dComponent.createBackdropScene",
+   "pkg": "core",
+   "name": "IVisualScene3dComponent.createBackdropScene",
+   "kind": "method",
+   "member": true,
+   "from": "IVisualScene3dComponent"
+  },
+  {
+   "key": "core:Backdrop3dOpts",
+   "pkg": "core",
+   "name": "Backdrop3dOpts",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:BackdropEnvironment3dOpts",
+   "pkg": "core",
+   "name": "BackdropEnvironment3dOpts",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:GamepadBindKeysOptions.sticksOnly",
+   "pkg": "core",
+   "name": "GamepadBindKeysOptions.sticksOnly",
+   "kind": "property",
+   "member": true,
+   "from": "GamepadBindKeysOptions"
+  },
+  {
+   "key": "core:DEFAULT_BACKDROP_FRUSTUM",
+   "pkg": "core",
+   "name": "DEFAULT_BACKDROP_FRUSTUM",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:DEFAULT_BACKDROP_SCALE",
+   "pkg": "core",
+   "name": "DEFAULT_BACKDROP_SCALE",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:findSceneOwner",
+   "pkg": "core",
+   "name": "findSceneOwner",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:isSceneOwner",
+   "pkg": "core",
+   "name": "isSceneOwner",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:resolveVisualScene",
+   "pkg": "core",
+   "name": "resolveVisualScene",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "three:ThreeComposerRendererComponent.mainPass",
+   "pkg": "three",
+   "name": "ThreeComposerRendererComponent.mainPass",
+   "kind": "property",
+   "member": true,
+   "from": "ThreeComposerRendererComponent"
+  },
+  {
+   "key": "three:ThreeComposerRendererComponent.attachBackdrop",
+   "pkg": "three",
+   "name": "ThreeComposerRendererComponent.attachBackdrop",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeComposerRendererComponent"
+  },
+  {
+   "key": "three:ThreeComposerRendererComponent.detachBackdrop",
+   "pkg": "three",
+   "name": "ThreeComposerRendererComponent.detachBackdrop",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeComposerRendererComponent"
+  },
+  {
+   "key": "three:ThreeComposerRendererComponent.poseBackdropCamera",
+   "pkg": "three",
+   "name": "ThreeComposerRendererComponent.poseBackdropCamera",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeRendererComponent"
+  },
+  {
+   "key": "three:ThreeRendererComponent.attachBackdrop",
+   "pkg": "three",
+   "name": "ThreeRendererComponent.attachBackdrop",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeRendererComponent"
+  },
+  {
+   "key": "three:ThreeRendererComponent.detachBackdrop",
+   "pkg": "three",
+   "name": "ThreeRendererComponent.detachBackdrop",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeRendererComponent"
+  },
+  {
+   "key": "three:ThreeRendererComponent.poseBackdropCamera",
+   "pkg": "three",
+   "name": "ThreeRendererComponent.poseBackdropCamera",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeRendererComponent"
+  },
+  {
+   "key": "three:ThreeSceneComponent.isBackdrop",
+   "pkg": "three",
+   "name": "ThreeSceneComponent.isBackdrop",
+   "kind": "accessor",
+   "member": true,
+   "from": "ThreeSceneComponent"
+  },
+  {
+   "key": "three:ThreeSceneComponent.createBackdropScene",
+   "pkg": "three",
+   "name": "ThreeSceneComponent.createBackdropScene",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeSceneComponent"
+  },
+  {
+   "key": "three:ThreeSceneComponent.lendBackgroundTo",
+   "pkg": "three",
+   "name": "ThreeSceneComponent.lendBackgroundTo",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeSceneComponent"
+  },
+  {
+   "key": "three:ThreeSceneComponent.takeBackgroundBack",
+   "pkg": "three",
+   "name": "ThreeSceneComponent.takeBackgroundBack",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeSceneComponent"
+  },
+  {
+   "key": "three:ThreeBackdrop",
+   "pkg": "three",
+   "name": "ThreeBackdrop",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  }
+ ],
+ "removed": [],
+ "changed": [
+  {
+   "key": "core:VERSION",
+   "pkg": "core",
+   "name": "VERSION",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  }
+ ],
+ "moved": [
+  {
+   "key": "three:ThreeComposerRendererComponent.removeFromWorld",
+   "pkg": "three",
+   "name": "ThreeComposerRendererComponent.removeFromWorld",
+   "kind": "method",
+   "member": true,
+   "from": "ThreeComposerRendererComponent",
+   "previous": "ThreeRendererComponent"
+  }
+ ],
+ "counts": {
+  "added": 28,
+  "removed": 0,
+  "changed": 1,
+  "moved": 1,
+  "newSymbols": 11,
+  "newMembers": 17
+ }
+}

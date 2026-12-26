@@ -1,0 +1,118 @@
+---
+// The member index of a class, interface, enum or object type: one row per member with its type
+// and the first sentence of its doc, filterable by kind, by own vs inherited, and by name.
+import Badges from './Badges.astro';
+import type { Member } from '../../lib/data';
+
+interface Props {
+  members: Member[];
+  id?: string;
+  /** Whether each name links to its section further down the page (false when there is none). */
+  linked?: boolean;
+}
+const { members, id = 'members', linked = true } = Astro.props;
+const KIND_GROUPS: [string, string][] = [
+  ['constructor', 'Constructors'],
+  ['property', 'Properties'],
+  ['accessor', 'Accessors'],
+  ['method', 'Methods'],
+  ['enum-member', 'Members'],
+];
+const present = KIND_GROUPS.filter(([k]) => members.some(m => m.kind === k));
+const inheritedCount = members.filter(m => m.inheritedFrom).length;
+const short = (m: Member) => {
+  if (m.kind === 'method' || m.kind === 'constructor') {
+    const s = m.signatures?.[0];
+    if (!s) return '';
+    const params = s.params.map(p => `${p.rest ? '...' : ''}${p.name}${p.optional ? '?' : ''}`).join(', ');
+    return `(${params})${m.signatures!.length > 1 ? ` +${m.signatures!.length - 1} overload${m.signatures!.length > 2 ? 's' : ''}` : ''}`;
+  }
+  return m.type ?? m.value ?? '';
+};
+---
+
+<div class="gg-members not-content" data-members={id}>
+  <div class="gg-filterbar" role="toolbar" aria-label="Filter members">
+    <button type="button" class="gg-fchip" data-kind="all" aria-pressed="true">All <span>{members.length}</span></button>
+    {
+      present.length > 1 &&
+        present.map(([k, label]) => (
+          <button type="button" class="gg-fchip" data-kind={k} aria-pressed="false">
+            {label} <span>{members.filter(m => m.kind === k).length}</span>
+          </button>
+        ))
+    }
+    {
+      inheritedCount > 0 && (
+        <label class="gg-toggle">
+          <input type="checkbox" data-inherited checked /> Inherited <span>{inheritedCount}</span>
+        </label>
+      )
+    }
+    <input class="gg-fsearch" type="search" placeholder="Filter by name" aria-label="Filter members by name" />
+  </div>
+  <div class="gg-tbl-wrap">
+    <table class="gg-members-table">
+      <thead>
+        <tr><th>Name</th><th>Type</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        {
+          members.map(m => (
+            <tr data-kind={m.kind} data-name={m.name.toLowerCase()} data-inherited={m.inheritedFrom ? '1' : '0'} data-pagefind-ignore={m.inheritedFrom ? 'all' : undefined}>
+              <td class="n">
+                {linked ? <a href={`#${m.anchor}`}>{m.name}</a> : <span>{m.name}</span>}
+                <Badges m={m} />
+              </td>
+              <td class="ty">
+                <code set:html={short(m)} />
+              </td>
+              <td class="ds">
+                {m.doc?.brief ? <Fragment set:html={m.doc.brief} /> : <span class="gg-nodoc-inline">No description</span>}
+                {m.inheritedFrom && (
+                  <span class="gg-from">
+                    from {m.inheritedFrom.url ? <a href={m.inheritedFrom.url}>{m.inheritedFrom.name}</a> : m.inheritedFrom.name}
+                  </span>
+                )}
+              </td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="gg-noresult" hidden>No member matches the filter.</p>
+</div>
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('[data-members]')) {
+    const chips = [...root.querySelectorAll<HTMLButtonElement>('.gg-fchip')];
+    const inherited = root.querySelector<HTMLInputElement>('[data-inherited]');
+    const search = root.querySelector<HTMLInputElement>('.gg-fsearch')!;
+    const rows = [...root.querySelectorAll<HTMLTableRowElement>('tbody tr')];
+    const empty = root.querySelector<HTMLElement>('.gg-noresult')!;
+    let kind = 'all';
+    const apply = () => {
+      const q = search.value.trim().toLowerCase();
+      let shown = 0;
+      for (const row of rows) {
+        const ok =
+          (kind === 'all' || row.dataset.kind === kind) &&
+          (!inherited || inherited.checked || row.dataset.inherited === '0') &&
+          (!q || row.dataset.name!.includes(q));
+        row.hidden = !ok;
+        if (ok) shown++;
+      }
+      empty.hidden = shown > 0;
+    };
+    for (const chip of chips) {
+      chip.addEventListener('click', () => {
+        kind = chip.dataset.kind!;
+        for (const c of chips) c.setAttribute('aria-pressed', String(c === chip));
+        apply();
+      });
+    }
+    inherited?.addEventListener('change', apply);
+    search.addEventListener('input', apply);
+  }
+</script>

@@ -1,6 +1,7 @@
 import { LoadProgress } from '../assets/load-progress';
 import { DefaultLoadingView, LoadingView } from './loading-view';
 
+/** Options of `LoadingScreen.show`. */
 export type LoadingScreenOptions = {
   /** The view to show. By default one made by the factory given to `LoadingScreen.setDefaultView`. */
   view?: LoadingView;
@@ -44,6 +45,7 @@ export class LoadingScreen {
   private hidden = false;
 
   private constructor(
+    /** The view this screen shows; disposed by `hide()` once the fade-out ends. */
     public readonly view: LoadingView,
     container: HTMLElement | undefined,
     fadeOutDuration: number,
@@ -89,6 +91,10 @@ export class LoadingScreen {
     return this.hidden;
   }
 
+  /**
+   * Passes a load's progress on to the view, e.g. as a loader's `onProgress`. Ignored once `hide()`
+   * has been called.
+   */
   public setProgress(progress: LoadProgress): void {
     if (!this.hidden) {
       this.view.setProgress(progress);

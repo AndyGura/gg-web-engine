@@ -57,7 +57,7 @@ export const DEFAULT_FREE_CAMERA_GAMEPAD_BINDING: FreeCameraGamepadBinding = {
 };
 
 /**
- * Options for configuring a FreeCameraInput controller.
+ * Options for configuring a `FreeCameraController`.
  */
 export type FreeCameraControllerOptions = {
   /**
@@ -91,7 +91,7 @@ export type FreeCameraControllerOptions = {
    */
   cameraBoostMultiplier: number;
   /**
-   * The speed of camera rotation in radians per 1000px mouse movement. 1 by default
+   * The speed of camera rotation in radians per 1000px mouse movement. 2 by default
    */
   cameraRotationSensitivity: number;
   /**
@@ -174,6 +174,12 @@ export class FreeCameraController extends IEntity implements IRebindableControll
   static readonly entityTypeName: string = 'FreeCameraController';
   public readonly tickOrder = TickOrder.INPUT_CONTROLLERS;
 
+  /**
+   * The settings in use: the constructor's options over the defaults. `setKeys`/`setGamepad` write
+   * to it; change keys and controls through them. Speeds, sensitivity and the pointer-lock flags
+   * are read as they are used, the elasticity factors when the controller is spawned, and
+   * `mouseOptions` only by the constructor.
+   */
   public readonly options: FreeCameraControllerOptions;
 
   /**
@@ -225,6 +231,11 @@ export class FreeCameraController extends IEntity implements IRebindableControll
 
   protected _spherical: MutableSpherical = { phi: 0, radius: 1, theta: 0 };
 
+  /**
+   * Whether the controller flies the camera; inherited from the parent like any entity's `active`.
+   * Activating it again re-reads the look direction from the camera's current rotation (`reset()`),
+   * so the view doesn't jump back to where this controller left it.
+   */
   get active(): boolean {
     return super.active;
   }
@@ -236,6 +247,12 @@ export class FreeCameraController extends IEntity implements IRebindableControll
     super.active = value;
   }
 
+  /**
+   * The look direction in spherical coordinates (`Pnt3.toSpherical`: `theta` the azimuth from +X,
+   * `phi` the angle from +Z, radians), which the camera's rotation is built from on every tick.
+   * Setting it turns the view at once (stopping an elastic rotation under way); `phi` is clamped
+   * just inside (0, PI), so the camera never looks straight up or down.
+   */
   public get spherical(): Spherical {
     return this._spherical;
   }
@@ -269,7 +286,7 @@ export class FreeCameraController extends IEntity implements IRebindableControll
   }
 
   /**
-   * Creates a new FreeCameraInput instance.
+   * Creates a new `FreeCameraController`.
    * @param keyboard The keyboard input controller to use for camera movement.
    * @param camera The camera entity to control.
    * @param options Optional configuration options for the controller.
@@ -295,11 +312,21 @@ export class FreeCameraController extends IEntity implements IRebindableControll
     this.bindings = new ControllerBindings(this.options, DEFAULT_FREE_CAMERA_GAMEPAD_BINDING, this._onRemoved$);
   }
 
+  /**
+   * Re-reads the look direction from the camera's current rotation and stops an elastic rotation
+   * under way - after something else turned the camera.
+   */
   public reset(): void {
     this._spherical = Pnt3.toSpherical(Pnt3.rot({ x: 0, y: 0, z: -1 }, this.camera.rotation));
     this.resetMotion$.next();
   }
 
+  /**
+   * Reads the look direction from the camera, binds the keys, the mouse and (when the world has a
+   * `gamepadInput`) the gamepad, and starts flying the camera on each tick of its renderer while
+   * `active`. The mouse and direction inputs run while the world's `inputEnabled` is on. All of it
+   * ends when the controller is removed.
+   */
   async onSpawned(world: GgWorld<any, any>): Promise<void> {
     await super.onSpawned(world);
     this.bindings.followKeymap(this.directionsInput, o => o.keymap);
@@ -510,6 +537,7 @@ export class FreeCameraController extends IEntity implements IRebindableControll
     );
   }
 
+  /** Leaves the world and stops the mouse and direction inputs, releasing pointer lock. */
   async onRemoved(): Promise<void> {
     await super.onRemoved();
     await this.mouseInput.stop(true);

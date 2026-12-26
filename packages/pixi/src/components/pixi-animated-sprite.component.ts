@@ -6,6 +6,7 @@ import { cloneContainer } from '../utils/clone-container';
 
 /** One named clip's frames plus its own playback speed - see `PixiFactory.createAnimatedSprite`. */
 export type PixiAnimationClip = {
+  /** The clip's frames, in playback order: one texture (an atlas sub-texture) per frame. */
   frames: AnimatedSprite['textures'];
   /** Playback speed, in frames per second. Default 10. */
   fps?: number;

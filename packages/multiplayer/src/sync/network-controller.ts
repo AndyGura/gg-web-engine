@@ -39,6 +39,7 @@ import { NetDebugPanel } from './net-debug-panel';
 
 /** What the network layer reports about one connected peer. */
 export interface PeerInfo {
+  /** The peer's id in the room. */
   peerId: string;
   /**
    * last position the peer reported (`null` = spectating), `undefined` until its first heartbeat. In
@@ -56,8 +57,14 @@ export interface PeerInfo {
 
 /** Cumulative traffic counters. `bytes` (serialized characters) only grow while {@link NetworkController.measureTraffic} is on. */
 export interface NetTrafficCounters {
+  /** Messages of every kind. */
   messages: number;
+  /** Entity snapshots carried by `state` messages. */
   stateItems: number;
+  /**
+   * Characters of the messages serialized as JSON, counted only while
+   * {@link NetworkController.measureTraffic} is on or the `net_panel` overlay is shown.
+   */
   bytes: number;
 }
 
@@ -65,6 +72,7 @@ export interface NetTrafficCounters {
 export interface NetPeerStats extends PeerInfo {
   /** the clock offset estimate `offsetMs` is slewing toward, ms */
   targetOffsetMs: number;
+  /** Clock-sync samples (answered pings) received from the peer since its link opened. */
   clockSamples: number;
   /** whether the peer's timestamps are converted yet (they count as "now" until then) */
   clockReady: boolean;
@@ -72,15 +80,21 @@ export interface NetPeerStats extends PeerInfo {
   silentMs: number;
   /** networked entities the peer owns */
   owned: number;
+  /** Traffic received from the peer. */
   received: NetTrafficCounters;
   /**
    * cumulative age of the peer's state snapshots when they arrived (and how many), counted once its
    * clock is ready: the one-way latency as the synced clocks see it
    */
   stateAgeSumMs: number;
+  /** Snapshots summed in {@link stateAgeSumMs}; the average one-way latency is `sum / count`. */
   stateAgeCount: number;
-  /** state messages of the peer that arrived, and that never did (gaps in its message counter) */
+  /** state messages of the peer that arrived */
   stateMessages: number;
+  /**
+   * State messages of the peer that never arrived: gaps in its message counter (a gap after a
+   * paused stream isn't counted, and a late message takes back the loss it was counted as).
+   */
   stateMessagesLost: number;
   /** times a replica of one of the peer's entities was teleported because it was beyond `snapDistance` */
   snaps: number;
@@ -90,6 +104,7 @@ export interface NetPeerStats extends PeerInfo {
    * snapshots: near zero for steady motion on a good link, whatever the latency
    */
   targetJumpSum: number;
+  /** Snapshots summed in {@link targetJumpSum}. */
   targetJumpCount: number;
   /** how many of those jumps were lunges: above a quarter of `snapDistance` */
   lunges: number;
@@ -97,22 +112,31 @@ export interface NetPeerStats extends PeerInfo {
 
 /** A reading of the controller's live numbers; counters are cumulative, so rates are the difference of two readings. */
 export interface NetStats {
+  /** The controller's session state at the reading. */
   sessionState: NetworkSessionState;
+  /** The local peer's id. */
   localPeerId: string;
+  /** The controller's current {@link NetworkController.sendRate}. */
   sendRate: number | 'tick';
+  /** The controller's current {@link NetworkController.keepaliveRate}, broadcasts per second. */
   keepaliveRate: number;
-  /** networked entities, and how many of them the local peer owns / possesses / corrects as replicas */
+  /** networked entities the controller tracks */
   entities: number;
+  /** Networked entities the local peer owns (and broadcasts). */
   owned: number;
+  /** Networked entities the local peer possesses. */
   possessed: number;
+  /** Networked entities other peers own, corrected here as replicas (`entities - owned`). */
   replicas: number;
   /** messages handed to the transport, counted once per target peer */
   sent: NetTrafficCounters;
+  /** Messages received from connected peers (after any simulated lag delivered them). */
   received: NetTrafficCounters;
   /** unreliable messages the transport dropped over a backed-up send buffer, `null` if it doesn't count them */
   droppedUnreliable: number | null;
   /** the `net_lag` conditions, `null` when the link isn't conditioned */
   simulatedLag: string | null;
+  /** One entry per connected peer. */
   peers: NetPeerStats[];
 }
 
@@ -128,8 +152,23 @@ const countTraffic = (counters: NetTrafficCounters, msg: WireMessage, times: num
   }
 };
 
+/**
+ * Where a {@link NetworkController} is in its session:
+ * - `'idle'` - never connected, or the last {@link NetworkController.connect} failed;
+ * - `'connecting'` - `connect()` is joining the room (transport connecting, join dumps arriving);
+ * - `'joined'` - in the room: owned state is broadcast, replicas corrected;
+ * - `'away'` - the tab is hidden ({@link NetworkController.goAway}): everything was handed over and
+ *   nothing is broadcast but heartbeats, until {@link NetworkController.returnFromAway} resyncs;
+ * - `'left'` - after {@link NetworkController.leave}: alone, the local peer owns every entity;
+ *   `connect()` rejoins.
+ */
 export type NetworkSessionState = 'idle' | 'connecting' | 'joined' | 'away' | 'left';
 
+/**
+ * Options of {@link NetworkController} (and of `Network2dController`/`Network3dController`). Only
+ * `transport` is required.
+ * @typeParam D - the world's point type (`Point2` or `Point3`)
+ */
 export interface NetworkControllerOptions<D> {
   /** what moves the messages - `WebRtcMeshTransport` for P2P, `LoopbackTransport` in-process */
   transport: ITransport;
@@ -158,7 +197,10 @@ export interface NetworkControllerOptions<D> {
   tuning?: Partial<CorrectionTuning>;
   /** Free-entity arbitration runs every N world ticks. Default 15. */
   arbitrationIntervalTicks?: number;
-  /** Default 1000. */
+  /**
+   * How often a heartbeat (the local position, the away flag) goes to every connected peer, ms; the
+   * same timer judges peer silence and passes the position to the transport's zoning. Default 1000.
+   */
   heartbeatIntervalMs?: number;
   /**
    * a peer silent this long is taken over. Default 4000 (3+ missed heartbeats). Silence is never
@@ -172,9 +214,9 @@ export interface NetworkControllerOptions<D> {
    * just opened gets a burst first: `clockSyncBurstCount` pings `clockSyncBurstIntervalMs` apart.
    */
   clockSyncIntervalMs?: number;
-  /** Default 5. */
+  /** Clock-sync pings sent to a newly opened link in its first burst. Default 5. */
   clockSyncBurstCount?: number;
-  /** Default 150. */
+  /** Time between two pings of a new link's burst, ms. Default 150. */
   clockSyncBurstIntervalMs?: number;
   /** how long `connect()` waits for join dumps. Default 5000. */
   joinTimeoutMs?: number;
@@ -335,12 +377,26 @@ export class NetworkController<D = any, R = any> extends IEntity<D, R> {
   static readonly entityTypeName: string = 'NetworkController';
   public readonly tickOrder = TickOrder.NETWORK_IN;
 
+  /** What moves this peer's messages, from {@link NetworkControllerOptions.transport}. */
   public readonly transport: ITransport;
+  /** The strategy that arbitrates Free entities between peers (default `NearestPeerOwnership`). */
   public readonly ownership: IOwnershipStrategy<D>;
+  /**
+   * State broadcasts per second, or `'tick'` for every world tick (right after the physics step);
+   * never more than one per tick. Read at every tick, so it can be changed live. Default 30.
+   */
   public sendRate: number | 'tick';
+  /**
+   * Broadcasts per second of an owned entity whose state (and input, epoch, possessor) hasn't
+   * changed since it was last sent, e.g. asleep. Read at every broadcast. Default 2.
+   */
   public keepaliveRate: number;
   /** correction tuning in effect (entity `networkTuning` overrides on top). Mutable, e.g. via `net_tuning`. */
   public readonly tuning: CorrectionTuning;
+  /**
+   * Simulated bad network on this peer's receive path (the `net_lag` console command): set its
+   * fields to delay or drop incoming messages, {@link LinkConditioner.reset} for a clean link.
+   */
   public readonly conditioner: LinkConditioner;
   /**
    * Whether {@link netStats} also counts bytes: every message is serialized once more for it, so it is
@@ -506,22 +562,32 @@ export class NetworkController<D = any, R = any> extends IEntity<D, R> {
   // public API
   // ---------------------------------------------------------------------------------------------
 
+  /** The local peer's id: the transport's {@link ITransport.localPeerId}. */
   get localPeerId(): string {
     return this.transport.localPeerId;
   }
 
+  /** Where the controller is in its session right now, see {@link NetworkSessionState}. */
   get sessionState(): NetworkSessionState {
     return this._sessionState$.getValue();
   }
 
+  /** Emits the session state on every change, starting with the current one. */
   get sessionState$(): Observable<NetworkSessionState> {
     return this._sessionState$.asObservable();
   }
 
+  /**
+   * The connected peers (the local one excluded), starting with the current list. Emits when a link
+   * opens or closes, a peer departs or turns away, and on every heartbeat timer run (fresh positions
+   * and clock numbers). A peer merely out of zoning range is no longer listed, though it is still
+   * in the room.
+   */
   get peers$(): Observable<ReadonlyArray<PeerInfo>> {
     return this._peers$.asObservable();
   }
 
+  /** The connected peers right now (the latest value of {@link peers$}). */
   get peerInfos(): ReadonlyArray<PeerInfo> {
     return this._peers$.getValue();
   }
@@ -624,10 +690,18 @@ export class NetworkController<D = any, R = any> extends IEntity<D, R> {
     this.debugPanel.shown = value;
   }
 
+  /**
+   * Emits whenever a networked entity's possessor changes, on the local or any remote peer's doing:
+   * `from`/`to` are peer ids, `null` for Free (a release, a takeover clearing it).
+   */
   get possessionChanged$(): Observable<{ entity: IEntity; from: string | null; to: string | null }> {
     return this._possessionChanged$.asObservable();
   }
 
+  /**
+   * Emits whenever a networked entity's owner changes (a claim, a possession, a takeover, a
+   * {@link leave}): `from` is `''` when the owner was unknown, `epoch` the new ownership generation.
+   */
   get ownershipChanged$(): Observable<{ entity: IEntity; from: string; to: string; epoch: number }> {
     return this._ownershipChanged$.asObservable();
   }
@@ -787,10 +861,15 @@ export class NetworkController<D = any, R = any> extends IEntity<D, R> {
     this.broadcast({ t: 'release', entityId: rec.id, epoch: rec.epoch });
   }
 
+  /** Peer id of the peer possessing `entity`, `null` when it is Free or not networked. */
   possessorOf(entity: IEntity): string | null {
     return this.recordsByEntity.get(entity)?.possessor ?? null;
   }
 
+  /**
+   * Whether the local peer possesses `entity`. `false` while a {@link possess} call is still queued
+   * (made outside a joined session, or before the entity could be registered).
+   */
   isLocallyPossessed(entity: IEntity): boolean {
     return this.possessorOf(entity) === this.localPeerId;
   }
@@ -801,6 +880,10 @@ export class NetworkController<D = any, R = any> extends IEntity<D, R> {
     return rec ? rec.owner : this.localPeerId;
   }
 
+  /**
+   * Whether the local peer owns `entity` (broadcasts its state). `true` for an entity that isn't
+   * networked, including one not classified yet - check {@link isNetworked} too where that matters.
+   */
   isLocallyOwned(entity: IEntity): boolean {
     return this.ownerOf(entity) === this.localPeerId;
   }
@@ -951,6 +1034,12 @@ export class NetworkController<D = any, R = any> extends IEntity<D, R> {
   // entity lifecycle
   // ---------------------------------------------------------------------------------------------
 
+  /**
+   * Called by the world when the controller is added: installs the peer-id name prefix
+   * (`prefixEntityNames`), defaults the level loader to the world's, starts tracking the world's
+   * entities, visibility and ticks, and registers the `net_*` console commands when
+   * `window.ggstatic` exists. Doesn't connect: call {@link connect} after adding it.
+   */
   onSpawned(world: GgWorld<D, R>): void {
     super.onSpawned(world);
     this.installNamePrefix();
@@ -974,6 +1063,10 @@ export class NetworkController<D = any, R = any> extends IEntity<D, R> {
     this.registerConsoleCommands(world);
   }
 
+  /**
+   * Called by the world when the controller is removed: {@link leave}s the session, stops tracking
+   * the world, removes the console commands and the net panel, and uninstalls the name prefix.
+   */
   onRemoved(): void {
     const world = this.world;
     this.leave();

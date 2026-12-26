@@ -1,0 +1,440 @@
+---
+title: Levels as JSON
+description: Describe a scene as a JSON document of entities, load and unload it with world.loader, wire entity events to behavior with blueprints, and turn live entities back into JSON.
+sidebar:
+  order: 5
+sources:
+  - packages/core/src/base/level-loader.ts
+  - packages/core/src/2d/level-loader.ts
+  - packages/core/src/3d/level-loader.ts
+  - packages/core/src/3d/loader.ts
+  - packages/core/src/base/blueprint
+  - packages/core/src/base/interfaces/i-serializable-entity.ts
+  - packages/core/schema
+  - etc/validate_levels.mjs
+  - examples/3d/primitives
+  - examples/2d/primitives
+  - examples/3d/prompt-to-level
+  - templates/2d-platformer/src
+  - templates/3d-character/src
+verified: 35a1eee7
+---
+import Api from '../../../../components/guides/Api.astro';
+import ApiCards from '../../../../components/guides/ApiCards.astro';
+import ExampleCards from '../../../../components/guides/ExampleCards.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+A level is data: a <Api name="LevelJson" /> with an `entities` array, each entry naming a class and
+its settings. `world.loader` (a <Api name="LevelLoader" />) builds the entities and hands back one
+group entity that owns them all. Because a level is data, it can ship as a static file, change
+without a rebuild, be written by a designer or an AI agent, be checked against a JSON Schema, and be
+saved back from the running world. The multiplayer package uses the same format to rebuild an entity
+on other peers.
+
+## A first level
+
+```ts
+import { Camera3dEntity, LevelJson } from '@gg-web-engine/core';
+import { ThreeGgWorld, ThreeVisualTypeDocRepo } from '@gg-web-engine/three';
+declare const world: ThreeGgWorld;
+declare const canvas: HTMLCanvasElement;
+// ---cut---
+const level: LevelJson = {
+  entities: [
+    {
+      class: 'Primitive',
+      shape: 'BOX',
+      name: 'Floor',
+      config: {
+        dimensions: { x: 20, y: 20, z: 1 },
+        material: { color: 0x888888, shading: 'standart', receiveShadow: true },
+        body: { bodyType: 'static' },
+      },
+    },
+    // no `body`: a dynamic 1 kg body. 3D is Z-up, so the crate starts 5 m above the floor
+    { class: 'Primitive', shape: 'BOX', name: 'Crate', position: { x: 0, y: 0, z: 5 }, config: { dimensions: { x: 1, y: 1, z: 1 } } },
+    { class: 'Light', config: { type: 'AMBIENT', intensity: 0.4 } },
+    { class: 'Light', name: 'Sun', position: { x: 10, y: -10, z: 20 }, config: { type: 'DIRECTIONAL', castShadow: true, target: { x: 0, y: 0, z: 0 } } },
+    // a camera looks along its local -Z: tilted 60° about X, it looks down towards +Y
+    { class: 'Camera', name: 'MainCamera', position: { x: 0, y: -12, z: 6 }, rotation: { x: 0.5, y: 0, z: 0, w: 0.866 } },
+  ],
+};
+
+const group = await world.loader.loadLevel(level, 'Room');
+const camera = group.getChildEntityByName<Camera3dEntity<ThreeVisualTypeDocRepo>>('MainCamera');
+world.addRenderer(camera.camera, canvas);
+```
+
+Each entry has these fields:
+
+| Field | Meaning |
+|---|---|
+| `class` | Required. A built-in class (below) or one you registered. |
+| `name` | Optional. Without it the entity is named `<levelName>__<class>_<index>`, e.g. `Room__Light_2`. |
+| `position`, `rotation` | `Point3` and a quaternion in 3D, `Point2` and an angle in radians in 2D. |
+| `shape` | For `"Primitive"` and `"Trigger"`: `"BOX"`, `"SPHERE"`, `"CIRCLE"`, ... |
+| `config` | The class's own settings. |
+| `events` | Blueprint bindings, see [Blueprints](#blueprints-events-wired-in-the-json). |
+
+The loader merges `shape`, `position`, `rotation` and the resolved `name` into `config` and passes
+that one flat object to the class's generator function.
+
+Names are unique in a world: `addEntity` throws on a collision, and so does `loadLevel` when the
+level name or any entity name is already taken. Give each loaded *instance* its own level name (two
+copies of one room need two names). The fallback names depend only on the level name and the
+document, so every peer loading the same JSON under the same name gets the same names, which is what
+[multiplayer](/learn/building/multiplayer/) uses as network ids.
+
+## Loading, progress and unloading
+
+<Api name="LevelLoader.loadLevel" /> takes a parsed document, and
+<Api name="LevelLoader.loadLevelFromUrl" /> fetches one first. Both take `{ onProgress, signal }`
+and resolve to a <Api name="GroupEntity" /> that is already in the world, with every built entity
+parented under it.
+
+```ts
+import { LoadingScreen } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+declare const world: ThreeGgWorld;
+// ---cut---
+const loading = LoadingScreen.show();
+const abort = new AbortController(); // abort.abort() rejects the load with an AbortError
+const level = await world.loader
+  .loadLevelFromUrl('levels/forest.json', 'Forest', {
+    onProgress: p => loading.setProgress(p), // p.fraction, p.loadedItems/totalItems, p.bytesLoaded/bytesTotal
+    signal: abort.signal,
+  })
+  .finally(() => loading.hide()); // also on failure, or the error stays hidden behind the loading screen
+
+// later: remove and dispose every entity of the level, and free what only it loaded
+world.removeEntity(level, true);
+```
+
+A load runs in two steps under one progress. First every asset the entries declare (models,
+textures, sounds, the clips of `"PlaySound"` nodes) is loaded in parallel. Then the entities are
+built in document order, finding those assets in the loader's cache. `fraction` never goes down;
+`totalItems` can grow while a model turns out to reference props; `bytesTotal` is `null` while a
+server hides a file's size. See <Api name="LoadProgress" />.
+
+Failures leave nothing behind. An aborted load removes everything it built and caches nothing. A
+generator that throws (a `"Primitive"` box without `dimensions`, say) makes the loader remove the
+half-built level before the error reaches you.
+
+The level holds its assets until it is removed. To switch levels without downloading shared models
+twice, load the next level before removing the current one. Several levels can be loaded at once,
+so things that outlive a level swap (the camera, global lighting) can live in a level you load once
+and never remove, or be created in code.
+
+Two lookups find an entity afterwards, and both throw when the name is unknown:
+`level.getChildEntityByName(name)` searches the level's subtree, `world.getEntityByName(name)` the
+whole world.
+
+## Built-in classes
+
+`world.loader` registers these classes in every world of the matching dimension. The settings types
+on the right document every `config` field.
+
+| Class | 2D | 3D | Builds | Settings |
+|---|---|---|---|---|
+| `"Primitive"` | yes | yes | a display object and a rigid body | <Api name="PrimitiveSettings" />, <Api name="Primitive3DSettings" /> |
+| `"Trigger"` | yes | yes | a trigger volume, physics only | <Api name="TriggerSettings" />, <Api name="Trigger3DSettings" /> |
+| `"Camera"` | yes | yes | a camera, not attached to a canvas | <Api name="Camera2DSettings" />, <Api name="Camera3DSettings" /> |
+| `"Player"` | yes | yes | a capsule character controller; in 3D optionally an animated GLB model | <Api name="Player2DSettings" />, <Api name="Player3DSettings" /> |
+| `"Sound"` | yes | yes | a static audio source (ambience, level music) | <Api name="Sound2DSettings" />, <Api name="Sound3DSettings" /> |
+| `"Environment"` | yes | yes | background (3D: also environment map and fog) while the level is loaded | <Api name="Environment2DSettings" />, <Api name="Environment3DSettings" /> |
+| `"ParallaxLayer"` | yes | | a scrolling background texture | <Api name="ParallaxLayer2DSettings" /> |
+| `"Light"` | | yes | an ambient, hemisphere, directional, point or spot light | <Api name="Light3DSettings" /> |
+| `"Sprite"` | | yes | a camera-facing textured quad | <Api name="Sprite3DSettings" /> |
+| `"GroundProjectedSky"` | | yes | a panorama with a ground to stand on | <Api name="GroundProjectedSky3DSettings" /> |
+| `"Backdrop"` | | yes | distant scenery drawn behind the level, with nested `children` | <Api name="Backdrop3DSettings" /> |
+| `"Glb"` | | yes | a model exported from Blender (`.glb` + `.meta`) | <Api name="Glb3DSettings" /> |
+| `"GgCar"` | | yes | a drivable car with a box chassis and cylinder wheels | <Api name="GgCar3DSettings" /> |
+| `"MapGraph"` | | yes | a map streamed in chunks around a cursor | <Api name="MapGraph3DSettings" /> |
+
+Things worth knowing before writing entries by hand:
+
+- **3D materials are unlit unless they say otherwise.** `material.shading` defaults to `"unlit"`, a
+  flat color that ignores lights and shadows. A lit surface needs `"shading": "standart"` (the
+  engine's spelling). The [prompt-to-level example](/examples/) records an agent making exactly this
+  mistake: 31 materials with `castShadow` and a sun, all drawn flat.
+- **`"Primitive"` bodies are dynamic by default**: `bodyType: "dynamic"`, `mass: 1`, `friction: 0.5`,
+  `restitution: 0.2`, colliding with everything. Anything that should not fall needs
+  `"body": { "bodyType": "static" }`. Each shape has required fields (`dimensions` for a box,
+  `radius` for a sphere or circle, `children` for a compound); a missing one fails the load.
+- **A class needing a scene the world lacks builds nothing.** A `"Camera"` without a visual scene, a
+  `"Trigger"` without physics or a `"Sound"` without an audio scene is skipped with a console warning.
+- **Levels don't wire input.** `"Camera"`, `"Player"` and `"GgCar"` build the entity only. Look it
+  up after loading and attach a renderer or a controller in code, as the
+  [3d-character template](https://github.com/AndyGura/gg-web-engine/tree/main/templates/3d-character)
+  does with its `Player` and `MainCamera`.
+- **`"MapGraph"` streams nothing on its own.** Drive its `loaderCursor$` with the player's position;
+  see <Api name="MapGraph3dEntity" />.
+
+## Your own classes
+
+<Api name="LevelLoader.registerClass" /> adds a class alias. Its generator receives the world, the
+merged settings and the load's options, and must return an <Api name="IEntity" />. Register it before
+loading a level that uses it: an entry whose class has no generator is skipped with a warning, and so
+is a generator result that isn't an entity.
+
+```ts
+import { Entity3d, Gg3dWorld, LoadTaskOptions, Point3, Point4 } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+declare const world: ThreeGgWorld;
+// ---cut---
+type StatueSettings = { model: string; position?: Point3; rotation?: Point4 };
+
+world.loader.registerClass(
+  'Statue',
+  async (w: Gg3dWorld, settings: StatueSettings, load: LoadTaskOptions) => {
+    // passing `load` on makes this load part of the level's progress, abort and lifetime
+    const object3D = await w.loader.loadModel(settings.model, load);
+    const statue = new Entity3d({ object3D });
+    if (settings.position) statue.position = settings.position;
+    if (settings.rotation) statue.rotation = settings.rotation;
+    return statue;
+  },
+  // optional: declare the files up front, so the level preloads them with everything else
+  { assets: (settings: StatueSettings) => [{ kind: 'glb', url: settings.model }] },
+);
+```
+
+```json
+{ "class": "Statue", "name": "Hero", "position": { "x": 0, "y": 4, "z": 0 }, "config": { "model": "assets/hero" } }
+```
+
+The `assets` hook is optional. Without it the level still loads, but it learns about the model only
+when the generator asks for it, so the progress bar's total grows late. An asset in the hook must use
+the same URL and options as the generator's own call, or the cache misses and the file loads twice.
+
+A class of your own (not a plain `Entity3d` as above) declares
+`static readonly entityTypeName: string = 'ClassName';`, so unnamed instances read as `ClassName_0`
+in logs and the dev console. Two examples in the repo show the common shapes: the primitives demos'
+`ShapeSpawner` extends `IEntity` and stops its timer in `dispose()`, so removing the level stops it;
+the [2d-platformer template](https://github.com/AndyGura/gg-web-engine/tree/main/templates/2d-platformer)'s
+`Coin` extends `Trigger2dEntity` and adds an `onCollected` observable for the level's `events` to bind.
+
+## Blueprints: events wired in the JSON
+
+An entry's `events` maps the name of an observable property on the built entity to something to run
+each time it emits. Any observable works: a trigger's `onEntityEntered`/`onEntityLeft`, a body's
+`onCollisionStart`, or one your own class defines.
+
+```json
+{
+  "entities": [
+    {
+      "class": "Trigger",
+      "name": "KillFloor",
+      "position": { "x": 0, "y": 0, "z": -15 },
+      "config": { "dimensions": { "x": 1000, "y": 1000, "z": 1 } },
+      "events": { "onEntityEntered": { "type": "RemoveEntity", "settings": { "dispose": true } } }
+    },
+    {
+      "class": "Primitive",
+      "shape": "BOX",
+      "name": "Bumper",
+      "config": { "dimensions": { "x": 1, "y": 2, "z": 1 }, "body": { "bodyType": "static" } },
+      "events": {
+        "onCollisionStart": {
+          "type": "PlaySound",
+          "settings": {
+            "clip": "assets/audio/tap.mp3",
+            "impactClips": [{ "minImpulse": 150, "clip": "assets/audio/crash.mp3" }]
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+A binding takes one of three forms:
+
+- `{ "type": "RemoveEntity", "settings": { ... } }`: one node with settings.
+- `"RemoveEntity"`: the same node with default settings.
+- `"SomeName"`: a graph from the level's top-level `blueprints` map. A string is looked up there
+  first, then as a node type.
+
+The two built-in nodes take the event's value as their input. <Api name="RemoveEntityBlueprintNode" />
+removes the entity it receives (`settings.dispose` also disposes it). <Api name="PlaySoundBlueprintNode" />
+plays a one-shot sound at the value's `position` (the entity that entered a trigger, or the contact
+point of a collision); with `impactClips` it picks the clip by the collision's `impulse`. See
+<Api name="PlaySoundNodeSettings" /> for volume, bus and the rest.
+
+Each binding builds its own blueprint instance and becomes a child of the entity it is bound to, so
+removing that entity with `dispose` (alone or with its level) ends the binding too. Bindings that
+can't be resolved (an unknown node type, a property that isn't an observable) are skipped with a
+console warning. In a multiplayer session a binding runs only on the peer with authority over the
+event, through <Api name="GgWorld.eventAuthority" />; see [Multiplayer](/learn/building/multiplayer/).
+
+### Graphs and your own nodes
+
+A node is a <Api name="BlueprintNode" /> subclass with named input and output pins. A `trigger` call
+feeds an input pin; `emit` fires an output pin, which `links` route into other nodes. Keep the
+class generic over the world's types, as the built-in nodes are, so the factory's result matches a
+typed world's loader.
+
+```ts
+import { BlueprintNode, GgWorldTypeDocRepo } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+declare const world: ThreeGgWorld;
+// ---cut---
+let score = 0;
+
+class ScoreNode<D, R, T extends GgWorldTypeDocRepo<D, R>> extends BlueprintNode<D, R, T> {
+  public readonly inputs = [{ name: 'trigger', kind: 'exec' as const }];
+  public readonly outputs = [{ name: 'scored', kind: 'data' as const }];
+
+  public trigger(inputName: string): void {
+    if (inputName !== 'trigger') return;
+    score += this.settings.points ?? 1; // `settings` are the node's settings from the JSON
+    this.emit('scored', score);
+  }
+}
+
+// 'trigger' is the default input pin, so "Score" also works as a one-node binding
+world.loader.registerBlueprintNode('Score', (w, settings) => new ScoreNode(w, settings), 'trigger');
+```
+
+A graph wires nodes together. Every graph used from `events` declares its entry point as
+`inputs.in`:
+
+```json
+{
+  "entities": [
+    {
+      "class": "Trigger",
+      "name": "Checkpoint",
+      "position": { "x": 0, "y": 20, "z": 1 },
+      "config": { "dimensions": { "x": 4, "y": 1, "z": 2 } },
+      "events": { "onEntityEntered": "ScoreWithChime" }
+    }
+  ],
+  "blueprints": {
+    "ScoreWithChime": {
+      "nodes": [
+        { "id": "score", "type": "Score", "settings": { "points": 10 } },
+        { "id": "chime", "type": "PlaySound", "settings": { "clip": "assets/audio/chime.mp3", "spatial": false } }
+      ],
+      "links": [{ "from": { "node": "score", "pin": "scored" }, "to": { "node": "chime", "pin": "trigger" } }],
+      "inputs": { "in": { "node": "score", "pin": "trigger" } }
+    }
+  }
+}
+```
+
+Register nodes before loading the level. A node that loads files can declare them with a fourth
+`assets` argument to `registerBlueprintNode`, like a class's hook.
+
+## Turning entities back into JSON
+
+<Api name="LevelLoader.serializeEntity" /> returns the entry that would rebuild an entity as it is
+now, and <Api name="LevelLoader.serializeLevel" /> does it for every entity of a level: a savegame, a
+level editor's "save", a runtime spawn sent to another peer.
+
+```ts
+import { LevelJson } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+declare const world: ThreeGgWorld;
+declare const levelJson: LevelJson;
+// ---cut---
+let level = await world.loader.loadLevel(levelJson, 'Level');
+// ... play: crates get pushed, cars change gear ...
+const saved = world.loader.serializeLevel(level);
+localStorage.setItem('save', JSON.stringify({ ...saved, blueprints: levelJson.blueprints }));
+
+// restore: drop the live level, load the saved one under the same name
+world.removeEntity(level, true);
+level = await world.loader.loadLevel(JSON.parse(localStorage.getItem('save')!), 'Level');
+```
+
+The loader tries three sources, in order:
+
+1. **Live state.** `"Primitive"`, `"Trigger"` and `"Light"` are read back from their bodies, meshes
+   and lights: shape, body options, velocities, material, light settings. This works for an entity
+   built in code too, such as one from `world.addPrimitiveRigidBody`.
+2. **The entity itself**, when it implements <Api name="ISerializableEntity" />. `GgCarEntity` and
+   the character controllers do, including their current state (gear, throttle, crouching).
+3. **How it was built.** Any entity made by the loader echoes the `class`, `shape` and `config` it was
+   built from, with its current `name`, `position` and `rotation`.
+
+Anything else (a child an entity created for itself, an entity built in code with no live
+serializer) makes `serializeEntity` log a warning and return `undefined`. `serializeLevel` covers the
+level's children that the loader built and skips the rest silently.
+
+Bindings are not fully round-tripped. Entries from sources 2 and 3 keep their `events`; entries read
+from live state (`"Primitive"`, `"Trigger"`, `"Light"`) come back without them, so re-add those
+bindings before loading a saved level. The level's `blueprints` map isn't rebuilt either, which is
+why the snippet above stores it alongside.
+
+For a class of your own, implement `serializeSettings()` returning its `config` (read from current
+state, not the constructor's arguments). To serialize instances you construct directly rather than
+through the loader, pass the class to `registerClass` too: `registerClass('Boat', generator, Boat)`,
+or `{ entityClass: Boat, assets }` when you also have an `assets` hook.
+
+## Validating a level
+
+`@gg-web-engine/core` ships a JSON Schema (draft 2020-12) per dimension:
+`schema/level-3d.schema.json` and `schema/level-2d.schema.json`. Each built-in class is checked
+against its own settings (a `"BOX"` must have `dimensions`, unknown fields are errors); a class the
+schema doesn't know is only checked for the general entry shape. An editor validates and
+autocompletes a level file that names the schema:
+
+```json
+{ "$schema": "./node_modules/@gg-web-engine/core/schema/level-3d.schema.json", "entities": [] }
+```
+
+From the command line, or from code with any draft 2020-12 validator:
+
+```bash
+npx ajv-cli validate --spec=draft2020 -s node_modules/@gg-web-engine/core/schema/level-3d.schema.json -d level.json
+```
+
+```ts nocheck
+import Ajv2020 from 'ajv/dist/2020';
+import schema from '@gg-web-engine/core/schema/level-3d.schema.json';
+
+const validate = new Ajv2020({ allErrors: true }).compile(schema);
+if (!validate(levelJson)) console.error(validate.errors); // e.g. /entities/3/config must have required property 'dimensions'
+```
+
+`loadLevel` does not validate: it throws only on what it can't build. To check your own classes'
+`config` as well, write a schema that `$ref`s the engine's and adds an `if`/`then` per class. In the
+engine repo, `npm run validate:levels` validates every level in `examples/` and `templates/` (JSON
+files and `LevelJson` constants) on every pull request.
+
+<Aside>
+Levels are a good format for AI agents to write: the schema and the class list above are the whole
+contract. The prompt-to-level example is a level an agent wrote from a one-page prompt; see
+[AI agents](/learn/shipping/ai-agents/).
+</Aside>
+
+## Authoring 3D levels in Blender
+
+Hand-written JSON suits blockouts, arenas and gameplay objects. For modelled scenery, build the scene
+in Blender and export it with the engine's exporter add-on, which writes a `.glb` and a `.meta` file
+(physics bodies, dummies, props). A `"Glb"` entry places it:
+
+```json
+{ "class": "Glb", "name": "Town", "config": { "path": "assets/town", "receiveShadow": true } }
+```
+
+`path` has no extension. The model and the props its dummies reference become entities grouped under
+the entry's name, each named `<entry name>__<Blender object name>` (`Town__Fountain`), so the same file
+can be placed twice and every peer gets the same names. The loader preloads the pair with the rest of
+the level. [Models and assets](/learn/building/assets/) covers the add-on, the `.meta` format and
+loading models in code; for a large map streamed tile by tile, use a `"MapGraph"` entry.
+
+## Examples
+
+<ExampleCards dirs={['3d/primitives', '2d/primitives', '3d/prompt-to-level']} />
+
+The primitives demos load a small level with a `ShapeSpawner` class of their own (and in 3D a kill
+floor bound to `RemoveEntity`). The starter templates
+([2d-platformer](https://github.com/AndyGura/gg-web-engine/tree/main/templates/2d-platformer),
+[3d-character](https://github.com/AndyGura/gg-web-engine/tree/main/templates/3d-character),
+[multiplayer-cars](https://github.com/AndyGura/gg-web-engine/tree/main/templates/multiplayer-cars))
+each keep their level in `src/level.ts`.
+
+<ApiCards names={['LevelLoader', 'LevelJson', 'EntityJson', 'GroupEntity', 'BlueprintJson', 'BlueprintNode', 'ISerializableEntity', 'LoadProgress']} />

@@ -326,7 +326,9 @@ export interface Sound3DSettings {
   /** Whether to loop. Defaults to `true` - static/ambient sounds are normally continuous. */
   loop?: boolean;
 
+  /** Linear gain: `1` plays the clip at its own level, `0` is silent. Defaults to `1`. */
   volume?: number;
+  /** Playback speed factor, which also shifts the pitch: `2` plays twice as fast. Defaults to `1`. */
   playbackRate?: number;
 
   /** Positional 3D audio vs. flat/non-positional (ambient bed, level music, UI). Defaults to `true`. */
@@ -344,9 +346,13 @@ export interface Sound3DSettings {
   /** `'HRTF'` or `'equalpower'` - see `AudioPanningModel`. Defaults to the audio scene's `defaultPanningModel`. */
   panningModel?: AudioPanningModel;
 
+  /** Meters up to which the sound plays at full volume - see `IAudioSource3dComponent.refDistance`. */
   refDistance?: number;
+  /** Meters at which the `'linear'` model's falloff ends - see `IAudioSource3dComponent.maxDistance`. */
   maxDistance?: number;
+  /** How fast the volume falls off with distance - see `IAudioSource3dComponent.rolloffFactor`. */
   rolloffFactor?: number;
+  /** The falloff curve, see `AudioDistanceModel`. The audio source's default (`'linear'`) when left out. */
   distanceModel?: AudioDistanceModel;
 }
 
@@ -508,9 +514,10 @@ export type Player3DSettings = Partial<Omit<CharacterController3dEntityOptions, 
   /** Standing capsule centersDistance. Default 1.0. */
   centersDistance?: number;
   /**
-   * Material options for the auto-generated capsule mesh; omit (along with `model`) for a
-   * physics-only, invisible player. `model`, if given, loads an animated character model instead of
-   * the capsule mesh entirely - the rest of `display` (`color`/`shading`/...) is then ignored.
+   * Material options for the auto-generated capsule mesh, which is drawn whenever the world has a
+   * visual scene (a player is invisible only in a world without one). `model`, if given, loads an
+   * animated character model instead of the capsule mesh entirely - the rest of `display`
+   * (`color`/`shading`/...) is then ignored.
    */
   display?: DisplayObject3dOpts<any> & { model?: PlayerModel3DSettings };
   /**
@@ -531,7 +538,13 @@ export type Player3DSettings = Partial<Omit<CharacterController3dEntityOptions, 
  * (physics-only), same as omitting `WheelDisplayOptions.displayObject` does programmatically.
  */
 export interface GgCarWheelDisplaySettings {
+  /** Look of the generated wheel cylinder; `{}` when left out (see `DisplayObject3dOpts`). */
   material?: DisplayObject3dOpts<any>;
+  /**
+   * Which local axis of the wheel mesh is its axle, see `WheelDisplayOptions.wheelObjectDirection`.
+   * `'x'` when left out. The generated cylinder's axis is its local `Z`, so `'z'` lines it up with
+   * the wheel.
+   */
   wheelObjectDirection?: AxisDirection3;
 }
 
@@ -565,14 +578,42 @@ export type GgCarWheelSettings = GgCarSharedWheelSettings & {
  * carried over into {@link GgCar3DSettings} as-is (already plain JSON-serializable data).
  */
 export interface GgCar3DCommonSettings {
+  /** Suspension of every wheel, see `SuspensionOptions`. */
   suspension: GgCarProperties['suspension'];
+  /**
+   * Share of the drive force sent to the front axle: `1` front-wheel drive, `0` rear-wheel drive
+   * (`RVEntityTractionBias`), anything between splits it.
+   */
   tractionBias: GgCarProperties['tractionBias'];
+  /**
+   * Engine rpm per m/s of speed per unit of gear ratio (rpm = speed × factor × gear ratio). Left
+   * out, derived from `transmission.finalDriveRatio` and the driven wheels' radius `r`:
+   * `30 × finalDriveRatio / (π × r)`.
+   */
   mpsToRpmFactor?: GgCarProperties['mpsToRpmFactor'];
+  /**
+   * Engine: idle and highest rpm, the torque curve (N·m by rpm), how fast the revs rise and fall,
+   * the rev limiter and engine braking - see `GgCarProperties`.
+   */
   engine: GgCarProperties['engine'];
+  /**
+   * Brake forces, in Newtons per wheel: `frontAxleForce` and `rearAxleForce`, scaled by the brake
+   * pedal, and `handbrakeForce` on the rear wheels - see `GgCarProperties`.
+   */
   brake: GgCarProperties['brake'];
+  /**
+   * Gearbox: automatic or manual, the gear, reverse and final-drive ratios, efficiencies, the
+   * automatic's shift points and how long a shift takes - see `GgCarProperties`.
+   */
   transmission: GgCarProperties['transmission'];
+  /**
+   * Steering lock at full steering, in radians: one angle, or angles by speed - see
+   * `GgCarProperties`.
+   */
   maxSteerAngle: GgCarProperties['maxSteerAngle'];
+  /** Air drag (`dragCoefficient`, `frontalArea`, `airDensity`); none when left out. */
   aerodynamics?: GgCarProperties['aerodynamics'];
+  /** Rolling resistance coefficient, about 0.01-0.015 for car tyres on asphalt. Default `0`. */
   rollingResistance?: GgCarProperties['rollingResistance'];
 }
 
@@ -586,10 +627,18 @@ export interface GgCar3DCommonSettings {
  * field existed.
  */
 export interface GgCarStateSettings {
+  /** Selected gear: `-1` reverse, `0` neutral, `1` and up the forward gears - see `GgCarEntity.gear`. */
   gear?: number;
+  /** Throttle, `0` to `1` - see `GgCarEntity.acceleration`. */
   acceleration?: number;
+  /** Brake pedal, `0` to `1` - see `GgCarEntity.brake`. */
   brake?: number;
+  /** Whether the handbrake is pulled - see `GgCarEntity.handBrake`. */
   handBrake?: boolean;
+  /**
+   * Steering, `-1` to `1` of the current steering lock (`maxSteerAngle`) - see
+   * `GgCarEntity.steeringFactor`.
+   */
   steeringFactor?: number;
 }
 
@@ -660,6 +709,13 @@ export type MapGraphNodeJson = Omit<MapGraphNodeType, 'loadOptions'> & {
  * `gg-engine-level-json` skill's "MapGraph" section).
  */
 export interface MapGraph3DSettings {
+  /**
+   * The chunks and how they connect. `{ nodes, closed? }` (`type` `'array'`, the default) chains
+   * `nodes` in order, the last back to the first when `closed`; `{ type: 'grid', grid }` links
+   * every node of a square grid (as many rows as nodes per row) to the nodes beside it in its row
+   * and column. Each node is a `.glb`/`.meta` pair (`path`) with its absolute `position`/`rotation`
+   * and optional `loadOptions`. Neither may be empty.
+   */
   graph: { type?: 'array'; nodes: MapGraphNodeJson[]; closed?: boolean } | { type: 'grid'; grid: MapGraphNodeJson[][] };
 
   /** Depth in the graph to load - see `Gg3dMapGraphEntityOptions.loadDepth` (default `5`) */
@@ -1382,9 +1438,9 @@ export class Gg3dLevelLoader<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTyp
   }
 
   /**
-   * Create a `"Player"` entity: a capsule-shaped `CharacterController3dEntity`, with a matching
-   * auto-generated capsule mesh when `display` is given and there's a visual scene (physics-only/
-   * invisible otherwise). See `Player3DSettings`'s doc for why this doesn't also build a
+   * Create a `"Player"` entity: a capsule-shaped `CharacterController3dEntity`, drawn as a matching
+   * auto-generated capsule mesh (or `display.model`) whenever the world has a visual scene
+   * (physics-only otherwise). See `Player3DSettings`'s doc for why this doesn't also build a
    * `PlayerCharacterController`.
    * @param world - The world instance
    * @param settings - The player settings

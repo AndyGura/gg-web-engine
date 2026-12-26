@@ -1,0 +1,16 @@
+---
+// Small flags next to a member name: static, protected, readonly, optional, abstract, deprecated.
+import type { Member } from '../../lib/data';
+interface Props {
+  m: Member;
+}
+const { m } = Astro.props;
+---
+
+{m.static && <span class="gg-flag">static</span>}
+{m.protected && <span class="gg-flag prot">protected</span>}
+{m.abstract && <span class="gg-flag">abstract</span>}
+{m.readonly && m.kind !== 'method' && <span class="gg-flag">readonly</span>}
+{m.writeonly && <span class="gg-flag">write-only</span>}
+{m.optional && <span class="gg-flag">optional</span>}
+{m.deprecated && <span class="gg-flag bad">deprecated</span>}

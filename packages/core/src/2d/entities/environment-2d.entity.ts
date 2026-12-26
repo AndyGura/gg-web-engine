@@ -24,10 +24,19 @@ export class Environment2dEntity<VTypeDoc extends VisualTypeDocRepo2D = VisualTy
 
   private appliedTo: NonNullable<Gg2dWorld<Gg2dWorldTypeDocVPatch<VTypeDoc>>['visualScene']> | null = null;
 
+  /**
+   * @param environment - The fields to apply; a field left out keeps whatever the scene (or another
+   * `Environment2dEntity`) sets. Applied each time the entity is added to a world, so changing the
+   * object while it is in one has no effect until it is removed and added again
+   */
   constructor(public readonly environment: Partial<Environment2dOpts<VTypeDoc['texture']>>) {
     super();
   }
 
+  /**
+   * Applies `environment` to the world's visual scene (nothing without one). Called by
+   * `GgWorld.addEntity`; not meant to be called directly.
+   */
   onSpawned(world: Gg2dWorld<Gg2dWorldTypeDocVPatch<VTypeDoc>>) {
     super.onSpawned(world);
     const scene = world.visualScene;
@@ -38,6 +47,11 @@ export class Environment2dEntity<VTypeDoc extends VisualTypeDocRepo2D = VisualTy
     applyEnvironmentOverride(scene, this, this.environment);
   }
 
+  /**
+   * Takes this entity's fields back off the scene: each one returns to the value set by the most
+   * recently spawned `Environment2dEntity` still in the world, or to its value from before any of
+   * them. Called by `GgWorld.removeEntity`; not meant to be called directly.
+   */
   onRemoved() {
     if (this.appliedTo) {
       removeEnvironmentOverride(this.appliedTo, this);

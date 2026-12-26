@@ -1,0 +1,363 @@
+---
+title: Characters
+description: Capsule characters that walk, run, crouch and jump on every physics backend, with keyboard, mouse, camera, animation and touch controls.
+sidebar:
+  order: 3
+sources:
+  - packages/core/src/3d/entities/character-controller-3d.entity.ts
+  - packages/core/src/2d/entities/character-controller-2d.entity.ts
+  - packages/core/src/3d/models/character-controller-options.ts
+  - packages/core/src/2d/models/character-controller-options.ts
+  - packages/core/src/3d/components/physics/i-character-controller-3d.component.ts
+  - packages/core/src/2d/components/physics/i-character-controller-2d.component.ts
+  - packages/core/src/3d/entities/controllers/input/player-character.controller.ts
+  - packages/core/src/2d/entities/controllers/input/player-character-2d.controller.ts
+  - packages/core/src/3d/entities/controllers/character-animation.controller.ts
+  - packages/core/src/2d/entities/controllers/character-animation-2d.controller.ts
+  - packages/core/src/3d/level-loader.ts
+  - packages/core/src/2d/level-loader.ts
+  - packages/mobile-controls/src/layouts
+  - packages/ammo/src/components/ammo-character-controller.component.ts
+  - packages/rapier3d/src/components/rapier-3d-character-controller.component.ts
+  - packages/rapier2d/src/components/rapier-2d-character-controller.component.ts
+  - packages/matter/src/components/matter-character-controller.component.ts
+  - examples/3d/player-character
+  - examples/3d/portal-room
+  - examples/3d/tower-climb
+  - examples/2d/player-character
+  - examples/2d/platformer
+verified: 35a1eee7
+---
+import Api from '../../../../components/guides/Api.astro';
+import ApiCards from '../../../../components/guides/ApiCards.astro';
+import ExampleCards from '../../../../components/guides/ExampleCards.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+A character in this engine is two entities. <Api name="CharacterController3dEntity" /> (2D:
+<Api name="CharacterController2dEntity" />) is the body: a capsule that walks, runs, crouches,
+jumps, falls, climbs steps and slides off steep slopes. <Api name="PlayerCharacterController" />
+(2D: <Api name="PlayerCharacterController2d" />) is the player: it reads keys, mouse and gamepad,
+sets the character's inputs and moves the camera. An NPC is the same character driven by your own
+code instead.
+
+The capsule is kinematic: gravity and collisions don't push it. The entity integrates speed,
+jumps and gravity itself on every tick and asks the physics adapter to sweep the capsule by that
+much, sliding along what it hits. That's why a character moves the same way on every backend,
+apart from how each one resolves contacts (see the end of this page).
+
+## A character from level JSON
+
+The quickest way to get one is the built-in `"Player"` level class. It builds the capsule, its
+mesh (a capsule, or a loaded `.glb` model) and, for a model with animations, an animation
+controller:
+
+```ts
+import { CharacterController3dEntity, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+// ---cut---
+const player = (await world.loader.createEntity({
+  class: 'Player',
+  name: 'Player',
+  position: { x: 0, y: -7, z: 1.5 }, // the capsule's center; 3D is Z-up
+  config: {
+    radius: 0.4,
+    centersDistance: 1.0, // 1.8 m tall: centersDistance + 2 × radius
+    walkSpeed: 4, // m/s
+    runSpeedMultiplier: 1.8,
+    jumpSpeed: 4, // m/s at takeoff
+    display: { model: { path: 'assets/characters/blockman' } },
+  },
+})) as CharacterController3dEntity;
+world.addEntity(player);
+```
+
+In a level file the same object goes into `entities` (see [Levels](/learn/building/levels/)).
+Without `display.model` the character is drawn as a capsule, in the material `display` gives
+(`{ color: 0xff7b00, shading: 'standart' }`; a random color when left out). A model is placed with
+its origin at the capsule's bottom, which suits a rig authored with its origin at the feet
+(`display.model.offset` changes that).
+
+## Building one in code
+
+The constructor takes the options, a display object (or `null`) and a capsule from the physics
+factory:
+
+```ts
+import { CharacterController3dEntity, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+// ---cut---
+const radius = 0.4;
+const centersDistance = 1.0;
+// the capsule's own settings go to the factory too
+const capsule = { radius, centersDistance, maxStepHeight: 0.4, maxSlopeClimbAngleRad: Math.PI / 4 };
+
+const npc = new CharacterController3dEntity(
+  { ...capsule, walkSpeed: 2.5, jumpSpeed: 4.5, airControlFactor: 0.5 },
+  world.visualScene.factory.createCapsule(radius, centersDistance, { color: 0x3388ff, shading: 'standart' }),
+  world.physicsWorld.factory.createCharacterController(capsule, { position: { x: 3, y: 0, z: 1 } }),
+);
+world.addEntity(npc);
+```
+
+Give both the same capsule settings. The factory builds the first capsule from them; the entity
+builds the capsules it swaps in when crouching and standing up from its own copy (`offset`,
+`maxStepHeight`, `minStepWidth`, `maxSlopeClimbAngleRad`, `snapToGroundDistance`), and checks
+`maxSlopeClimbAngleRad` on every tick. The gameplay settings (`walkSpeed`, the multipliers,
+`jumpSpeed`, `gravity`, `airControlFactor`) live on the entity only and are read on every tick, so
+`npc.options.walkSpeed = 3` takes effect at once. See
+<Api name="CharacterController3dEntityOptions" /> for every field and default.
+
+## Moving it
+
+A character has a handful of inputs, which the player controller sets for you:
+
+- `moveDirection`: where to walk, relative to the character: `+Y` forward, `+X` right. Shorter
+  than 1 walks slower (an analog stick), longer is capped. Speed is `walkSpeed`, times
+  `runSpeedMultiplier` while `isRunning`, or times `crouchSpeedMultiplier` (0.5) while `isCrouching`.
+- `rotation`: the facing, which must stay a turn around `up` (`Qtrn.fromAngle(Pnt3.Z, yaw)`): a
+  character at yaw 0 faces `+Y`.
+- `jump()`: takes off at `jumpSpeed` along `up`, only while standing on walkable ground.
+- `isCrouching`: swaps in a shorter capsule (`crouchCentersDistance`, 0.6 × `centersDistance` by
+  default). Standing up waits until a ray finds headroom, and only checks while grounded.
+
+Set the inputs before the character's own tick (`TickOrder.PHYSICS_SIMULATION - 5`). An NPC
+walking to a point:
+
+```ts
+import { CharacterController3dEntity, createInlineTickController, Pnt3, Qtrn, TickOrder, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+declare const npc: CharacterController3dEntity;
+// ---cut---
+const target = { x: 10, y: 10, z: 0 };
+createInlineTickController(world, TickOrder.INPUT_CONTROLLERS).subscribe(() => {
+  const to = Pnt3.sub(target, npc.position);
+  const distance = Math.hypot(to.x, to.y);
+  if (distance < 0.5) {
+    npc.moveDirection = Pnt3.O;
+    return;
+  }
+  // yaw 0 faces +Y, so turn the direction's angle (measured from +X) back by 90°
+  npc.rotation = Qtrn.fromAngle(Pnt3.Z, Math.atan2(to.y, to.x) - Math.PI / 2);
+  npc.moveDirection = Pnt3.Y; // straight ahead
+  npc.isRunning = distance > 5;
+});
+```
+
+On the ground, movement follows the input at once. In the air the character keeps the
+horizontal speed it took off with, and `airControlFactor` (0.3) limits how fast input can steer
+it. Gravity is `world.physicsWorld.gravity`, read live, unless `options.gravity` sets a value of
+the character's own.
+
+Read the result back from `isGrounded` and `groundNormal` (the adapter's raw reading after the
+last move), `actualVelocity` (what the capsule really moved, ground walking included) and
+`velocity` (the airborne momentum). To teleport, set `position` and clear the momentum, or the
+character keeps falling as fast as before:
+
+```ts
+import { CharacterController3dEntity, Pnt3 } from '@gg-web-engine/core';
+declare const player: CharacterController3dEntity;
+// ---cut---
+player.position = { x: 0, y: 0, z: 2 };
+player.fallVelocity = Pnt3.O;
+player.airHorizontalVelocity = Pnt3.O;
+```
+
+## Steps, slopes and pushing
+
+The capsule settings shape how it meets the level:
+
+| Option | Default | What it does |
+|---|---|---|
+| `maxStepHeight` | 0.3 m | ledges up to this high are climbed without jumping |
+| `minStepWidth` | 0.2 m | free space needed on top of a step (a hint; not every backend honors it exactly) |
+| `maxSlopeClimbAngleRad` | 50° | steeper ground counts as a wall: the character slides down it and can't jump off it |
+| `snapToGroundDistance` | 0.3 m | how far down it sticks to the ground walking down stairs and slopes; `0` turns it off |
+| `pushMass` | 80 kg | dynamic bodies it walks into are pushed as if hit by this mass; `0` turns pushing off |
+| `offset` | 0.01 m | skin gap kept from surfaces |
+
+A light crate gets pushed at nearly walking speed, a heavy one barely moves. Collision groups work
+as for rigid bodies (see [Physics](/learn/building/physics/)); by default the capsule is in the main
+group and collides with every group. To make the capsule ignore one particular body, such as a prop it carries, add
+that body to `characterController.ignoredBodies` (<Api name="ICharacterController3dComponent.ignoredBodies" />).
+`characterController` is replaced on every crouch and stand-up, so read it from the entity each
+time instead of keeping a reference.
+
+## The player controller (3D)
+
+<Api name="PlayerCharacterController" /> drives a character from WASD or the arrows, `Shift` to
+run, `Ctrl` to crouch, `Space` to jump and the mouse to look, and places the camera of a renderer:
+
+```ts
+import { CharacterController3dEntity, PlayerCharacterController, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+declare const player: CharacterController3dEntity;
+// ---cut---
+const canvas = document.getElementById('gg') as HTMLCanvasElement;
+const camera = world.visualScene.factory.createPerspectiveCamera({ frustrum: { near: 0.05, far: 1000 } });
+const renderer = world.addRenderer(camera, canvas);
+
+const controller = new PlayerCharacterController(world.keyboardInput, player, renderer, {
+  viewMode: 'third-person', // or 'first-person' (the default); V toggles
+  thirdPersonDistance: 5,
+  mouseOptions: { canvas }, // a click on the canvas locks the pointer for mouse-look
+  ignoreMouseUnlessPointerLocked: true,
+});
+world.addEntity(controller);
+```
+
+The character always faces the camera's yaw, and movement is relative to it. In first person the
+camera sits `eyeHeight` (0.7 m) above the capsule's center, and the character's own mesh is
+hidden from this camera only: other cameras, such as a mirror or a spectator view, still draw it.
+In third person the camera looks at a point `thirdPersonHeight` above the center from
+`thirdPersonDistance` behind, and with `cameraCollision` (on by default) it moves in when a wall
+gets between the two. Use a small `near` plane, or a camera close to the character clips through
+walls.
+
+At runtime, `viewMode`/`toggleViewMode()` switch the view, `lookDirection` reads or turns the view
+(tower-climb turns it with Q and E), `setKeys(...)` rebinds keys and `options` holds live tuning
+such as `mouseSensitivity`. `controller.active = false` stops it for a cutscene or a menu and
+leaves the character at rest; `controller.character` can be set to another character or to
+`null`. Pointer lock is the browser's: a game usually pauses when it ends (see
+[Input](/learn/concepts/input/)).
+
+## The player controller (2D)
+
+A 2D world is a side view, so `moveDirection` is one signed number (positive is right for the
+default `up` of `-Y`) and there's no mouse-look. <Api name="PlayerCharacterController2d" /> maps
+A/D or the arrows, `Shift`, `Ctrl` and `Space` and follows the character with the camera,
+`lookAheadDistance` meters ahead of where it faces and smoothed by `cameraSmoothing`. With
+`@gg-web-engine/pixi`, a sprite atlas gives the character animated frames:
+
+```ts
+import { CharacterAnimation2dController, CharacterController2dEntity, Pnt2, PlayerCharacterController2d, Renderer2dEntity, TypedGg2dWorld } from '@gg-web-engine/core';
+import { PixiGgWorld } from '@gg-web-engine/pixi';
+import { Rapier2dGgWorld } from '@gg-web-engine/rapier2d';
+declare const world: TypedGg2dWorld<PixiGgWorld, Rapier2dGgWorld>;
+declare const renderer: Renderer2dEntity;
+// ---cut---
+const atlas = await world.visualScene.factory.loadTexture('assets/hero.png', { filter: 'nearest' });
+const sprite = world.visualScene.factory.createAnimatedSprite(atlas, {
+  frameWidth: 48,
+  frameHeight: 72,
+  clips: {
+    idle: { row: 0, frameCount: 4, fps: 6 },
+    walk: { row: 1, frameCount: 6, fps: 10 },
+    run: { row: 2, frameCount: 6, fps: 14 },
+    jump: { row: 3, frameCount: 6, fps: 10 },
+    crouch: { row: 4, frameCount: 4, fps: 6 },
+  },
+});
+
+const radius = 0.2;
+const centersDistance = 0.4;
+const player = new CharacterController2dEntity(
+  { radius, centersDistance, walkSpeed: 2.6, jumpSpeed: 7.8, airControlFactor: 0.4 },
+  sprite,
+  world.physicsWorld.factory.createCharacterController(
+    { radius, centersDistance, up: Pnt2.nY }, // Y points down, so up is -Y
+    { position: { x: 0, y: -1 } },
+  ),
+);
+world.addEntity(player);
+world.addEntity(new CharacterAnimation2dController(player)); // picks the clip, flips the sprite
+world.addEntity(new PlayerCharacterController2d(world.keyboardInput, player, renderer, { lookAheadDistance: 1.2 }));
+```
+
+The jump height is `jumpSpeed² / (2 × gravity)`: 7.8 m/s under a gravity of 20 m/s² (both 2D
+character examples set `world.physicsWorld.gravity = { x: 0, y: 20 }` for a snappier fall)
+reaches about 1.5 m. The 2D `"Player"` level class builds a capsule-drawn character; an atlas
+sprite is wired in code as above. The platformer example adds jump buffering on top: a `Space`
+press shortly before landing is remembered and `jump()` is called once `isGrounded`.
+
+## Animation
+
+<Api name="CharacterAnimationController" /> plays a model's clips from the character's state:
+`idle`, `walk`, `run`, `crouch` and `jump` (in the air). It ticks after physics, crossfades on
+every change (`fadeDuration`, 0.2 s) and waits `groundedTransitionDelay` (0.15 s) before trusting
+a change of `isGrounded`, so a character at a ledge doesn't flicker into the jump clip. The
+`"Player"` class adds one for a `display.model`; `display.model.animations` maps states to the
+model's own clip names. For a model you load yourself:
+
+```ts
+import { CharacterAnimationController, CharacterController3dEntity, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+const radius = 0.4;
+const centersDistance = 1;
+// ---cut---
+const model = await world.loader.loadModel('assets/characters/knight', {
+  offset: { x: 0, y: 0, z: -(radius + centersDistance / 2) }, // model origin at the feet
+});
+const knight = new CharacterController3dEntity(
+  { radius, centersDistance },
+  model,
+  world.physicsWorld.factory.createCharacterController({ radius, centersDistance }, { position: { x: 0, y: 0, z: 1 } }),
+);
+// a child: removed and disposed with the character
+knight.addChildren(new CharacterAnimationController(knight, { clipMap: { walk: 'Walking', run: 'Running' } }));
+world.addEntity(knight);
+```
+
+Anything beyond those five states (a landing, an attack) goes through the model's own
+`playAnimation(name)` on an <Api name="IAnimatedDisplayObject3dComponent" />. Remove or deactivate
+the controller first, and call the model's `updateAnimations(seconds)` on every tick yourself:
+nothing else advances the clips. 2D works the same way with <Api name="CharacterAnimation2dController" />,
+which also mirrors the sprite to the character's `facing`.
+
+## Touch controls
+
+`@gg-web-engine/mobile-controls` gives both player controllers an on-screen layout on phones and
+tablets and does nothing on a desktop:
+
+```ts
+import { TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+import { MobileControls } from '@gg-web-engine/mobile-controls';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+// ---cut---
+world.addEntity(
+  new MobileControls({
+    character: { movement: 'stick', look: 'drag', hide: ['crouch'] }, // 3D
+    character2d: { movement: 'buttons' }, // 2D: 'buttons' or 'stick'
+  }),
+);
+```
+
+It shows the layout of whichever controller is `active`, so switching controllers switches the
+buttons too. The 3D layout has a move stick (or `'dpad'`), drag-to-look (or a second `'stick'`)
+and jump, run and crouch buttons, plus a view button while `toggleViewKey` is set. A game with
+screens passes `container: this.layer` so the overlay belongs to its screen (see
+[Screens and UI](/learn/building/screens-and-ui/)).
+
+## Where the backends differ
+
+<Aside>
+Tune `maxStepHeight`, slopes and `pushMass` on the backend you ship: the API is the same
+everywhere, the contact resolution is not.
+</Aside>
+
+- **Rapier (2D and 3D)** uses Rapier's own kinematic character controller for the sweep, the
+  step climbing and the ground snapping.
+- **Ammo** sweeps the capsule with Bullet's convex casts, with the adapter's own step-up, slope
+  sliding and recovery from overlaps. Ledges, curved obstacles and steep slopes feel different.
+- **matter-js** has no swept casts: the adapter moves the capsule in short steps (half its radius)
+  and resolves overlaps after each one.
+- Pushing dynamic bodies is the adapters' own code on all four, with the same `pushMass` formula;
+  the bodies then react with each engine's friction and solver.
+- A raycast reaching a character's capsule reports the character's component as `hitBody` on Ammo,
+  a hit without `hitBody` on Rapier, and nothing on matter-js, whose capsule isn't part of the
+  matter world. Test hits on characters in your own code when they matter.
+
+<ExampleCards dirs={['3d/player-character', '3d/portal-room', '3d/tower-climb', '2d/player-character', '2d/platformer']} />
+
+<ApiCards names={['CharacterController3dEntity', 'CharacterController3dEntityOptions', 'PlayerCharacterController', 'PlayerCharacterControllerOptions', 'CharacterController2dEntity', 'PlayerCharacterController2d', 'CharacterAnimationController', 'ICharacterController3dComponent']} />

@@ -7,7 +7,24 @@ import { PixiGgWorld, PixiVisualTypeDocRepo2D } from '../types';
 import { AsyncSubject, Observable, take } from 'rxjs';
 import { PixiPhysicsDebugView } from './pixi-physics-debug-view';
 
+/**
+ * Wraps a pixi.js `Application` as an `IRenderer2dComponent`: draws a `PixiSceneComponent` through
+ * a `PixiCameraComponent` onto a canvas. Each frame it scales the scene's world container by
+ * `camera.zoom * scene.pixelsPerMeter`, pivots it on the camera's position, turns it by the
+ * camera's rotation and places it at the screen point the camera's `origin` names; it also positions
+ * the scene's parallax layers for this camera and applies the scene's background. pixi's own ticker
+ * is stopped: the engine calls `render()` on world ticks.
+ *
+ * pixi initializes asynchronously: see `initialized`/`initialized$`. `render`, `resizeRenderer` and
+ * `setResolution` called before that are applied once it is done, and never after a failed init.
+ * Nothing is drawn while the WebGL context is lost.
+ */
 export class PixiRendererComponent extends IRenderer2dComponent<PixiVisualTypeDocRepo2D> {
+  /**
+   * The underlying pixi.js `Application`, initialized asynchronously from the renderer options (any
+   * pixi `ApplicationOptions` given with them are passed through). Its `renderer`, `canvas` and
+   * event system exist only once `initialized` is `true`. Its ticker is destroyed.
+   */
   public readonly application: Application;
   private _initialized: boolean = false;
   /** Set by a `dispose()` that came before pixi's async `init` finished; init then destroys. */
@@ -167,6 +184,12 @@ export class PixiRendererComponent extends IRenderer2dComponent<PixiVisualTypeDo
     return this._initialized ? (this.application.renderer as any).texture : null;
   }
 
+  /**
+   * Joins the scene's `renderers` (so `PixiFactory.prepare` uploads through it), puts the scene's
+   * world container on this application's stage, and starts the physics debug view if it is
+   * active. A pixi container has one parent, so of several renderers added for one scene, the
+   * stage of the last one holds the world container.
+   */
   addToWorld(world: PixiGgWorld): void {
     this.world = world;
     this.scene.renderers.add(this);

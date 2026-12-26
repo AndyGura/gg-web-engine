@@ -1,3 +1,4 @@
+/** Options of {@link ClockSync}; every field is optional when passed to its constructor. */
 export interface ClockSyncOptions {
   /** how many of the latest samples the estimate is picked from. Default 8. */
   windowSize: number;

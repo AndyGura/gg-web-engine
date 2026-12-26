@@ -36,9 +36,9 @@ export abstract class IInput<TStartParams extends any[] = [], TStopParams extend
     return this._running$.pipe(distinctUntilChanged());
   }
   /**
-   * A method that starts the input. Do not override it
+   * Starts the input; does nothing while it is already running. Do not override it - implement
+   * `startInternal` instead.
    * @param args - An array of input arguments for the start method.
-   * @returns A Promise that resolves when the input is started.
    */
   start(...args: TStartParams): void {
     if (this.running) {
@@ -67,7 +67,6 @@ export abstract class IInput<TStartParams extends any[] = [], TStopParams extend
   /**
    * A method that stops the input.
    * @param args - An array of input arguments for the stop method.
-   * @returns A Promise that resolves when the process is stopped.
    */
   protected stopInternal(...args: TStopParams): void {}
 }

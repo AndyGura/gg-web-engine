@@ -81,10 +81,18 @@ export type CharacterController3dEntityOptions = CharacterController3dOptions & 
  * increment, so a dropped packet never loses a jump.
  */
 export interface CharacterInput3d {
+  /**
+   * The character's `moveDirection`: relative to the character (+Y forward, +X right), so it is the
+   * same in every frame.
+   */
   moveDirection: Point3;
+  /** The character's rotation, in global coordinates (converted through the world's `frame`). */
   rotation: Point4;
+  /** The character's `isRunning`. */
   isRunning: boolean;
+  /** The character's `isCrouching`. */
   isCrouching: boolean;
+  /** The possessor's `jumpCount`: the replica jumps once each time it grows. */
   jumpSeq: number;
 }
 
@@ -94,10 +102,18 @@ export interface CharacterInput3d {
  * so a character spawned on another peer mid-jump/mid-crouch continues from where it was.
  */
 export interface CharacterState3d {
+  /** Whether the character crouches; applied through the `isCrouching` setter. */
   isCrouching?: boolean;
+  /** The character's `isRunning`. */
   isRunning?: boolean;
+  /** The character's `moveDirection` (relative to the character, +Y forward, +X right). */
   moveDirection?: Point3;
+  /** The character's `fallVelocity`, in m/s. */
   fallVelocity?: Point3;
+  /**
+   * The character's `airHorizontalVelocity`, in m/s. A non-zero value keeps the character's
+   * airborne momentum instead of taking it from the ground speed on its next tick.
+   */
   airHorizontalVelocity?: Point3;
 }
 
@@ -177,6 +193,13 @@ export class CharacterController3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = 
   static readonly entityTypeName: string = 'CharacterController3dEntity';
   public readonly tickOrder = TickOrder.PHYSICS_SIMULATION - 5;
 
+  /**
+   * The settings in use: the constructor's options over the defaults (`crouchCentersDistance`
+   * defaulting to `0.6 * centersDistance`). The gameplay tuning (`walkSpeed`, the multipliers,
+   * `jumpSpeed`, `gravity`, `airControlFactor`) and `maxSlopeClimbAngleRad` are read on every tick,
+   * so changing them takes effect at once; the other capsule settings only reach the physics
+   * capsule when it is next rebuilt (crouching or standing up).
+   */
   public readonly options: Required<CharacterController3dEntityOptions>;
 
   /** Local-space desired move direction (XY plane, "+Y forward / +X right", Z unused); set by an input driver - see this class's doc. */
@@ -332,15 +355,36 @@ export class CharacterController3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = 
     }
   }
 
+  /**
+   * Whether the capsule rested on the ground after its last move, as the physics adapter reports it
+   * (`ICharacterController3dComponent.isGrounded`). A raw per-tick reading: it can flicker at a
+   * ledge, and depending on the adapter it can be `true` on ground too steep to walk on, where the
+   * character still slides and can't jump.
+   */
   public get isGrounded(): boolean {
     return this.characterController.isGrounded;
   }
 
+  /**
+   * The surface normal of the ground under the capsule after its last move; `null` while not
+   * grounded. Compared against `maxSlopeClimbAngleRad` to tell walkable ground from a slope the
+   * character slides down.
+   */
   public get groundNormal(): Point3 | null {
     return this.characterController.groundNormal;
   }
 
+  /**
+   * The display object drawn for the character (a capsule mesh or a loaded model), placed at the
+   * capsule's position and rotation; `null` for an invisible character. Owned by the entity.
+   */
   public object3D: TypeDoc['vTypeDoc']['displayObject'] | null;
+  /**
+   * The physics capsule this entity moves, owned by the entity. Replaced by a new component (the
+   * old one is disposed) whenever the capsule is rebuilt: on crouching, on standing up, and on
+   * spawning when the crouch state needs another capsule - read it from here each time rather than
+   * keeping a reference.
+   */
   public characterController: TypeDoc['pTypeDoc']['characterController'];
 
   private _position: Point3 = Pnt3.O;
@@ -404,6 +448,7 @@ export class CharacterController3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = 
     }
   }
 
+  /** Shows or hides `object3D` according to `worldVisible`, then updates the children. Independent of `hideMesh`. */
   public updateVisibility(): void {
     if (this.object3D) {
       this.object3D.visible = this.worldVisible;
@@ -456,6 +501,11 @@ export class CharacterController3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = 
     this._rotation = characterController.rotation;
   }
 
+  /**
+   * Spawns the character, rebuilding the capsule when its crouch state set before spawning needs
+   * another one (keeping the capsule's center where it was set), and starts moving it on every
+   * tick until it is removed.
+   */
   onSpawned(world: Gg3dWorld<TypeDoc>) {
     super.onSpawned(world);
     const expectedCentersDistance = this._isCrouching

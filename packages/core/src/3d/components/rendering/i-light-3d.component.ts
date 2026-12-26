@@ -12,6 +12,7 @@ import { Light3dDescriptor, Light3dType } from '../../models/lights';
 export interface ILight3dComponent<
   VTypeDoc extends VisualTypeDocRepo3D = VisualTypeDocRepo3D,
 > extends IDisplayObject3dComponent<VTypeDoc> {
+  /** The kind of light (`'AMBIENT'`, `'DIRECTIONAL'`, ...), fixed when it is created. */
   readonly lightType: Light3dType;
 
   /** RGB color as a `0xRRGGBB` number. */

@@ -1,6 +1,12 @@
 import { Point2, Polar } from '../models/points';
 import { lerpAngle } from './numbers';
 
+/**
+ * Static helpers for 2D vectors and points (`Point2`, plain `{ x, y }` data). Functions return new
+ * objects and never mutate their arguments (`hull`'s new array may hold the input point objects
+ * themselves). Angles are in radians; a positive angle turns `+X` towards `+Y`. `norm` of a
+ * zero-length vector gives `NaN` components.
+ */
 export class Pnt2 {
   /** empty vector */
   static get O(): Point2 {

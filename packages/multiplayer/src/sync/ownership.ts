@@ -56,6 +56,10 @@ export interface IOwnershipStrategy<D> {
   onContact(entity: IEntity, event: CollisionEvent<D>, byPossessed: boolean, ctx?: ContactContext): boolean;
 }
 
+/**
+ * Tuning of {@link NearestPeerOwnership}. Distances are in world units; a `NetworkController` that
+ * builds the default strategy scales `floor` and `contactImpulseThreshold` by its `unitScale`.
+ */
 export interface NearestPeerOwnershipOptions {
   /** a challenger takes over only when closer than `ratio` × the owner's distance. Default 0.5. */
   ratio: number;
@@ -72,6 +76,10 @@ export interface NearestPeerOwnershipOptions {
   contactCooldownMs: number;
 }
 
+/**
+ * The defaults {@link NearestPeerOwnership} fills missing options from (frozen): ratio 0.5, floor 10,
+ * 1500 ms cooldown, contact impulse threshold 1, 83 ms contact cooldown.
+ */
 export const DEFAULT_NEAREST_PEER_OWNERSHIP: Readonly<NearestPeerOwnershipOptions> = Object.freeze({
   ratio: 0.5,
   floor: 10,
@@ -103,8 +111,10 @@ export function positionOf<D>(entity: IEntity): D | null {
  *   into a sign does.
  */
 export class NearestPeerOwnership<D> implements IOwnershipStrategy<D> {
+  /** The options in effect: the constructor's, {@link DEFAULT_NEAREST_PEER_OWNERSHIP} for the rest. */
   public readonly options: NearestPeerOwnershipOptions;
 
+  /** @param options - overrides of {@link DEFAULT_NEAREST_PEER_OWNERSHIP} */
   constructor(options: Partial<NearestPeerOwnershipOptions> = {}) {
     this.options = { ...DEFAULT_NEAREST_PEER_OWNERSHIP, ...options };
   }
@@ -169,6 +179,7 @@ export class NearestPeerOwnership<D> implements IOwnershipStrategy<D> {
  * move ownership. Possession still transfers to players.
  */
 export class AlwaysServerOwnership<D> implements IOwnershipStrategy<D> {
+  /** @param serverPeerId - peer id of the server: it owns every Free entity */
   constructor(public readonly serverPeerId: string) {}
 
   proposeOwner(_entity: IEntity, current: string): string | null {

@@ -1,0 +1,165 @@
+---
+// A showcase entry as a wide card: banner, description, facts and a play link.
+interface Props {
+  entry: any;
+}
+const { entry } = Astro.props;
+---
+
+<div class="gg-show-feature not-content">
+  <a class="shot" href={entry.url}>
+    <img src={entry.image} alt={entry.imageAlt} loading="lazy" width="960" height="540" />
+    <span class="lbl">In production</span>
+  </a>
+  <div class="info">
+    <h3>{entry.title}</h3>
+    <div class="by">{entry.host}</div>
+    <p>{entry.description}</p>
+    {
+      entry.stack?.length > 0 && (
+        <dl class="stack">
+          {entry.stack.map((s: any) => (
+            <div>
+              <dt>{s.label}</dt>
+              <dd>{s.url ? <a href={s.url}>{s.value}</a> : s.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )
+    }
+    {
+      entry.facts?.length > 0 && (
+        <div class="facts">
+          {entry.facts.map((f: any) => (
+            <div>
+              <b>{f.value}</b>
+              <span>{f.label}</span>
+            </div>
+          ))}
+        </div>
+      )
+    }
+    <div class="tags">{entry.tags.map((t: string) => <span class="gg-tagchip">{t}</span>)}</div>
+    <a class="gg-btn primary" href={entry.url}>Play in the browser ↗</a>
+  </div>
+</div>
+
+<style>
+  .gg-show-feature {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    border: 1px solid var(--gg-line);
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--gg-surface);
+  }
+  .shot {
+    position: relative;
+    min-height: 17rem;
+    background: #0b0f1c;
+    display: block;
+  }
+  .shot img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .lbl {
+    position: absolute;
+    top: 0.9rem;
+    left: 0.9rem;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #062b1a;
+    background: #6ee7a0;
+    border-radius: 5px;
+    padding: 0.1rem 0.5rem;
+  }
+  .info {
+    padding: 1.6rem 1.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+  h3 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin: 0;
+    color: var(--gg-fg);
+  }
+  .by {
+    font-size: 0.8rem;
+    color: var(--gg-faint);
+    font-family: var(--sl-font-mono);
+  }
+  p {
+    margin: 0;
+    color: var(--gg-muted);
+  }
+  .stack {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    font-size: 0.85rem;
+  }
+  .stack div {
+    display: flex;
+    gap: 0.4rem;
+    min-width: 0;
+  }
+  .stack dt {
+    color: var(--gg-faint);
+  }
+  .stack dd {
+    margin: 0;
+    color: var(--gg-fg);
+    overflow-wrap: anywhere;
+  }
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .facts div {
+    border: 1px solid var(--gg-line);
+    border-radius: 9px;
+    padding: 0.5rem 0.65rem;
+    background: var(--sl-color-bg);
+  }
+  .facts b {
+    display: block;
+    font-family: var(--gg-font-display);
+    font-size: 1.15rem;
+    color: var(--gg-fg);
+  }
+  .facts span {
+    font-size: 0.75rem;
+    color: var(--gg-muted);
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+  .tags .gg-tagchip {
+    cursor: default;
+  }
+  .gg-btn {
+    align-self: flex-start;
+  }
+  @media (max-width: 54rem) {
+    .gg-show-feature {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .shot {
+      aspect-ratio: 16 / 9;
+      min-height: 0;
+    }
+  }
+</style>

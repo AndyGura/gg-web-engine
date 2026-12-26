@@ -1,0 +1,53 @@
+---
+// One backend matrix (rows: core contracts; columns: the packages implementing them), for guides:
+// <BackendMatrix group="physics-3d" />. Groups: physics-3d, physics-2d, rendering-3d, rendering-2d, audio.
+import { backends, url } from '../../lib/data';
+
+interface Props {
+  group: string;
+}
+const m = backends().matrices.find((x: any) => x.id === Astro.props.group);
+if (!m) throw new Error(`<BackendMatrix group="${Astro.props.group}">: no such group`);
+---
+
+<div class="gg-mwrap not-content">
+  <table class="gg-matrix">
+    <thead>
+      <tr>
+        <th>Capability</th>
+        {
+          m.packages.map((p: string) => (
+            <th>
+              <a href={url(`/api/${p}/`)}>{p}</a>
+            </th>
+          ))
+        }
+      </tr>
+    </thead>
+    <tbody>
+      {
+        m.rows.map((r: any) => (
+          <tr>
+            <td class="cap">
+              <b>{r.label}</b>
+              <a href={r.contract.url}>{r.contract.name}</a>
+            </td>
+            {m.packages.map((p: string) =>
+              r.cells[p] ? (
+                <td>
+                  <a class="gg-yes" href={r.cells[p].url}>
+                    {r.cells[p].name}
+                  </a>
+                </td>
+              ) : (
+                <td>
+                  <span class="gg-na">not implemented</span>
+                </td>
+              ),
+            )}
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</div>

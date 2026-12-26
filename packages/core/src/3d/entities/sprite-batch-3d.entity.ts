@@ -47,6 +47,13 @@ export class SpriteBatch3dEntity<VTypeDoc extends VisualTypeDocRepo3D = VisualTy
     this.batch.rotation = value;
   }
 
+  /**
+   * Wraps `batch` in an entity, starting from the batch's current position and rotation.
+   * @param batch - The sprite batch component this entity owns, from
+   * `visualScene.factory.createSpriteBatch`; added as the entity's component, so it joins and
+   * leaves the scene with the entity and is disposed with it. Its sprites are set on it directly
+   * (`batch.setSprites`).
+   */
   constructor(public readonly batch: VTypeDoc['spriteBatch']) {
     super();
     this.addComponents(this.batch);
@@ -64,6 +71,7 @@ export class SpriteBatch3dEntity<VTypeDoc extends VisualTypeDocRepo3D = VisualTy
     this._rotation = this.batch.rotation;
   }
 
+  /** Shows or hides the batch according to `worldVisible`, then updates the children. */
   public updateVisibility(): void {
     this.batch.visible = this.worldVisible;
     super.updateVisibility();

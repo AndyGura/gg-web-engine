@@ -46,6 +46,17 @@ function rapierBodyTypeToBodyType(status: RigidBodyType): BodyType {
   }
 }
 
+/**
+ * Wraps a Rapier 3D `RigidBody` and its colliders as an `IRigidBody3dComponent`. Built by
+ * `Rapier3dFactory.createRigidBody`. The native body and colliders exist only while the component is
+ * in a world: `addToWorld` creates them from stored descriptors and `removeFromWorld` frees them,
+ * first saving the pose and velocities into the descriptor, so a body removed and added again
+ * resumes where it was. Out of a world, `position`/`rotation` read and write the descriptor and
+ * velocity writes are ignored. A dynamic body's centre of mass is placed at its origin, whatever
+ * the layout of its colliders. A `'kinematic_pos'` body's pose setters set Rapier's next kinematic
+ * target, which `Rapier3dWorldComponent.simulate()` spreads over its substeps. Pose and velocity
+ * setters wake a sleeping body.
+ */
 export class Rapier3dRigidBodyComponent implements IRigidBody3dComponent<Rapier3dPhysicsTypeDocRepo> {
   public entity: Entity3d | null = null;
 
@@ -215,6 +226,10 @@ export class Rapier3dRigidBodyComponent implements IRigidBody3dComponent<Rapier3
   protected _nativeBody: RigidBody | null = null;
   protected _nativeBodyColliders: Collider[] | null = null;
 
+  /**
+   * The underlying Rapier `RigidBody`; `null` while the component is not in a world. Setting it to
+   * `null` (or to the current body) does nothing.
+   */
   get nativeBody(): RigidBody | null {
     return this._nativeBody;
   }
@@ -235,10 +250,9 @@ export class Rapier3dRigidBodyComponent implements IRigidBody3dComponent<Rapier3
    * collision-event dispatch (see `notifyCollisionStart`/`notifyCollisionEnd` below), and consulted by
    * `removeFromWorld` to emit `onCollisionEnd(null)` to any partner still touching this body at the
    * moment it's removed (per `CollisionEvent`'s "null when the other body was removed from the world
-   * while still in contact" convention) - Rapier does not reliably emit a native collision-stop event
-   * for a collider that's simply deleted mid-contact (same reason `Rapier3dTriggerComponent.
-   * checkOverlaps` has its own manual `!body.nativeBody` cleanup pass instead of trusting the event
-   * queue for that case).
+   * while still in contact" convention) - the native stop Rapier reports for a collider deleted
+   * mid-contact arrives under a handle that no longer resolves to this body (see the world's event
+   * dispatch), so the partner would otherwise never hear that the contact ended.
    *
    * Each partner maps to how many collider pairs of the two bodies touch right now. Rapier reports
    * contacts per collider, so a `COMPOUND` body (one collider per part) touching another body with
@@ -325,6 +339,13 @@ export class Rapier3dRigidBodyComponent implements IRigidBody3dComponent<Rapier3
     this.onCollisionEnd$.next(otherBody);
   }
 
+  /**
+   * Fresh copies of what this body is built from, as `[colliders, shape, body, collider options]`:
+   * the collider descriptors (shape, offsets, mass mode, friction, restitution, events, sensor flag),
+   * the shape descriptor, a body descriptor with the current pose and velocities (of the native
+   * body while in a world), and the friction/restitution/group options. `clone()` and
+   * `Rapier3dRaycastVehicleComponent` build new bodies from it.
+   */
   public get factoryProps(): [
     ColliderDesc[],
     Shape3DDescriptor,
@@ -396,6 +417,15 @@ export class Rapier3dRigidBodyComponent implements IRigidBody3dComponent<Rapier3
     return [colliderDescr, this.shape, bd, this._colliderOptions];
   }
 
+  /**
+   * Wraps descriptors for a body that is created when the component joins a world;
+   * `Rapier3dFactory.createRigidBody` builds them from a shape and body options.
+   * @param _colliderDescr - one Rapier collider descriptor per collider (per part of a `COMPOUND`).
+   * @param shape - the shape descriptor the colliders were built from.
+   * @param _bodyDescr - the Rapier body descriptor: body type, pose, velocities, `ccd`, `canSleep`.
+   * @param _colliderOptions - friction and restitution applied to every collider, and the collision
+   * groups (the world's `mainCollisionGroup` when left out).
+   */
   constructor(
     protected readonly world: Rapier3dWorldComponent,
     protected _colliderDescr: ColliderDesc[],

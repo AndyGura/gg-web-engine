@@ -1,0 +1,401 @@
+---
+title: Screens, loading and touch controls
+description: Structure a game as menu, loading, game and pause screens with ScreenManager, cover loads with LoadingScreen, and add on-screen touch controls with @gg-web-engine/mobile-controls.
+sidebar:
+  order: 9
+sources:
+  - packages/core/src/base/screens
+  - packages/core/src/base/inputs/world-input.ts
+  - packages/mobile-controls/src
+  - examples/3d/screens
+  - templates/3d-character/src/main.ts
+verified: 35a1eee7
+---
+import Api from '../../../../components/guides/Api.astro';
+import ApiCards from '../../../../components/guides/ApiCards.astro';
+import ExampleCards from '../../../../components/guides/ExampleCards.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+A game is more than its world: a main menu, a loading screen, the game itself, a pause menu over it,
+a results page. <Api name="ScreenManager" /> keeps these as a stack of screens. Each screen has a DOM
+layer of its own to fill as it likes, and usually only the game screen has a world. The manager pauses and
+silences what is covered, shows a loading view while a screen loads, and disposes a screen's world
+when the screen goes, so menu, game, menu, game can repeat any number of times without leaks.
+
+This page follows [the screens example](/examples/): menu, game, pause, and back.
+
+<ExampleCards dirs={['3d/screens', '2d/platformer', '3d/tower-climb']} />
+
+## Screens and the stack
+
+A screen extends <Api name="Screen" /> and builds itself in `enter()`. One manager runs the app:
+
+```ts
+import { Screen, ScreenManager } from '@gg-web-engine/core';
+declare class GameScreen extends Screen {
+  enter(): Promise<void>;
+}
+// ---cut---
+class MenuScreen extends Screen {
+  // how the dev console's `screens` command names it, also in a minified build
+  static readonly screenTypeName: string = 'MenuScreen';
+
+  constructor(private readonly error?: string) {
+    super();
+  }
+
+  enter(): void {
+    this.layer.innerHTML = `<div class="panel"><p class="error"></p><button>Play</button></div>`;
+    this.layer.querySelector('.error')!.textContent = this.error ?? '';
+    this.layer.querySelector('button')!.addEventListener('click', () => {
+      // the game becomes the only screen; the menu exits
+      this.screens.push(new GameScreen(), { clearHistory: true });
+    });
+  }
+}
+
+const screens = new ScreenManager({
+  // the game replaced the menu: if its loading fails, show the menu again instead of nothing
+  onEnterError: error => new MenuScreen(`Could not start the game: ${error}`),
+});
+screens.push(new MenuScreen());
+```
+
+The manager adds a fixed, full-viewport container to the page (pass `container` to use your own
+positioned element) and gives each screen a layer in it, stacked above the layers below.
+
+The operations are <Api name="ScreenManager.push" />, <Api name="ScreenManager.replace" />,
+<Api name="ScreenManager.pop" />, <Api name="ScreenManager.popTo" /> and
+<Api name="ScreenManager.reset" /> (build a whole stack at once). Each one is a single transition,
+and transitions run in the order they were requested. Each returns a promise that resolves with
+`true` once its screen is shown, or `false` if a later operation cancelled it.
+
+Three rules keep screens simple:
+
+- **A screen instance is used once.** Create a new one for every push and pass its parameters to
+  the constructor. `enter()` runs once, `exit()` at most once.
+- **Never `await` an operation inside `enter()` or `exit()`.** The operation waits for the current
+  transition, which waits for that hook, so neither ends. Call it without `await`; it runs right
+  after.
+- **The leaving screen stays visible** (inert, its worlds paused) until the next screen or the
+  loading view is shown, so there is never a blank frame in between.
+
+## The game screen and its world
+
+The game screen creates its world in `enter()`, renders it into a canvas in its own layer, and hands
+it to <Api name="Screen.addWorld" /> right away, before anything can fail:
+
+```ts
+import { Camera3dEntity, CharacterController3dEntity, Gg3dWorld, LevelJson, PlayerCharacterController, Screen, ScreenEnterContext } from '@gg-web-engine/core';
+import { WebAudioScene3dComponent } from '@gg-web-engine/audio';
+import { MobileControls, TouchButton } from '@gg-web-engine/mobile-controls';
+import { ThreeGgWorld, ThreeSceneComponent, ThreeVisualTypeDocRepo } from '@gg-web-engine/three';
+import { Rapier3dWorldComponent } from '@gg-web-engine/rapier3d';
+declare const LEVEL: LevelJson;
+declare class PauseScreen extends Screen {
+  enter(): void;
+}
+// ---cut---
+class GameScreen extends Screen {
+  static readonly screenTypeName: string = 'GameScreen';
+  private pausing = false;
+
+  async enter(ctx: ScreenEnterContext): Promise<void> {
+    const canvas = this.layer.appendChild(document.createElement('canvas'));
+    // from here on the manager pauses this world while the screen is covered
+    // and disposes it when the screen goes, whatever happens below
+    const world: ThreeGgWorld = this.addWorld(
+      new Gg3dWorld({
+        visualScene: new ThreeSceneComponent(),
+        physicsWorld: new Rapier3dWorldComponent(),
+        audioScene: new WebAudioScene3dComponent(),
+      }),
+    );
+    await world.init();
+
+    // the renderer before the level, so GPU uploads are part of the loading
+    const camera = new Camera3dEntity<ThreeVisualTypeDocRepo>(world.visualScene.factory.createPerspectiveCamera());
+    world.addEntity(camera);
+    const renderer = world.addRenderer(camera.camera, canvas);
+
+    // progress feeds the loading view; the signal cancels the load if the player backs out
+    const level = await world.loader.loadLevel(LEVEL, 'Level', {
+      onProgress: ctx.reportProgress,
+      signal: ctx.signal,
+    });
+
+    const player = level.getChildEntityByName<CharacterController3dEntity>('Player');
+    world.addEntity(
+      new PlayerCharacterController(world.keyboardInput, player, renderer, {
+        mouseOptions: { canvas },
+        ignoreMouseUnlessPointerLocked: true,
+      }),
+    );
+
+    // touch controls in this screen's layer, so a pause screen pushed on top covers them
+    const controls = new MobileControls({ container: this.layer });
+    controls.addControls(
+      new TouchButton({ id: 'pause', content: 'II', placement: { top: 1, right: 1 } }).onPress(() => this.pause()),
+    );
+    world.addEntity(controls);
+
+    // the screen's own keyboard runs only while this screen is on top
+    this.addTeardown(this.keyboard.bind('Escape').subscribe(down => down && this.pause()));
+    // with the pointer locked the browser keeps Escape to release the lock: pause on that too
+    const onLockChange = () => {
+      if (!document.pointerLockElement) this.pause();
+    };
+    document.addEventListener('pointerlockchange', onLockChange);
+    this.addTeardown(() => document.removeEventListener('pointerlockchange', onLockChange));
+
+    world.start();
+  }
+
+  private pause(): void {
+    // Escape and the lock release can arrive together: open one pause screen only
+    if (this.state !== 'active' || this.pausing) return;
+    this.pausing = true;
+    this.screens.push(new PauseScreen()).finally(() => (this.pausing = false));
+  }
+}
+```
+
+Cleanup is registration, not code in `exit()`. <Api name="Screen.addWorld" /> and
+<Api name="Screen.addTeardown" /> (a function, a `Subscription` or anything with `dispose()`) run when
+the screen is gone: teardowns in reverse order, then the worlds are disposed, WebGL context
+included. If `enter()` throws or is aborted halfway, only what was registered so far is cleaned up,
+which is why registering comes first.
+
+### Covered screens
+
+When another screen is pushed on top, the manager makes the covered layer inert, switches
+<Api name="GgWorld.inputEnabled" /> off for its worlds (keyboard, gamepad, the controllers' mouse and
+direction inputs, pointer lock, the touch overlay) and pauses them, audio included. Popping the top
+screen gives back exactly what covering took: a world you paused yourself stays paused.
+
+```ts
+import { Screen } from '@gg-web-engine/core';
+declare class MenuScreen extends Screen {
+  enter(): void;
+}
+// ---cut---
+class PauseScreen extends Screen {
+  static readonly screenTypeName: string = 'PauseScreen';
+
+  enter(): void {
+    this.layer.innerHTML = `
+      <div class="panel">
+        <button data-action="resume">Resume</button>
+        <button data-action="menu">Main menu</button>
+      </div>`;
+    this.layer.querySelector('[data-action="resume"]')!.addEventListener('click', () => this.screens.pop());
+    // one transition: this screen and the game exit (its world is disposed), a fresh menu enters
+    this.layer
+      .querySelector('[data-action="menu"]')!
+      .addEventListener('click', () => this.screens.reset([new MenuScreen()]));
+    this.addTeardown(this.keyboard.bind('Escape').subscribe(down => down && this.screens.pop()));
+  }
+}
+```
+
+Pass `pauseBelow: false` to a push to keep the world below running (an inventory over a live game);
+its input is still switched off. A world in a multiplayer session (`localPauseAllowed` is `false`) is
+never paused this way, since others share it.
+
+Screen shortcuts go on <Api name="Screen.keyboard" />, which runs only while that screen is on top;
+gameplay keys stay on `world.keyboardInput`. To drive a DOM menu from a gamepad, call
+<Api name="Screen.bindGamepadKeys" /> in the menu screen: the d-pad and left stick press the arrows,
+A presses Enter and B presses Escape on the screen's keyboard (moving focus and clicking are up to
+your handlers). A game screen binds only its pause button: `this.bindGamepadKeys({ Escape: 'b9' })`
+for Start.
+
+## Loading
+
+While `enter()`'s promise is pending, the screen's layer is hidden and, after `loadingDelay`
+(150 ms, so a quick screen never flashes it), the manager shows a loading view fed by
+<Api name="ScreenEnterContext" />'s `reportProgress`. Once shown, it stays at least
+`loadingMinDuration` (300 ms). Pass every load the context's `signal`: an operation that removes a
+screen still entering (the player pressing back) aborts it. A failed `enter()` removes the screen
+and shows the one below, or the screen `onEnterError` returns.
+
+The view is <Api name="DefaultLoadingView" />, the engine's own (a turning cube, "Loading", and a
+progress bar once progress is reported), unless you replace it.
+
+### Without a ScreenManager
+
+An app without screens covers its startup with <Api name="LoadingScreen" />, as the
+[starter templates](/learn/start/installation/) do. Show it before anything slow and hide it in a
+`finally`, so a failed start isn't hidden behind it:
+
+```ts
+import { Gg3dWorld, LevelJson, LoadingScreen } from '@gg-web-engine/core';
+declare const world: Gg3dWorld;
+declare const level: LevelJson;
+// ---cut---
+const loading = LoadingScreen.show();
+try {
+  await world.init();
+  await world.loader.loadLevel(level, 'Level', { onProgress: p => loading.setProgress(p) });
+  world.start();
+} finally {
+  loading.hide(); // fades out, then removes the view
+}
+```
+
+Don't wrap loads that happen while the game runs on (the next round, streamed map chunks); that
+would cover the game.
+
+### Your own loading view
+
+Any object implementing <Api name="LoadingView" /> (`element`, `setProgress`, `dispose`) works. Set
+it once, and every `LoadingScreen.show()` and every `ScreenManager` without a `loadingView` uses it.
+It takes a factory, because each view is disposed when it hides:
+
+```ts
+import { LoadingScreen, LoadingView, LoadProgress } from '@gg-web-engine/core';
+// ---cut---
+class TextLoadingView implements LoadingView {
+  readonly element = document.createElement('div');
+
+  constructor() {
+    this.element.style.cssText = 'position:absolute;inset:0;display:grid;place-items:center;background:#000;color:#fff';
+    this.element.textContent = 'Loading';
+  }
+
+  setProgress(progress: LoadProgress): void {
+    this.element.textContent = `Loading ${Math.round(progress.fraction * 100)}%`;
+  }
+
+  dispose(): void {
+    this.element.remove();
+  }
+}
+
+LoadingScreen.setDefaultView(() => new TextLoadingView());
+```
+
+## Touch controls
+
+`@gg-web-engine/mobile-controls` puts sticks and buttons over the canvas on phones and tablets. It is
+a separate package (`npm install @gg-web-engine/mobile-controls`), so a game that doesn't import it
+ships none of it. One entity covers every built-in controller in the world, present or added later:
+
+```ts
+import { Gg3dWorld } from '@gg-web-engine/core';
+import { MobileControls } from '@gg-web-engine/mobile-controls';
+declare const world: Gg3dWorld;
+// ---cut---
+world.addEntity(new MobileControls());
+```
+
+By default (`enabled: 'auto'`) the overlay appears only on a touch-first device, one whose primary
+pointer is coarse; `enabled: true` shows it with a mouse too, for trying it out. It shows the layout
+of whichever controller is `active` and swaps layouts as controllers are activated, deactivated,
+added and removed, so walking up to a car and driving off swaps the character controls for the car
+controls:
+
+| Controller | Layout |
+|---|---|
+| `GgCarHandlingController` | steering, accelerate, brake, handbrake, and gears when the driver has to shift |
+| `CarHandlingController` (on its own) | steering, accelerate, brake; handbrake and gears for the keys given in `car.keys` |
+| `PlayerCharacterController` | move stick, look by dragging, jump, run, crouch, switch view |
+| `PlayerCharacterController2d` | left/right, jump, run, crouch |
+| `FreeCameraController` | move stick, look by dragging, up, down, boost |
+| `ObjectGrabController` | grab (release while holding), throw while holding |
+
+`OrbitCameraController` needs no overlay: it follows one- and two-finger drags on the canvas.
+
+### Choosing and adjusting layouts
+
+Each layout has variants, and every control has an id you can move, restyle, hide or add to:
+
+```ts
+import { MobileControls, TouchButton } from '@gg-web-engine/mobile-controls';
+// ---cut---
+const controls = new MobileControls({
+  // 'buttons' (default) | 'stick' | 'tilt': tilt steers by turning the device like a wheel
+  car: { steering: 'tilt', pedals: 'stick' },
+  character: {
+    movement: 'dpad', // or 'stick' (default), which appears under the thumb
+    look: 'drag', // or 'stick', or false
+    hide: ['crouch'],
+    placements: { jump: { right: 6, bottom: 6 } }, // numbers are multiples of --gg-mc-unit
+    extra: (controller, { world }) => [
+      new TouchButton({ id: 'use', content: 'E', placement: { right: 18, bottom: 6, width: 8, height: 8 } })
+        .bindKey(world.keyboardInput, 'KeyE'),
+    ],
+  },
+  freeCamera: false, // no overlay for this controller
+  inset: { left: -2, right: -2 }, // every control a little closer to the sides
+  fullscreenButton: true, // top right, hidden where fullscreen isn't available (iPhone)
+});
+```
+
+Controls that belong to no controller go in with <Api name="mobile-controls:MobileControls.addControls" />
+and stay on screen over every layout, as the pause button in the game screen above does.
+`controls.visible = false`, or a `visible$` observable in the options, hides the whole overlay and
+releases everything held.
+
+For a game with a pause screen, open the screen from the button. The built-in `pauseButton: true`
+pauses the world itself, and a `ScreenManager` only resumes on close what it paused, so pass
+`pauseButton: { onPress: () => this.screens.push(new PauseScreen()) }` or add a `TouchButton` of your
+own, as above.
+
+### How touch reaches the controllers
+
+The controls don't drive anything themselves. They feed the inputs the controllers already read
+(see [Input](/learn/concepts/input/)), so nothing in a controller knows about touch:
+
+| Control | Feeds |
+|---|---|
+| <Api name="mobile-controls:TouchButton.bindKey" /> | holds a key of a `KeyboardInput` (`emulateKeyDown`/`emulateKeyUp`) |
+| <Api name="mobile-controls:TouchButton.bindDirection" /> | holds a direction of a `DirectionInput` like its key, or pushes an analog amount |
+| `TouchStick`, `TouchDPad` `.bindDirection` | an analog direction (`setAnalogDirection`), followed proportionally |
+| <Api name="mobile-controls:TouchLookArea.bindMouse" />, `TouchStick.bindLook` | turns the view like the mouse (`MouseInput.emulateMove`) |
+| <Api name="mobile-controls:TiltInput" /> (car `steering: 'tilt'`) | an analog steering direction |
+
+Because it all goes through those inputs, the world's `inputEnabled` covers touch too: a world whose
+input is off (a screen covering the game) takes the overlay off the screen, and a held button is
+released. Each button is its own holder of a key, so releasing it never lets go of the same key held
+by a gamepad button or the physical keyboard.
+
+### Your own controller
+
+Give a controller class of your own a layout with
+<Api name="mobile-controls:MobileControls.registerLayout" />. A layout is a function from a
+controller to controls, called each time the controller becomes active:
+
+```ts
+import { DirectionInput, IEntity, KeyboardInput, MouseInput } from '@gg-web-engine/core';
+import { MobileControls, TouchButton, TouchLookArea, TouchStick } from '@gg-web-engine/mobile-controls';
+declare const controls: MobileControls;
+declare class TurretController extends IEntity {
+  readonly tickOrder: number;
+  readonly keyboard: KeyboardInput;
+  readonly mouseInput: MouseInput;
+  readonly directionsInput: DirectionInput;
+}
+// ---cut---
+controls.registerLayout(TurretController, turret => [
+  new TouchLookArea({ id: 'look', placement: { left: '0', top: '0', width: '100%', height: '100%' } })
+    .bindMouse(turret.mouseInput, 3),
+  new TouchStick({ id: 'aim', placement: { left: 4, bottom: 3 } }).bindDirection(turret.directionsInput),
+  new TouchButton({ id: 'fire', content: 'FIRE', placement: { right: 4, bottom: 4, width: 12, height: 12 } })
+    .bindKey(turret.keyboard, 'Space'),
+]);
+```
+
+The controls are stacked in the returned order, the last on top, so the full-screen look area comes
+first. To move by sticks, a controller reads `DirectionInput.direction$` (keys and analog sources
+combined), not `output$`. Every control is also plain DOM: `element` can go anywhere in your own UI
+without the overlay.
+
+<Aside type="caution" title="User gestures on touch">
+A browser grants a touch the user activation it requires for fullscreen (or to start audio) when the
+finger lifts, not when it goes down. Call <Api name="mobile-controls:toggleFullscreen" /> and similar
+from <Api name="mobile-controls:TouchButton.onTap" />, not from `onPress`.
+</Aside>
+
+## Related API
+
+<ApiCards names={['ScreenManager', 'Screen', 'ScreenEnterContext', 'LoadingScreen', 'LoadingView', 'mobile-controls:MobileControls', 'mobile-controls:TouchButton', 'mobile-controls:TouchStick']} />

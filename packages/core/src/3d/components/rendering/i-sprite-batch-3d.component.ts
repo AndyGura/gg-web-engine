@@ -30,6 +30,10 @@ export type SpriteBatchBuffers = ParticleRenderBuffers & {
   readonly depthBias: Float32Array;
 };
 
+/**
+ * Allocates the buffers of a sprite batch holding up to `capacity` sprites: `count` is `0` and
+ * every array is zero-filled. What a visual adapter creates `ISpriteBatch3dComponent.sprites` with.
+ */
 export function createSpriteBatchBuffers(capacity: number): SpriteBatchBuffers {
   return { ...createParticleRenderBuffers(capacity, 3), depthBias: new Float32Array(capacity) };
 }
@@ -104,6 +108,11 @@ export interface ISpriteBatch3dComponent<
   readonly capacity: number;
   /** How the sprites are drawn, as created (`texture` reflects later changes). */
   readonly spriteOptions: Readonly<SpriteBatch3dOptions<VTypeDoc['texture']>>;
+  /**
+   * The image every sprite of the batch draws a region of, or `null` for plain white quads (tinted
+   * by each sprite's color). Can be swapped at any time; the batch doesn't own it, so swapping or
+   * disposing the batch never frees it.
+   */
   texture: VTypeDoc['texture'] | null;
   /** The sprites drawn: the first `sprites.count`. Call {@link changed} after writing them. */
   readonly sprites: SpriteBatchBuffers;

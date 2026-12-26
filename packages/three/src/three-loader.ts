@@ -43,6 +43,13 @@ async function withObjectUrl<T>(data: Blob[], load: (urls: string[]) => Promise<
   }
 }
 
+/**
+ * The three.js `IDisplayObject3dComponentLoader` (`ThreeSceneComponent.loader`): loads textures
+ * with three's `TextureLoader`/`HDRLoader`/`CubeTextureLoader` and models with `GLTFLoader`
+ * (meshopt-compressed files included, see `lazyMeshoptDecoder`). Models it returns own their
+ * textures (`resourceOwnership` `'all'`); apps normally go through `world.loader`, which caches one
+ * original per file and hands out clones.
+ */
 export class ThreeLoader implements IDisplayObject3dComponentLoader<ThreeVisualTypeDocRepo> {
   /**
    * @param scene - The scene this loader belongs to; `prepare` uploads to its renderers. Without
@@ -147,6 +154,11 @@ export class ThreeLoader implements IDisplayObject3dComponentLoader<ThreeVisualT
     texture.dispose();
   }
 
+  /**
+   * Parses the visual part of a `.glb` exported with a `.meta` file (the physics bodies are the
+   * physics loader's) into a display object rooted at the file's scene. Lights in the file have
+   * their intensity multiplied by 0.005, with a one-time warning.
+   */
   public async loadFromGgGlb(glbFile: ArrayBuffer, meta: GgMeta): Promise<ThreeDisplayObjectComponent | null> {
     const gltf = await this.gltfLoader.parseAsync(glbFile, '');
     gltf.scene.traverse((obj: Object3D) => {
@@ -159,6 +171,15 @@ export class ThreeLoader implements IDisplayObject3dComponentLoader<ThreeVisualT
     return ownedByModel(new ThreeDisplayObjectComponent(gltf.scene));
   }
 
+  /**
+   * Loads a plain `.glb` file (no `.meta`, no physics bodies) and its animation clips. Returns a
+   * {@link ThreeAnimatedDisplayObjectComponent} when the file has animations (it implements core's
+   * `IAnimatedDisplayObject3dComponent`, see `isAnimatedDisplayObject3d`), otherwise a
+   * {@link ThreeDisplayObjectComponent}. With `options.offset`, the file's scene is moved by it
+   * inside a wrapping `Group`, which becomes `nativeMesh`, so the offset survives the entity
+   * setting the object's position. Lights in the file have their intensity multiplied by 0.005,
+   * with a one-time warning.
+   */
   public async loadFromGlb(
     glbFile: ArrayBuffer,
     options: LoadGlbOptions = {},

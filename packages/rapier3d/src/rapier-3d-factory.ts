@@ -29,12 +29,21 @@ const DEFAULT_CHARACTER_CONTROLLER_OPTIONS: Required<Omit<CharacterController3dO
     up: Pnt3.Z,
     ownCollisionGroups: 'all',
     interactWithCollisionGroups: 'all',
-    // `Rapier3dCharacterControllerComponent.addToWorld` wires this straight into Rapier's own
-    // `KinematicCharacterController.setCharacterMass` + `setApplyImpulsesToDynamicBodies(true)` -
-    // no hand-rolled push logic needed, Rapier already computes it.
+    // used by `Rapier3dCharacterControllerComponent`'s own hand-rolled `pushDynamicBodies`, not by
+    // Rapier's `setCharacterMass`/`setApplyImpulsesToDynamicBodies` (see its `addToWorld`)
     pushMass: 80,
   };
 
+/**
+ * The Rapier 3D `IPhysicsBody3dComponentFactory` (`Rapier3dWorldComponent.factory`): builds Rapier
+ * body and collider descriptors and wraps them in rigid bodies, triggers, raycast vehicles and
+ * character controllers; the native objects are created when a component joins the world. Shapes
+ * are Z-up: capsules, cylinders and cones are turned to lie along `Z`, and a `'PLANE'` is a
+ * half-space below the body's local XY plane. Rigid bodies default to friction 0.5, restitution 0.1
+ * and the world's `mainCollisionGroup`. Character controllers default to `offset` 0.01,
+ * `maxStepHeight` 0.3, `minStepWidth` 0.2, a 50° slope limit, `snapToGroundDistance` 0.3, `up`
+ * along `+Z`, `pushMass` 80, owning the main collision group and interacting with all.
+ */
 export class Rapier3dFactory implements IPhysicsBody3dComponentFactory<Rapier3dPhysicsTypeDocRepo> {
   constructor(protected readonly world: Rapier3dWorldComponent) {}
 
@@ -113,6 +122,14 @@ export class Rapier3dFactory implements IPhysicsBody3dComponentFactory<Rapier3dP
     return new Rapier3dCharacterControllerComponent(this.world, resolvedOptions, bodyDescr);
   }
 
+  /**
+   * Builds the Rapier collider descriptors for a shape: one per part of a `COMPOUND` (nested
+   * compounds flattened, each part's offset and rotation composed into the outer frame), one for
+   * any other shape. A cylinder with different X and Y radii is approximated by a 32-segment
+   * convex hull; a `'MESH'` becomes a triangle mesh. `createRigidBody` and `createTrigger` turn on
+   * collision events on the result.
+   * @throws Error for a shape this factory has no collider for.
+   */
   public createColliderDescr(descriptor: Shape3DDescriptor): ColliderDesc[] {
     const yToZUp = Qtrn.rotAround(Qtrn.O, Pnt3.X, Math.PI / 2);
     switch (descriptor.shape) {
@@ -201,6 +218,14 @@ export class Rapier3dFactory implements IPhysicsBody3dComponentFactory<Rapier3dP
     throw new Error(`Shape "${(descriptor as any).shape}" not implemented for Rapier 3D`);
   }
 
+  /**
+   * Builds the Rapier body descriptor for body options at a pose. `bodyType` defaults to
+   * `'dynamic'` when `options.mass` is non-zero, `'static'` otherwise. For a dynamic body the mass
+   * (default 1 kg) is split evenly over `colliderDescr` with `ColliderDesc.setMass`, which also
+   * scales the rotational inertia, and `ccd`/`canSleep` are applied; other body types ignore those
+   * three options.
+   * @param colliderDescr - the body's collider descriptors, which receive the mass.
+   */
   public createRigidBodyDescr(
     options: Partial<Body3DOptions>,
     transform?: { position?: Point3; rotation?: Point4 },

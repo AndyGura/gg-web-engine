@@ -83,6 +83,11 @@ export interface ICharacterController3dComponent<
    */
   move(desiredTranslation: Point3, dt?: number): void;
 
+  /**
+   * A new capsule with the same size, settings, `up` and collision groups, at this one's current
+   * pose, not added to any world. `ignoredBodies` starts empty, and `isGrounded`/`groundNormal`
+   * stay unset until its first `move()`.
+   */
   clone(): ICharacterController3dComponent<PTypeDoc>;
 
   /**

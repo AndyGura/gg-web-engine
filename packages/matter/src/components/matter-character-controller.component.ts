@@ -49,29 +49,30 @@ type AxisMoveResult = {
  * general pattern).
  *
  * **Why this isn't built on `createRigidBody`/a `kinematic_pos` body**: matter-js has no native
- * kinematic body concept at all (see `MatterFactory.transformOptions`'s doc) - a `kinematic_pos`/
- * `kinematic_vel` request there falls back to a plain `isStatic: true` body, which never moves and
- * never pushes/wakes anything. This component instead constructs its own `Matter.Body` directly (a
- * capsule via `Bodies.rectangle` with a `chamfer`, matching `MatterFactory.createRigidBody`'s own
- * `CAPSULE` case), marks it `isStatic: true` so matter's own `Engine.update` never touches it, and
- * **never adds it to `Composite`/`engine.world` at all** - there is no need to, since every query this
- * class issues (`Matter.Query.collides`) is run directly against this body and an explicit list of
- * other bodies, not through matter's own broadphase/`Engine.update` pipeline. This also means
- * matter-js's own per-engine `collisionFilter`-aware broadphase (`Detector.canCollide`) never runs for
- * this body either - `collectObstacles()` below replicates that exact category/mask check by hand
- * before ever calling `Query.collides`, since that function tests raw geometry with no collision-group
- * awareness of its own.
+ * kinematic body concept at all (see `transformOptions` in `matter-rigid-body-builder.ts`) - a
+ * `kinematic_pos`/`kinematic_vel` request there falls back to a plain `isStatic: true` body, which
+ * never moves and never pushes/wakes anything. This component instead constructs its own
+ * `Matter.Body` directly (a capsule via `Bodies.rectangle` with a `chamfer`, matching the `CAPSULE`
+ * case of `MatterFactory.createRigidBody`), marks it `isStatic: true` so matter's own
+ * `Engine.update` never touches it, and **never adds it to `Composite`/`engine.world` at all** -
+ * there is no need to, since every query this class issues (`Matter.Query.collides`) is run
+ * directly against this body and an explicit list of other bodies, not through matter's own
+ * broadphase/`Engine.update` pipeline. This also means matter-js's own per-engine
+ * `collisionFilter`-aware broadphase (`Detector.canCollide`) never runs for this body either -
+ * `collectObstacles()` below replicates that exact category/mask check by hand before ever calling
+ * `Query.collides`, since that function tests raw geometry with no collision-group awareness of its
+ * own.
  *
  * **Why movement is substep-marched rather than a single discrete overlap test at the final
- * position**: matter-js has no continuous collision detection at all (see `MatterFactory
- * .transformOptions`'s own `ccd` note) and `Matter.Query.collides`/`Collision.collides` are purely
- * discrete overlap tests at whatever transform a body currently has - matter-js exposes no
- * swept/time-of-impact query to call instead. A
- * single test-then-clamp at the fully-displaced candidate position would tunnel clean through any
- * obstacle thinner than the requested displacement (a large single-tick `move()` call, or a thin wall,
- * would simply never register contact at all). `marchMove` compensates by subdividing the requested
- * delta into substeps no longer than half its radius and re-querying after each one, stopping at the
- * first substep that would overlap something - a standard workaround for discrete-only collision
+ * position**: matter-js has no continuous collision detection at all (see the `ccd` note of
+ * `transformOptions` in `matter-rigid-body-builder.ts`) and `Matter.Query.collides`/
+ * `Collision.collides` are purely discrete overlap tests at whatever transform a body currently
+ * has - matter-js exposes no swept/time-of-impact query to call instead. A single test-then-clamp at
+ * the fully-displaced candidate position would tunnel clean through any obstacle thinner than the
+ * requested displacement (a large single-tick `move()` call, or a thin wall, would simply never
+ * register contact at all). `marchMove` compensates by subdividing the requested delta into
+ * substeps no longer than half its radius and re-querying after each one, stopping at the first
+ * substep that would overlap something - a standard workaround for discrete-only collision
  * detection, and the direct 2D analog of what a sweep primitive gives other backends for free.
  *
  * **Collision normal convention**: `Matter.Collision`'s own `collision.bodyA`/`collision.bodyB` (and
@@ -116,6 +117,11 @@ export class MatterCharacterControllerComponent implements ICharacterController2
 
   public readonly radius: number;
   public readonly centersDistance: number;
+  /**
+   * The character's capsule as a static matter-js `Body` (a chamfered rectangle), in matter-js's
+   * native units (100 per meter). It is never added to the matter-js world: `move()` queries it
+   * against the world's bodies itself, so it takes part in no native collision or event.
+   */
   public readonly nativeBody: Body;
 
   /** As given, in meters - what `clone()` rebuilds from. */

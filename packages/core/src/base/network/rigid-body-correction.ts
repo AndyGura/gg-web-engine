@@ -41,10 +41,15 @@ import {
  * small - it is sent many times per second per entity.
  */
 export interface RigidBodyNetState<D = unknown, R = unknown> {
+  /** Position. */
   p: D;
+  /** Rotation: radians in 2D, a quaternion in 3D. */
   r: R;
+  /** Linear velocity, m/s. */
   lv: D;
+  /** Angular velocity: rad/s in 2D, a world-space axis * rate vector (rad/s) in 3D. */
   av: R | D;
+  /** Whether the body is asleep. */
   s: boolean;
 }
 

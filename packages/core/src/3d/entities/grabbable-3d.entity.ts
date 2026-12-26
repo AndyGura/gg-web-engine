@@ -137,9 +137,17 @@ const DEFAULT_OPTIONS: Grabbable3dEntityOptions = {
  */
 export class Grabbable3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTypeDocRepo> extends Entity3d<TypeDoc> {
   static readonly entityTypeName: string = 'Grabbable3dEntity';
+  /**
+   * The hold tuning in use: the constructor's options over the defaults. Read by every
+   * `updateHold()` call, so it can be changed while the object is carried.
+   */
   public readonly grabOptions: Grabbable3dEntityOptions;
 
   private _isHeld: boolean = false;
+  /**
+   * Whether the object is being carried: `true` from `grab()` until `release()`/`throw()`, or until
+   * `updateHold()` lets go of it beyond `maxHoldDistance` or the entity leaves its world.
+   */
   public get isHeld(): boolean {
     return this._isHeld;
   }
@@ -161,6 +169,12 @@ export class Grabbable3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldT
    * is truly free once this reaches `UNBLOCK_STREAK_SECONDS`. */
   private _achievedStreakTime: number = UNBLOCK_STREAK_SECONDS;
 
+  /**
+   * @param options - The display object and the rigid body, as for `Entity3d`; the body should be
+   * dynamic, with `ccd: true` (see the class description)
+   * @param grabOptions - Overrides of the default hold tuning
+   * @throws when `options.objectBody` is missing
+   */
   constructor(
     options: {
       object3D?: TypeDoc['vTypeDoc']['displayObject'] | null;
@@ -368,6 +382,7 @@ export class Grabbable3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldT
     }
   }
 
+  /** Lets go of the object first if it is held (restoring its collision groups), then leaves the world. */
   onRemoved(): void {
     // Being torn down (e.g. level unload) while still held - release first, so nothing holding a
     // reference to this entity as its "heldObject" (e.g. `ObjectGrabController`) is left pointing

@@ -3,6 +3,7 @@ import { TouchControlOptions } from './touch-control';
 import { TouchAxisControl } from './touch-axis-control';
 import { MobileControlsIcons } from '../icons';
 
+/** Options of {@link TouchDPad}. */
 export type TouchDPadOptions = TouchControlOptions & {
   /** Whether two neighboring directions can be held at once. `true` by default. */
   diagonals?: boolean;
@@ -17,6 +18,7 @@ const ARMS = ['up', 'down', 'left', 'right'] as const;
  * to another without lifting. Each axis of its value is -1, 0 or 1.
  */
 export class TouchDPad extends TouchAxisControl {
+  /** Whether two neighboring directions can be held at once (8 directions instead of 4). */
   public readonly diagonals: boolean;
 
   private readonly arms: { [arm in (typeof ARMS)[number]]: HTMLElement };

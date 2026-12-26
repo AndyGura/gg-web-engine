@@ -21,12 +21,18 @@ export type GamepadControl = string;
 /** One or several controls that do the same thing: the most pushed one counts */
 export type GamepadControls = GamepadControl | readonly GamepadControl[];
 
-/** One axis of a direction, as the controls pushing it each way: `'a0-'`/`'a0+'`, or `'b14'`/`'b15'` */
+/**
+ * One axis of a direction, as the controls pushing it each way: `'a0-'`/`'a0+'`, or `'b14'`/`'b15'`
+ * @property negative - Control(s) pushing the axis towards -1 (left, or down/backward)
+ * @property positive - Control(s) pushing the axis towards 1 (right, or up/forward)
+ */
 export type GamepadAxisBinding = { negative: GamepadControls; positive: GamepadControls };
 
 /**
  * A direction read from a gamepad, as `DirectionInput` reports it: `x` positive to the right, `y`
  * positive up/forward. An omitted axis stays 0.
+ * @property x - The left/right axis, positive to the right
+ * @property y - The up/down axis, positive up/forward
  */
 export type GamepadDirectionBinding = { x?: GamepadAxisBinding; y?: GamepadAxisBinding };
 
@@ -101,6 +107,10 @@ export type GamepadBindKeysOptions = {
   sticksOnly?: boolean;
 };
 
+/**
+ * Settings of a {@link GamepadInput}. The constructor takes any subset; the rest keep their
+ * defaults. Read on every poll, so a change to `GamepadInput.options` applies from the next one.
+ */
 export type GamepadInputOptions = {
   /**
    * Below this an axis (measured from where it rests, see `value`) reads as 0, and the rest of its
@@ -125,6 +135,8 @@ export type GamepadInputOptions = {
  * A gamepad the player picked, as plain data to save and restore: its `Gamepad.id`, and which of
  * the connected gamepads with that id it is (0 the first) for several of the same model. Unlike an
  * index in `navigator.getGamepads()`, it finds the same device again after a reconnect or a reload.
+ * @property id - The gamepad's `Gamepad.id`
+ * @property nth - Which of the connected gamepads with that `id` it is, 0 the first
  */
 export type GamepadChoice = { id: string; nth: number };
 
@@ -148,10 +160,15 @@ const sameDevice = (a: GamepadDevice | null | undefined, b: GamepadDevice | null
  * and leaves what plays untouched.
  */
 export type GamepadRumble = {
+  /** Strength of the heavy, low-frequency motor, 0 to 1. */
   strong: number;
+  /** Strength of the light, high-frequency motor, 0 to 1. */
   weak: number;
+  /** Length of the effect in milliseconds (at most 5000), or `Infinity` to hold it. */
   duration: number;
+  /** Strength of the left trigger's motor, 0 to 1, on gamepads with trigger motors. */
   leftTrigger?: number;
+  /** Strength of the right trigger's motor, 0 to 1, on gamepads with trigger motors. */
   rightTrigger?: number;
 };
 
@@ -617,6 +634,7 @@ export class GamepadInput extends IInput {
     return gamepads.find(x => sameDevice(x, GamepadInput.inUseDevice));
   }
 
+  /** The input's settings: the defaults with the constructor's options over them. */
   public readonly options: GamepadInputOptions;
 
   /** after every poll, and after a stop (every control reads as released then) */
@@ -667,6 +685,10 @@ export class GamepadInput extends IInput {
     return this._connected$.value;
   }
 
+  /**
+   * `connected` as an observable: the current value on subscription, then every change, as polls
+   * find the gamepad or lose it.
+   */
   public get connected$(): Observable<boolean> {
     return this._connected$.pipe(distinctUntilChanged());
   }
@@ -683,6 +705,7 @@ export class GamepadInput extends IInput {
     return this._inUse$.value;
   }
 
+  /** `inUse` as an observable: the current value on subscription, then every change. */
   public get inUse$(): Observable<boolean> {
     return this._inUse$.pipe(distinctUntilChanged());
   }

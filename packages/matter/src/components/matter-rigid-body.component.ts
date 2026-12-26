@@ -136,8 +136,8 @@ export class MatterRigidBodyComponent implements IRigidBody2dComponent<MatterPhy
   public entity: Entity2d | null = null;
 
   // matter-js has no native kinematic body - a body requested as `kinematic_pos`/`kinematic_vel`
-  // is physically an ordinary `isStatic: true` body under the hood (see `MatterFactory
-  // .transformOptions`'s own doc), so the debug view reports what it actually *is* (`RIGID_STATIC`)
+  // is physically an ordinary `isStatic: true` body under the hood (see `transformOptions` in
+  // `matter-rigid-body-builder.ts`), so the debug view reports what it actually *is* (`RIGID_STATIC`)
   // rather than what an app originally asked for - the console warning at creation time is what
   // tells a developer their kinematic request wasn't honored, not this view.
   readonly debugBodySettings: DebugBody2DSettings = new DebugBody2DSettings(
@@ -154,8 +154,8 @@ export class MatterRigidBodyComponent implements IRigidBody2dComponent<MatterPhy
    * weren't explicitly given, so this reflects the body's *actual* resolved values, not just
    * whatever was requested). `bodyType`/`ccd` are stored as originally requested rather than
    * derived from the native body: matter-js has no kinematic body concept at all (a requested
-   * `kinematic_pos`/`kinematic_vel` degrades to a plain `isStatic` body - see `MatterFactory
-   * .transformOptions`'s own doc) and no CCD, so neither is recoverable from - or even meaningfully
+   * `kinematic_pos`/`kinematic_vel` degrades to a plain `isStatic` body - see `transformOptions` in
+   * `matter-rigid-body-builder.ts`) and no CCD, so neither is recoverable from - or even meaningfully
    * "live" on - the native body itself; echoing the request instead keeps a level JSON reloaded
    * under a different, kinematic/CCD-capable adapter faithful to what was actually asked for.
    */
@@ -201,6 +201,20 @@ export class MatterRigidBodyComponent implements IRigidBody2dComponent<MatterPhy
    * not touched directly by anything else. */
   protected readonly collidingWith: Map<MatterRigidBodyComponent, number> = new Map();
 
+  /**
+   * Wraps an existing native body; `MatterFactory.createRigidBody` builds one from a shape and body
+   * options.
+   * @param nativeBody - the underlying matter-js `Body`, in matter-js's native units (100 per meter,
+   * see the class doc). Write its position and angle through `Body.setPosition`/`Body.setAngle`,
+   * never as raw fields: its vertices and bounds would not follow.
+   * @param shape - the shape descriptor (in meters) the body was built from.
+   * @param bodyType - the body type as requested: matter-js has no kinematic bodies, so
+   * `'kinematic_pos'`/`'kinematic_vel'` bodies are static natively; the request is kept here.
+   * @param ccd - whether continuous collision detection was requested. matter-js has none, so it has
+   * no effect.
+   * @param canSleep - whether the body may sleep. `false` sets `nativeBody.sleepThreshold` to
+   * `Infinity`.
+   */
   constructor(
     public nativeBody: Body,
     public readonly shape: Shape2DDescriptor,

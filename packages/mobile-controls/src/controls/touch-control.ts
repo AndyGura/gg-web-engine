@@ -8,20 +8,28 @@ import { Subject } from 'rxjs';
  * `width`/`height` out to keep the size the stylesheet gives that kind of control.
  */
 export type ControlPlacement = {
+  /** Distance of the control's left edge from the overlay's left edge. */
   left?: number | string;
+  /** Distance of the control's right edge from the overlay's right edge. */
   right?: number | string;
+  /** Distance of the control's top edge from the overlay's top edge. */
   top?: number | string;
+  /** Distance of the control's bottom edge from the overlay's bottom edge. */
   bottom?: number | string;
+  /** The control's width. */
   width?: number | string;
+  /** The control's height. */
   height?: number | string;
 };
 
+/** Options every on-screen control takes (each control's own options extend them). */
 export type TouchControlOptions = {
   /**
    * Identifies the control within its layout. Becomes the element's `gg-mc-id-<id>` class and
    * `data-gg-mc` attribute, for styling one control from CSS.
    */
   id?: string;
+  /** Where the control sits and how big it is; left out, the stylesheet's position and size apply. */
   placement?: ControlPlacement;
   /** Extra CSS class names for the element, space-separated. */
   className?: string;
@@ -63,13 +71,16 @@ export function applyControlPlacement(element: HTMLElement, placement: ControlPl
  * (the game canvas, a `MouseInput` listening on the window).
  */
 export abstract class TouchControl {
+  /** The control's DOM element (a `div`): append it anywhere, or add the control to an overlay. */
   public readonly element: HTMLElement;
+  /** The control's id within its layout ({@link TouchControlOptions.id}), `undefined` without one. */
   public readonly id: string | undefined;
 
   protected readonly disposed$: Subject<void> = new Subject<void>();
   private activePointerId: number | null = null;
   private _disposed: boolean = false;
 
+  /** Whether {@link dispose} has run. */
   public get disposed(): boolean {
     return this._disposed;
   }

@@ -8,9 +8,13 @@ import { Point2 } from '../models/points';
  * non-square region a non-square particle size to keep its aspect.
  */
 export type ParticleFrame = {
+  /** Left edge of the region, `0` to `1` from the image's left side. */
   readonly x: number;
+  /** Top edge of the region, `0` to `1` from the image's top. */
   readonly y: number;
+  /** Width of the region, as a fraction of the image width. */
   readonly width: number;
+  /** Height of the region, as a fraction of the image height. */
   readonly height: number;
   /**
    * The point of this sprite that sits at the particle's position, in fractions of the region itself
@@ -38,7 +42,7 @@ export class ParticleFrames {
    * // a 4x1 strip of dust-puff frames, played over each particle's life
    * const dust = world.addParticleSystem(
    *   { capacity: 64, texture: dustStrip },
-   *   { lifetime: 0.5, size: 24, frames: ParticleFrames.grid(4, 1), frameSequence: [0, 1, 2, 3] },
+   *   { lifetime: 0.5, size: 0.5, frames: ParticleFrames.grid(4, 1), frameSequence: [0, 1, 2, 3] },
    * );
    * ```
    */

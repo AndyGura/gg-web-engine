@@ -1,0 +1,102 @@
+---
+// An entity's lifecycle: constructed, spawned into a world (ticking), removed (can be added
+// again), disposed (final). Hand-drawn; the calls it names are linked to their API pages.
+import { findApi } from '../../lib/data';
+
+const href = (n: string) => findApi(n)?.href ?? '#';
+---
+
+<figure class="gg-figure not-content">
+  <svg class="gg-lc" viewBox="0 0 760 250" role="img" aria-label="Entity lifecycle: constructed, then added to a world and ticking, then removed (it can be added again), then disposed">
+    <defs>
+      <marker id="gg-lc-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" class="arrow"></path>
+      </marker>
+    </defs>
+    <g class="node">
+      <rect x="10" y="80" width="150" height="70" rx="10"></rect>
+      <text x="85" y="110" text-anchor="middle" class="t1">Constructed</text>
+      <text x="85" y="130" text-anchor="middle" class="t2">new MyEntity()</text>
+    </g>
+    <g class="node hl">
+      <rect x="290" y="20" width="180" height="90" rx="10"></rect>
+      <text x="380" y="50" text-anchor="middle" class="t1">In a world</text>
+      <text x="380" y="72" text-anchor="middle" class="t2">tick$ fires every tick,</text>
+      <text x="380" y="90" text-anchor="middle" class="t2">in tickOrder</text>
+    </g>
+    <g class="node">
+      <rect x="290" y="160" width="180" height="70" rx="10"></rect>
+      <text x="380" y="190" text-anchor="middle" class="t1">Removed</text>
+      <text x="380" y="210" text-anchor="middle" class="t2">world is null, can be re-added</text>
+    </g>
+    <g class="node end">
+      <rect x="600" y="80" width="150" height="70" rx="10"></rect>
+      <text x="675" y="110" text-anchor="middle" class="t1">Disposed</text>
+      <text x="675" y="130" text-anchor="middle" class="t2">final, can't be re-added</text>
+    </g>
+    <path class="edge" d="M160,105 C220,90 240,70 288,65" marker-end="url(#gg-lc-arrow)"></path>
+    <a href={href('GgWorld.addEntity')}><text x="200" y="66" class="elab">world.addEntity(e)</text></a>
+    <a href={href('IEntity.onSpawned')}><text x="200" y="82" class="elab dim">→ onSpawned(world)</text></a>
+    <path class="edge" d="M350,110 L350,158" marker-end="url(#gg-lc-arrow)"></path>
+    <a href={href('GgWorld.removeEntity')}><text x="232" y="130" class="elab">world.removeEntity(e)</text></a>
+    <a href={href('IEntity.onRemoved')}><text x="250" y="146" class="elab dim">→ onRemoved()</text></a>
+    <path class="edge" d="M410,158 L410,112" marker-end="url(#gg-lc-arrow)"></path>
+    <text x="418" y="140" class="elab">addEntity again</text>
+    <path class="edge" d="M470,65 C540,70 560,90 598,105" marker-end="url(#gg-lc-arrow)"></path>
+    <a href={href('IEntity.dispose')}><text x="505" y="62" class="elab">e.dispose()</text></a>
+    <text x="505" y="78" class="elab dim">removes it first</text>
+    <path class="edge" d="M470,195 C540,190 560,150 598,130" marker-end="url(#gg-lc-arrow)"></path>
+    <text x="520" y="200" class="elab">e.dispose()</text>
+  </svg>
+  <figcaption class="cap">Each <code>onSpawned</code> pairs with one <code>onRemoved</code>. Subscriptions made in <code>onSpawned</code> must end in <code>onRemoved</code>: use <code>whileSpawned()</code> or <code>onTick()</code>.</figcaption>
+</figure>
+
+<style>
+  .gg-lc {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .gg-lc text {
+    font-family: var(--sl-font);
+  }
+  .node rect {
+    fill: var(--gg-surface-2);
+    stroke: var(--gg-line);
+  }
+  .node.hl rect {
+    fill: var(--gg-accent-soft);
+    stroke: var(--sl-color-accent);
+  }
+  .node.end rect {
+    fill: var(--gg-surface);
+    stroke: var(--gg-faint);
+    stroke-dasharray: 4 3;
+  }
+  .t1 {
+    fill: var(--gg-fg);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .t2 {
+    fill: var(--gg-muted);
+    font-size: 11px;
+    font-family: var(--sl-font-mono) !important;
+  }
+  .edge {
+    stroke: var(--gg-faint);
+    stroke-width: 1.5;
+    fill: none;
+  }
+  .elab {
+    fill: var(--gg-accent-ink);
+    font-size: 11px;
+    font-family: var(--sl-font-mono) !important;
+  }
+  .elab.dim {
+    fill: var(--gg-muted);
+  }
+  :global(.gg-lc .arrow) {
+    fill: var(--gg-faint);
+  }
+</style>

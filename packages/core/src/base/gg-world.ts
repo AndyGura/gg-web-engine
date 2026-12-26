@@ -23,44 +23,95 @@ import type { AssetScope } from './assets/asset-cache';
 import type { LoadTaskOptions } from './assets/load-progress';
 import { IVisualScene2dComponent, VisualTypeDocRepo2D } from '../2d';
 
+/**
+ * The types a visual (rendering) adapter supplies, by role - the dimension-agnostic base of
+ * `VisualTypeDocRepo2D`/`VisualTypeDocRepo3D`. Core interfaces are generic over such a "type doc"
+ * so they never name an adapter's classes; an adapter declares its own repo with its concrete
+ * types (e.g. `ThreeVisualTypeDocRepo`).
+ * @typeParam D - Point type: `Point2` in 2D, `Point3` in 3D
+ * @typeParam R - Rotation type: `number` (radians) in 2D, `Point4` (quaternion) in 3D
+ */
 export type VisualTypeDocRepo<D, R> = {
+  /** The factory creating display objects; its shape is defined per dimension. */
   factory: unknown;
+  /** The adapter's display object component. */
   displayObject: IDisplayObjectComponent<D, R>;
+  /** The adapter's renderer component. */
   renderer: IRendererComponent<D, R>;
+  /** Adapter-specific renderer options, merged into the options `addRenderer` takes. */
   rendererExtraOpts: {};
+  /** The adapter's camera. */
   camera: IPositionable<D, R>;
 };
 
+/**
+ * The types a physics adapter supplies, by role - the dimension-agnostic base of
+ * `PhysicsTypeDocRepo2D`/`PhysicsTypeDocRepo3D`. See {@link VisualTypeDocRepo} for the pattern.
+ * @typeParam D - Point type: `Point2` in 2D, `Point3` in 3D
+ * @typeParam R - Rotation type: `number` (radians) in 2D, `Point4` (quaternion) in 3D
+ */
 export type PhysicsTypeDocRepo<D, R> = {
+  /** The factory creating bodies; its shape is defined per dimension. */
   factory: unknown;
+  /** The adapter's rigid body component. */
   rigidBody: IRigidBodyComponent<D, R>;
+  /** The adapter's trigger (sensor volume) component. */
   trigger: ITriggerComponent<D, R>;
 };
 
+/**
+ * The types an audio adapter supplies, by role - the dimension-agnostic base of
+ * `AudioTypeDocRepo2D`/`AudioTypeDocRepo3D`. See {@link VisualTypeDocRepo} for the pattern.
+ * @typeParam D - Point type: `Point2` in 2D, `Point3` in 3D
+ * @typeParam R - Rotation type: `number` (radians) in 2D, `Point4` (quaternion) in 3D
+ */
 export type AudioTypeDocRepo<D, R> = {
+  /** The factory loading clips and creating sources. */
   factory: IAudioSourceComponentFactory<D, R>;
+  /** The adapter's audio source component. */
   source: IAudioSourceComponent<D, R>;
+  /** The adapter's decoded audio clip type. */
   clip: unknown;
 };
 
+/**
+ * The visual, physics and audio type docs of one world together - the type parameter that ties
+ * `GgWorld`, its entities and components to concrete adapters. Defined per dimension as
+ * `Gg2dWorldTypeDocRepo`/`Gg3dWorldTypeDocRepo`.
+ */
 export type GgWorldTypeDocRepo<D, R> = {
+  /** Types of the visual adapter. */
   vTypeDoc: VisualTypeDocRepo<D, R>;
+  /** Types of the physics adapter. */
   pTypeDoc: PhysicsTypeDocRepo<D, R>;
+  /** Types of the audio adapter. */
   aTypeDoc: AudioTypeDocRepo<D, R>;
 };
 // utility types to create world type doc by defining either vTypeDoc, pTypeDoc or aTypeDoc only
+/**
+ * A {@link GgWorldTypeDocRepo} with `vTypeDoc` replaced by `VTypeDoc`, the rest left at the base
+ * types.
+ */
 export type GgWorldTypeDocVPatch<D, R, VTypeDoc extends VisualTypeDocRepo<D, R>> = Omit<
   GgWorldTypeDocRepo<D, R>,
   'vTypeDoc'
 > & {
   vTypeDoc: VTypeDoc;
 };
+/**
+ * A {@link GgWorldTypeDocRepo} with `pTypeDoc` replaced by `PTypeDoc`, the rest left at the base
+ * types.
+ */
 export type GgWorldTypeDocPPatch<D, R, PTypeDoc extends PhysicsTypeDocRepo<D, R>> = Omit<
   GgWorldTypeDocRepo<D, R>,
   'pTypeDoc'
 > & {
   pTypeDoc: PTypeDoc;
 };
+/**
+ * A {@link GgWorldTypeDocRepo} with `aTypeDoc` replaced by `ATypeDoc`, the rest left at the base
+ * types.
+ */
 export type GgWorldTypeDocAPatch<D, R, ATypeDoc extends AudioTypeDocRepo<D, R>> = Omit<
   GgWorldTypeDocRepo<D, R>,
   'aTypeDoc'
@@ -68,24 +119,44 @@ export type GgWorldTypeDocAPatch<D, R, ATypeDoc extends AudioTypeDocRepo<D, R>> 
   aTypeDoc: ATypeDoc;
 };
 
+/**
+ * The scene component types of one world: what `GgWorld.visualScene`, `physicsWorld` and
+ * `audioScene` are typed as. An app world type can narrow them to an adapter's own classes, which
+ * also drops the `null` (see `TypedGg2dWorld`/`TypedGg3dWorld`).
+ */
 export type GgWorldSceneTypeRepo<D, R, TypeDoc extends GgWorldTypeDocRepo<D, R> = GgWorldTypeDocRepo<D, R>> = {
+  /** Type of `GgWorld.visualScene`; `null` for a world without rendering. */
   visualScene: IVisualSceneComponent<D, R, TypeDoc['vTypeDoc']> | null;
+  /** Type of `GgWorld.physicsWorld`; `null` for a world without physics. */
   physicsWorld: IPhysicsWorldComponent<D, R, TypeDoc['pTypeDoc']> | null;
+  /** Type of `GgWorld.audioScene`; `null` for a world without audio. */
   audioScene: IAudioSceneComponent<D, R, TypeDoc['aTypeDoc']> | null;
 };
 // utility types to create world scene type doc by defining either visualScene, physicsWorld or audioScene only
+/**
+ * A {@link GgWorldSceneTypeRepo} with `visualScene` typed as `VS`, the rest left at the base types.
+ * Its `VTypeDoc` is constrained to the 2D visual type doc.
+ */
 export type GgWorldSceneTypeDocVPatch<
   D,
   R,
   VTypeDoc extends VisualTypeDocRepo2D,
   VS extends IVisualScene2dComponent<VTypeDoc> | null,
 > = Omit<GgWorldSceneTypeRepo<D, R>, 'visualScene'> & { visualScene: VS };
+/**
+ * A {@link GgWorldSceneTypeRepo} with `physicsWorld` typed as `PW`, the rest left at the base
+ * types.
+ */
 export type GgWorldSceneTypeDocPPatch<
   D,
   R,
   PTypeDoc extends PhysicsTypeDocRepo<D, R>,
   PW extends IPhysicsWorldComponent<D, R, PTypeDoc> | null,
 > = Omit<GgWorldSceneTypeRepo<D, R>, 'physicsWorld'> & { physicsWorld: PW };
+/**
+ * A {@link GgWorldSceneTypeRepo} with `audioScene` typed as `AS`, the rest left at the base
+ * types.
+ */
 export type GgWorldSceneTypeDocAPatch<
   D,
   R,
@@ -94,8 +165,10 @@ export type GgWorldSceneTypeDocAPatch<
 > = Omit<GgWorldSceneTypeRepo<D, R>, 'audioScene'> & { audioScene: AS };
 
 // utility types to get type docs from world, can be used when defining custom entities
+/** The {@link GgWorldTypeDocRepo} of world type `W`, e.g. for typing a custom entity. */
 export type TypeDocOf<W extends GgWorld<any, any>> =
   W extends GgWorld<infer D, infer R, infer TypeDoc> ? TypeDoc : never;
+/** The {@link GgWorldSceneTypeRepo} of world type `W`. */
 export type SceneTypeDocOf<W extends GgWorld<any, any>> =
   W extends GgWorld<infer D, infer R, infer TypeDoc, infer SceneTypeDoc> ? SceneTypeDoc : never;
 
@@ -104,6 +177,11 @@ export type SceneTypeDocOf<W extends GgWorld<any, any>> =
  * World classes are handed it through `window.ggstatic` and never import anything from `dev/`.
  */
 export type GgConsoleHost = {
+  /**
+   * Registers a console command for `world`, or a global one for `null`. `handler` resolves to the
+   * text to print, `doc` is the help text, and `mutates` marks a command that changes world state
+   * (checked against the world's `commandGuard` before it runs).
+   */
   registerConsoleCommand: (
     world: GgWorld<any, any> | null,
     command: string,
@@ -111,6 +189,10 @@ export type GgConsoleHost = {
     doc?: string,
     mutates?: boolean,
   ) => void;
+  /**
+   * Creates the entity the `performance` command measures per-entity tick times with, averaging
+   * over `samples` ticks and reporting at most `maxRows` rows.
+   */
   createPerformanceMeter: (
     samples: number,
     maxRows: number,
@@ -121,6 +203,16 @@ export type GgConsoleHost = {
   };
 };
 
+/**
+ * The base of every world (`Gg2dWorld`, `Gg3dWorld`): a world clock driving the entities' ticks, an
+ * optional visual scene, physics world and audio scene, input, and the entities themselves. Each
+ * world tick runs the entities with a `tickOrder` below `TickOrder.PHYSICS_SIMULATION`, then the
+ * physics step, then the remaining entities, then the audio scene update.
+ * @typeParam D - Point type: `Point2` in 2D, `Point3` in 3D
+ * @typeParam R - Rotation type: `number` (radians) in 2D, `Point4` (quaternion) in 3D
+ * @typeParam TypeDoc - The adapters' types (see {@link GgWorldTypeDocRepo})
+ * @typeParam SceneTypeDoc - The scene component types (see {@link GgWorldSceneTypeRepo})
+ */
 export abstract class GgWorld<
   D,
   R,
@@ -129,14 +221,22 @@ export abstract class GgWorld<
 > {
   private static default_name_counter = 0;
   private static _documentWorlds: GgWorld<any, any>[] = [];
+  /**
+   * Emits every world as it is constructed, from the base class constructor - before a subclass
+   * constructor has finished, so subclass fields may not be set yet. Used by the dev console.
+   */
   static readonly worldCreated$: Subject<GgWorld<any, any>> = new Subject();
 
+  /** Every world of the page that is not disposed, in creation order. Returns a copy. */
   static get documentWorlds(): GgWorld<any, any>[] {
     return [...GgWorld._documentWorlds];
   }
 
+  /** The visual scene passed to the constructor, or `null` for a world that renders nothing. */
   public readonly visualScene: SceneTypeDoc['visualScene'];
+  /** The physics world passed to the constructor, or `null` for a world without physics. */
   public readonly physicsWorld: SceneTypeDoc['physicsWorld'];
+  /** The audio scene passed to the constructor, or `null` for a silent world. */
   public readonly audioScene: SceneTypeDoc['audioScene'];
 
   /**
@@ -150,7 +250,16 @@ export abstract class GgWorld<
     loadClip(url: string, options?: LoadTaskOptions): Promise<any>;
   };
 
+  /**
+   * The clock driving this world: its ticks run the entities and the physics step. Created stopped;
+   * `start()` starts it, `pauseWorld()`/`resumeWorld()` pause and resume it. Its `timeScale` and
+   * `maxTickDelta` apply to everything in the world; `createClock` makes clocks that follow it.
+   */
   public readonly worldClock: PausableClock = new PausableClock(false);
+  /**
+   * The keyboard of this world, started on construction. Stopped while `inputEnabled` is `false`
+   * and on `dispose()`. The built-in input controllers bind their keys to it.
+   */
   public readonly keyboardInput: KeyboardInput = new KeyboardInput();
   /**
    * The gamepad of this world, polled on every frame while `inputEnabled` (also while the world is
@@ -298,6 +407,10 @@ export abstract class GgWorld<
   // loop in `init()`.
   private physicsAccumulator: number = 0;
 
+  /**
+   * Name of the world, used in warnings and by the dev console. Defaults to `w0x` followed by a
+   * process-wide counter in hex (`w0x0`, `w0x1`, ...).
+   */
   public name: string = 'w0x' + (GgWorld.default_name_counter++).toString(16);
 
   /**
@@ -322,6 +435,10 @@ export abstract class GgWorld<
    */
   public commandGuard: ((command: string, args: string[]) => string | null) | null = null;
 
+  /**
+   * Every entity in this world, nested ones included - a flat list in the order they were added.
+   * Kept by `addEntity`/`removeEntity`; don't modify it directly.
+   */
   readonly children: IEntity[] = [];
 
   private _isBeforePhysicsStep: boolean = false;
@@ -349,15 +466,29 @@ export abstract class GgWorld<
   // renameEntity/dispose - backs getEntityByName and enforces world-wide name uniqueness
   private readonly entitiesByName: Map<string, IEntity> = new Map();
 
+  /** The renderer entities in this world, in tick order. Returns a new array on every read. */
   public get renderers(): IRendererEntity<D, R>[] {
     return this.tickListeners.filter(e => e instanceof IRendererEntity) as IRendererEntity<D, R>[];
   }
 
   // events
+  /** Emits at the start of every world tick, before any entity ticks. Completes in `dispose()`. */
   public readonly tickStarted$: Subject<void> = new Subject<void>();
+  /**
+   * Emits right before each active entity receives its tick, and `'PHYSICS_WORLD'` right before the
+   * physics step (once per world tick, however many fixed substeps it runs). Completes in
+   * `dispose()`.
+   */
   public readonly tickForwardTo$: Subject<IEntity | 'PHYSICS_WORLD'> = new Subject<IEntity | 'PHYSICS_WORLD'>();
+  /**
+   * Emits right after each active entity's tick, and `'PHYSICS_WORLD'` right after the physics step
+   * (once per world tick, however many fixed substeps it ran) - the place to read the simulated
+   * state before the post-physics entities tick. Completes in `dispose()`.
+   */
   public readonly tickForwardedTo$: Subject<IEntity | 'PHYSICS_WORLD'> = new Subject<IEntity | 'PHYSICS_WORLD'>();
+  /** Emits `true` when the world clock pauses and `false` when it resumes. */
   public readonly paused$: Subject<boolean> = new Subject<boolean>();
+  /** Emits once at the end of `dispose()`, after everything was released, then completes. */
   public readonly disposed$: Subject<void> = new Subject<void>();
 
   // emits `entity` once its spawn has fully succeeded - see `addEntity`'s own doc for exactly when
@@ -641,26 +772,44 @@ export abstract class GgWorld<
     this.worldClock.start();
   }
 
+  /**
+   * Pauses the world clock: nothing ticks (no entity updates, physics or rendering) until
+   * `resumeWorld()`. Emits `paused$`, and pauses the audio scene if it supports pausing. Does not
+   * consult `localPauseAllowed`.
+   */
   public pauseWorld() {
     this.worldClock.pause();
   }
 
+  /** Resumes a world paused by `pauseWorld()`; time continues from where it was paused. */
   public resumeWorld() {
     this.worldClock.resume();
   }
 
+  /** `true` while the world clock is started and not paused. */
   public get isRunning(): boolean {
     return this.worldClock.isRunning;
   }
 
+  /** `true` while the world clock is paused. */
   public get isPaused(): boolean {
     return this.worldClock.isPaused;
   }
 
+  /**
+   * World time in milliseconds since `start()`: scaled by the clock's `timeScale`, frozen while
+   * paused, and short of wall-clock time by every tick delta clamped to `maxTickDelta`.
+   */
   public get worldTime(): number {
     return this.worldClock.elapsedTime;
   }
 
+  /**
+   * Creates a clock that follows this world's clock: it ticks only on world ticks, so it stops
+   * while the world is paused and runs at the world's time scale. It has a pause and time scale of
+   * its own on top.
+   * @param autoStart - Start the new clock at once
+   */
   public createClock(autoStart: boolean): PausableClock {
     return new PausableClock(autoStart, this.worldClock);
   }
@@ -722,6 +871,11 @@ export abstract class GgWorld<
     }
   }
 
+  /**
+   * Creates a primitive shape as both a display object and a rigid body, wraps them in an entity and
+   * adds it to the world. The descriptor and material types are defined by `Gg2dWorld`/`Gg3dWorld`.
+   * @returns The entity, already added to the world
+   */
   abstract addPrimitiveRigidBody(
     descr: unknown, // type defined in subclasses
     position?: D,

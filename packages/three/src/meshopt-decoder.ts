@@ -6,11 +6,23 @@ import { warnOnce } from '@gg-web-engine/core';
  * subpath that the `moduleResolution: node` of this package's build can't follow.
  */
 export type MeshoptDecoderLike = {
+  /** Whether the decoder can run here (the page has WebAssembly). */
   supported: boolean;
+  /** Resolves once the decoder's WebAssembly is compiled, which the synchronous decoders need. */
   ready: Promise<void>;
+  /**
+   * Decodes `count` vertices of `size` bytes each from `source` into `target`, applying the
+   * meshopt `filter` (`'NONE'`, `'OCTAHEDRAL'`, `'QUATERNION'`, `'EXPONENTIAL'`) when given.
+   */
   decodeVertexBuffer: (target: Uint8Array, count: number, size: number, source: Uint8Array, filter?: string) => void;
+  /** Decodes a triangle index buffer of `count` indices of `size` (2 or 4) bytes into `target`. */
   decodeIndexBuffer: (target: Uint8Array, count: number, size: number, source: Uint8Array) => void;
+  /** Decodes an index sequence (indices not forming triangles) of `count` indices into `target`. */
   decodeIndexSequence: (target: Uint8Array, count: number, size: number, source: Uint8Array) => void;
+  /**
+   * Decodes a buffer view of a meshopt-compressed glTF into `target`: `mode` is the extension's
+   * `'ATTRIBUTES'`, `'TRIANGLES'` or `'INDICES'`, `filter` its filter name.
+   */
   decodeGltfBuffer: (
     target: Uint8Array,
     count: number,
@@ -19,7 +31,12 @@ export type MeshoptDecoderLike = {
     mode: string,
     filter?: string,
   ) => void;
+  /** Sets how many web workers `decodeGltfBufferAsync` decodes in; `0` decodes on the main thread. */
   useWorkers: (count: number) => void;
+  /**
+   * Decodes a glTF buffer view like `decodeGltfBuffer`, in a worker when there are any, and
+   * resolves with the decoded bytes. This is what `GLTFLoader` calls.
+   */
   decodeGltfBufferAsync: (
     count: number,
     size: number,

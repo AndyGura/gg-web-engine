@@ -16,12 +16,25 @@ import { WireChannel } from './wire';
  * by one timer at a time.
  */
 export class LinkConditioner {
+  /** Delay added to every incoming message, ms. Default 0. */
   public latencyMs = 0;
+  /** Fraction (0..1) of incoming unreliable messages dropped; reliable ones never are. Default 0. */
   public lossRate = 0;
+  /** Random variation of the delay, uniform within +- this many ms (never below zero). Default 0. */
   public jitterMs = 0;
+  /**
+   * Length of each delivery stall, ms: messages due in the first `stallMs` of every `stallIntervalMs`
+   * (on the scheduler clock) are held until the stall ends. Needs `stallIntervalMs` too. Default 0.
+   */
   public stallMs = 0;
+  /** Period of the delivery stalls, ms (see {@link stallMs}). Default 0, no stalls. */
   public stallIntervalMs = 0;
+  /**
+   * Fraction (0..1) of reliable messages delayed by an extra `reliableDelayMs`, like a
+   * retransmission; later messages of the same sender wait behind them. Default 0.
+   */
   public reliableDelayRate = 0;
+  /** Extra delay of the reliable messages picked by {@link reliableDelayRate}, ms. Default 0. */
   public reliableDelayMs = 0;
 
   // per sender: its reliable messages in flight, in order of arrival. No entry with nothing in flight
@@ -40,6 +53,7 @@ export class LinkConditioner {
     return this.reliableDelayRate > 0 && this.reliableDelayMs > 0;
   }
 
+  /** Whether any condition is set, i.e. incoming messages are delayed or dropped at all. */
   get active(): boolean {
     return this.latencyMs > 0 || this.lossRate > 0 || this.jitterMs > 0 || this.stalls || this.delaysReliable;
   }

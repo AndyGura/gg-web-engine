@@ -29,8 +29,15 @@ const DEFAULT_CLIP_MAP: Required<CharacterAnimation2dClipMap> = {
   jump: 'jump',
 };
 
+/**
+ * Settings of a `CharacterAnimation2dController`; its constructor takes any subset of them and fills
+ * in the defaults.
+ */
 export type CharacterAnimation2dControllerOptions = {
-  /** Overrides `DEFAULT_CLIP_MAP` per state - see {@link CharacterAnimation2dClipMap}. */
+  /**
+   * The clip to play per state, see {@link CharacterAnimation2dClipMap}. A state without an entry
+   * plays the clip named like the state (`'idle'`, `'walk'`, ...). Default `{}`.
+   */
   clipMap: CharacterAnimation2dClipMap;
   /** Minimum `Math.abs(character.moveDirection)` that counts as "trying to move" (vs. idle).
    * Default 0.01. */
@@ -63,10 +70,10 @@ const DEFAULT_OPTIONS: CharacterAnimation2dControllerOptions = {
  * by picking a {@link CharacterAnimation2dState} from the character's own public movement state each
  * tick - `isGrounded`, `isCrouching`, `isRunning`, `moveDirection` - and calling `playAnimation`
  * whenever that state changes, plus `updateAnimations` every tick regardless (to advance the
- * underlying clip's frame timer). A no-op entity (still ticks, does nothing) if `character.object2D`
- * isn't an animated display object at the time of the check. Mirrors `CharacterAnimationController`
- * (the 3D counterpart) closely - see that class's own doc for the full grounded-debounce rationale,
- * which applies identically here.
+ * underlying clip's frame timer). If `character.object2D` isn't an animated display object at the
+ * time of the check, it only flips the sprite to `facing` (with `flipSpriteToFacing`). Mirrors
+ * `CharacterAnimationController` (the 3D counterpart) closely - see that class's own doc for the
+ * full grounded-debounce rationale, which applies identically here.
  *
  * Ticks at `TickOrder.ANIMATION_MIXERS`, deliberately *after* `character`'s own tick (`TickOrder
  * .PHYSICS_SIMULATION - 5`, pre-physics) and after `Entity2d`'s `OBJECTS_BINDING` sprite-position
@@ -79,6 +86,7 @@ export class CharacterAnimation2dController<
   static readonly entityTypeName: string = 'CharacterAnimation2dController';
   public readonly tickOrder = TickOrder.ANIMATION_MIXERS;
 
+  /** The options in effect, every default filled in. Read on every tick, so they can be changed. */
   public readonly options: CharacterAnimation2dControllerOptions;
 
   private _currentState: CharacterAnimation2dState | null = null;
@@ -87,6 +95,11 @@ export class CharacterAnimation2dController<
   private _pendingGrounded: boolean | null = null;
   private _pendingGroundedElapsed: number = 0;
 
+  /**
+   * @param character - The character whose movement state picks the clip, and whose `object2D` is
+   * animated and flipped
+   * @param options - Any subset of the settings; `clipMap` entries are merged with the defaults
+   */
   constructor(
     protected readonly character: CharacterController2dEntity<TypeDoc>,
     options: Partial<CharacterAnimation2dControllerOptions> = {},
@@ -95,6 +108,10 @@ export class CharacterAnimation2dController<
     this.options = { ...DEFAULT_OPTIONS, ...options, clipMap: { ...DEFAULT_OPTIONS.clipMap, ...options.clipMap } };
   }
 
+  /**
+   * Starts updating the animation on every tick, until the controller is removed. Called by
+   * `GgWorld.addEntity`; not meant to be called directly.
+   */
   onSpawned(world: Gg2dWorld<TypeDoc>): void {
     super.onSpawned(world);
     this.tick$.pipe(takeUntil(this._onRemoved$)).subscribe(([, delta]) => this.update(delta / 1000));

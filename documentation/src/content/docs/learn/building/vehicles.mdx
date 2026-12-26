@@ -1,0 +1,399 @@
+---
+title: Vehicles
+description: Raycast vehicles with suspension and tyre grip, and GgCarEntity with an engine, gearbox and brakes, plus driving controls, cameras and backend differences.
+sidebar:
+  order: 4
+sources:
+  - packages/core/src/3d/entities/raycast-vehicle-3d.entity.ts
+  - packages/core/src/3d/components/physics/i-raycast-vehicle.component.ts
+  - packages/core/src/3d/entities/gg-car/gg-car.entity.ts
+  - packages/core/src/3d/entities/controllers/input/gg-car-handling.controller.ts
+  - packages/core/src/3d/entities/controllers/input/car-handling.controller.ts
+  - packages/core/src/3d/entities/controllers/animators/camera-3d.animator.ts
+  - packages/core/src/base/entities/controllers/animation-mixer.ts
+  - packages/core/src/3d/entities/surface-following.entity.ts
+  - packages/core/src/3d/level-loader.ts
+  - packages/mobile-controls/src/layouts/car.layout.ts
+  - packages/ammo/src/components/ammo-raycast-vehicle.component.ts
+  - packages/rapier3d/src/components/rapier-3d-raycast-vehicle.component.ts
+  - examples/3d/raycast-vehicle
+  - examples/3d/fly-city
+  - examples/3d/car-race
+verified: 35a1eee7
+---
+import Api from '../../../../components/guides/Api.astro';
+import ApiCards from '../../../../components/guides/ApiCards.astro';
+import ExampleCards from '../../../../components/guides/ExampleCards.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+Cars in this engine are raycast vehicles: one rigid body for the chassis, and wheels that are rays
+cast down from it each step, with a simulated spring and tyre friction where they hit. Both 3D
+physics backends ship one (Bullet's `btRaycastVehicle` on Ammo, Rapier's port of it), so the same
+code drives on either. There are two levels:
+
+- <Api name="RaycastVehicle3dEntity" />: chassis, suspension and wheels. You apply engine and brake
+  forces per axle and set the steering angle.
+- <Api name="GgCarEntity" />: a raycast vehicle plus an engine with a torque curve, a gearbox,
+  brakes and a handbrake. You set the throttle, brake, steering and gear.
+
+Vehicles are 3D only. The local axes are `+X` right, `+Y` forward, `+Z` up: model chassis and
+wheels that way.
+
+## A raycast vehicle
+
+Build the chassis body with the physics factory, hand it to `createRaycastVehicle`, and describe
+the wheels:
+
+```ts
+import { RaycastVehicle3dEntity, RVEntityTractionBias, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+// ---cut---
+const chassisSize = { x: 1.8, y: 4, z: 0.6 }; // 1.8 m wide, 4 m long
+const chassis = world.physicsWorld.factory.createRigidBody({
+  shape: { shape: 'BOX', dimensions: chassisSize },
+  body: { mass: 800 },
+});
+// one mesh for every wheel: each gets a clone; a cylinder's axle is its local Z
+const wheelMesh = world.visualScene.factory.createCylinder(0.4, 0.3, { color: 0x222222 });
+
+const vehicle = new RaycastVehicle3dEntity(
+  {
+    tractionBias: RVEntityTractionBias.RWD, // all drive on the rear axle
+    suspension: { stiffness: 20, damping: 2.3, compression: 4.4, restLength: 0.6 },
+    wheelBase: {
+      shared: {
+        tyreRadius: 0.4,
+        tyreWidth: 0.3,
+        frictionSlip: 1.2,
+        display: { displayObject: wheelMesh, wheelObjectDirection: 'z' },
+      },
+      front: { halfAxleWidth: 1, axlePosition: 1.7, axleHeight: 0.3 },
+      rear: { halfAxleWidth: 1, axlePosition: -1, axleHeight: 0.3 },
+    },
+  },
+  world.visualScene.factory.createBox(chassisSize, { color: 0xcc0000 }),
+  world.physicsWorld.factory.createRaycastVehicle(chassis),
+);
+vehicle.position = { x: 0, y: 0, z: 2 };
+world.addEntity(vehicle);
+```
+
+The vehicle takes the chassis body over: never add it to a world or dispose it yourself. The
+chassis' centre of mass is its origin, so a box chassis centered on its origin carries its weight
+at mid-height; a model whose origin sits low between the wheels rolls over less.
+
+`wheelBase` places two wheels per axle: `halfAxleWidth` either side of the center line,
+`axlePosition` along `Y`, `axleHeight` above the chassis origin for the top of the suspension. Their
+indices are front left, front right, rear left, rear right. For any other layout, list each wheel
+in `wheelOptions` with its own `position`, `isFront` and `isLeft`, as fly-city does from the
+wheel markers of a Blender model. `display` is optional: a wheel without a mesh still drives.
+
+### Suspension and grip
+
+The <Api name="SuspensionOptions" /> are Bullet's: the wheel hangs `restLength` below its
+connection point, and the spring pushes with `stiffness` × how far it is compressed (m) × the
+chassis mass, so a value keeps its feel when the mass changes. `damping` acts while the spring
+extends, `compression` while it compresses. Per wheel (<Api name="RVEntitySharedWheelOptions" />,
+set in `shared` or per axle):
+
+| Option | Default | Meaning |
+|---|---|---|
+| `tyreRadius` | 0.4 m | the ray reaches `restLength + tyreRadius` below the connection point |
+| `tyreWidth` | 0.3 m | mesh sizing only (`autoScaleMesh`) |
+| `frictionSlip` | 1.2 | tyre grip μ: the car corners at up to about this many g before sliding |
+| `maxTravel` | `restLength` | how far the wheel can rise from rest |
+| `maxSuspensionForce` | 2 × mass × 9.82 N | cap on one wheel's spring force |
+| `rollInfluence` | 0.2 | Ammo only: lower leans and rolls over less |
+| `sideFrictionStiffness` | 1 | Rapier only: below 1 slides out of turns earlier |
+
+Street tyres are around 1.0-1.2. Far higher values glue the car to the road: the raycast-vehicle
+example uses `1000` for an arcade feel. `vehicle.setFrictionSlip('rear', 0.6)` changes the grip
+while driving (a handbrake slide, ice).
+
+### Driving it
+
+`applyTraction(axle, force)` and `applyBrake(axle, force)` take Newtons per wheel and stay applied
+until changed; `steeringAngle` is in radians, positive to the left; `getSpeed()` is m/s along the
+car's forward axis, negative in reverse. A <Api name="CarHandlingController" /> turns keys, a gamepad
+or touch controls into a throttle/brake value and a rate-limited steering value on every tick:
+
+```ts
+import { CarHandlingController, RaycastVehicle3dEntity, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+declare const vehicle: RaycastVehicle3dEntity;
+// ---cut---
+const handling = new CarHandlingController(world.keyboardInput, { keymap: 'wasd', maxSteerDeltaPerSecond: 4 });
+world.addEntity(handling);
+
+handling.output$.subscribe(({ upDown, leftRight }) => {
+  const speed = vehicle.getSpeed();
+  // "down" while rolling forward (or "up" while rolling back) brakes; otherwise it drives
+  const braking = (upDown < 0 && speed > 1) || (upDown > 0 && speed < -1);
+  vehicle.steeringAngle = 0.5 * leftRight;
+  vehicle.applyTraction('rear', braking ? 0 : 2000 * upDown);
+  vehicle.applyBrake('both', braking ? 2400 : 0); // 4 × 2400 N on 800 kg: about 1.2 g
+});
+```
+
+Until the tyres run out of grip, the car decelerates by the sum of the brake forces over its mass.
+Keep a braked wheel's traction at 0: the vehicle model both engines use ignores the brake of a wheel
+that is being driven.
+
+### Hits, jumps and wheel contacts
+
+The chassis' own collision events read the velocities after the solver has resolved the contact.
+The vehicle's events are made for game effects instead:
+
+```ts
+import { RaycastVehicle3dEntity } from '@gg-web-engine/core';
+declare const vehicle: RaycastVehicle3dEntity;
+declare function playCrash(at: { x: number; y: number; z: number }, speed: number): void;
+declare function shakeCamera(amount: number): void;
+declare function addSkidMark(at: { x: number; y: number; z: number }): void;
+// ---cut---
+vehicle.impact$.subscribe(hit => {
+  // speed: m/s along the contact normal, from the velocities before the hit
+  if (!hit.mirrored && hit.speed > 3) playCrash(hit.position, hit.speed);
+});
+vehicle.landed$.subscribe(({ speed, airTime }) => shakeCamera(speed / 10)); // after airborne$
+
+// after the physics step, e.g. in a tick at TickOrder.OBJECTS_BINDING or later
+for (let i = 0; i < vehicle.wheelCount('both'); i++) {
+  const contact = vehicle.vehicleComponent.getWheelContact(i); // null in the air
+  if (contact && Math.abs(contact.sideSlipSpeed) > 1.5) addSkidMark(contact.point);
+}
+```
+
+A crash between two vehicles reports on both; `mirrored` marks the second report, so skip it for
+one crash sound and keep it for damage per car. `airborne$` fires once every wheel has been off the
+ground for `airborneDelay` (250 ms), so bumps don't count as jumps. A <Api name="WheelContact" /> also
+carries the ground normal, the wheel's load (`suspensionForce`) and, on Ammo, `skid`.
+
+`resetTo({ position, rotation })` teleports the vehicle, stops it and settles the suspension: use it
+for respawns rather than setting `position`.
+
+## GgCarEntity: engine and gearbox
+
+<Api name="GgCarEntity" /> drives a raycast vehicle for you from a car description,
+<Api name="GgCarProperties" />. The built-in `"GgCar"` level class builds one with a box chassis and
+cylinder wheels; this is the car of the car-race example:
+
+```ts
+import { GgCarEntity, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+// ---cut---
+const car = (await world.loader.createEntity({
+  class: 'GgCar',
+  name: 'Car',
+  position: { x: 0, y: 0, z: 1 },
+  config: {
+    chassis: {
+      dimensions: { x: 1.8, y: 4, z: 0.6 },
+      material: { color: 0x1d6fd6, shading: 'standart' },
+      body: { mass: 900 },
+    },
+    wheelBase: {
+      shared: { frictionSlip: 1.2, display: { material: { color: 0x222222 }, wheelObjectDirection: 'z' } },
+      front: { halfAxleWidth: 1, axlePosition: 1.4, axleHeight: 0.3, tyreRadius: 0.35, tyreWidth: 0.25 },
+      rear: { halfAxleWidth: 1, axlePosition: -1.3, axleHeight: 0.3, tyreRadius: 0.38, tyreWidth: 0.3 },
+    },
+    suspension: { stiffness: 20, damping: 2.3, compression: 4.4, restLength: 0.53 },
+    tractionBias: 0, // rear-wheel drive
+    engine: {
+      minRpm: 900,
+      maxRpm: 7000,
+      torques: [
+        { rpm: 1000, torque: 260 },
+        { rpm: 4500, torque: 320 },
+        { rpm: 7000, torque: 280 },
+      ],
+      maxRpmIncreasePerSecond: 8000,
+      maxRpmDecreasePerSecond: 8000,
+    },
+    brake: { frontAxleForce: 2650, rearAxleForce: 1770, handbrakeForce: 4500 },
+    transmission: {
+      isAuto: true,
+      drivelineEfficiency: 0.85,
+      finalDriveRatio: 3.21,
+      reverseGearRatio: -2.33,
+      gearRatios: [2.92, 1.87, 1.42, 1.09, 0.81],
+      upShifts: [6500, 6500, 6500, 6500, 6500],
+      downshiftMargin: 1500,
+      autoHold: false,
+    },
+    maxSteerAngle: [
+      { atSpeedMs: 5, angleRad: 0.5 },
+      { atSpeedMs: 30, angleRad: 0.15 },
+    ],
+    rollingResistance: 0.012,
+    aerodynamics: { dragCoefficient: 0.32, frontalArea: 2.1 },
+  },
+})) as GgCarEntity;
+world.addEntity(car);
+```
+
+How the parts work together, on every tick before the physics step:
+
+- **Engine.** `torques` is the torque curve in N·m, interpolated smoothly between the points.
+  While a driven wheel touches the ground and a gear is in, the rpm follows the wheels
+  (`getSpeed() × mpsToRpmFactor × gear ratio`, within `maxRpmIncreasePerSecond`/`DecreasePerSecond`);
+  otherwise the throttle revs it freely. Above `maxRpm` the rev limiter cuts the throttle and
+  brakes the car with `overRevBrakeForce` (24 000 N). With the throttle released the engine brakes
+  (`brakingForcePerRpm`, or `brakingTorquePer1000Rpm` for gear-dependent engine braking).
+- **Drive force.** Engine torque × gear ratio × `finalDriveRatio` × efficiencies ÷ wheel radius,
+  for the whole car: `tractionBias` splits it between the axles (1 front, 0 rear, between for
+  all-wheel drive), then equally over each axle's wheels. No drive force reaches the wheels while
+  the brake pedal is pressed.
+- **Brakes.** Newtons per wheel at full pedal. For deceleration `a` with a 60% front share:
+  `frontAxleForce = 0.6 × mass × a / 2`, `rearAxleForce = 0.4 × mass × a / 2`; the numbers above
+  are 1 g for 900 kg. The handbrake puts `handbrakeForce` on each rear wheel.
+- **Gearbox.** Gear `-1` is reverse (a negative ratio), `0` neutral, `1..n` forward. An automatic
+  shifts up at `upShifts[gear - 1]` rpm, down with `downshiftMargin` of hysteresis, checked every
+  50 ms on the ground. `shiftTime` (ms) disconnects the engine during each change.
+- **Steering.** `maxSteerAngle` is the lock in radians at full steering, or breakpoints over speed
+  in m/s: a full lock at 30 m/s asks more grip than the tyres have, and the car spins.
+- **Resistance.** Without `aerodynamics` (drag `½ρ·Cd·A·v²`) the top speed is the redline in top
+  gear. `rollingResistance` (about 0.012 for road tyres) slows a coasting car.
+
+The wheels and suspension are built once; every other property is read as the car uses it, so you
+can tune the engine, brakes and gearbox while driving. Build a `GgCarEntity` in code from a loaded model with
+`new GgCarEntity(properties, chassisMesh, world.physicsWorld.factory.createRaycastVehicle(chassisBody))`,
+as fly-city does. A subclass can replace the drivetrain by overriding the protected `computeDrive`,
+`applyDrive`, `selectAutoGear` and `applyResistance`.
+
+### Controlling the car
+
+The inputs are plain properties: `acceleration` and `brake` (0..1), `steeringFactor` (-1..1,
+positive left), `handBrake` and `gear`. An AI driver sets them every tick; the player gets a
+<Api name="GgCarHandlingController" />:
+
+```ts
+import { GgCarEntity, GgCarHandlingController, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+declare const car: GgCarEntity;
+// ---cut---
+const driving = new GgCarHandlingController(world.keyboardInput, car, {
+  keymap: 'wasd+arrows',
+  maxSteerDeltaPerSecond: 6, // full lock in 1/6 s
+  gearUpDownKeys: ['KeyE', 'KeyQ'],
+  handbrakeKey: 'Space',
+  autoReverse: true, // holding "down" at a standstill reverses
+  neutralGear: false, // the throttle alone leaves neutral
+});
+driving.switchingGearsEnabled = false; // the automatic gearbox does the shifting
+world.addEntity(driving);
+
+car.gear$.subscribe(gear => console.log('gear', gear));
+car.engineRpm$.subscribe(rpm => console.log(Math.round(rpm), 'rpm'));
+```
+
+Without options the controller uses the arrows, A/Z to shift and Space for the handbrake; with
+options, pass all of them. `driving.car` can be switched to another car or to `null`, and
+`driving.active = false` hands the car back to code, which is how a game lets the player step out
+(fly-city switches between this controller and a `PlayerCharacterController` by `active`).
+`setKeys` rebinds the keys at runtime.
+
+## Cameras for driving
+
+A chase camera is a function of the car's pose, applied after the physics step. A
+<Api name="Camera3dAnimator" /> runs one on every tick, and it is an <Api name="AnimationMixer" />,
+so it can glide from one camera to the next:
+
+```ts
+import { Camera3dAnimationArgs, Camera3dAnimator, GgCarEntity, Pnt3, Renderer3dEntity, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld, ThreeVisualTypeDocRepo } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+declare const renderer: Renderer3dEntity<ThreeVisualTypeDocRepo>;
+declare const car: GgCarEntity;
+// ---cut---
+let eye = renderer.position;
+const chaseCamera = (_elapsed: number, delta: number): Camera3dAnimationArgs => {
+  const forward = Pnt3.rot(Pnt3.Y, car.rotation);
+  const flat = Pnt3.norm({ x: forward.x, y: forward.y, z: 0 }); // stays level over ramps
+  const desired = Pnt3.add(car.position, Pnt3.add(Pnt3.scalarMult(flat, -7), { x: 0, y: 0, z: 3 }));
+  eye = Pnt3.lerp(eye, desired, 1 - Math.exp((-4 * delta) / 1000)); // eases in, the same at any frame rate
+  return { position: eye, target: Pnt3.add(car.position, Pnt3.Z), fov: 65 };
+};
+const bumperCamera = (): Camera3dAnimationArgs => ({
+  position: Pnt3.add(car.position, Pnt3.rot({ x: 0, y: 1, z: 1.1 }, car.rotation)),
+  target: Pnt3.add(car.position, Pnt3.rot({ x: 0, y: 2, z: 1.1 }, car.rotation)),
+  up: Pnt3.rot(Pnt3.Z, car.rotation),
+  fov: 75,
+});
+
+const animator = new Camera3dAnimator(renderer, chaseCamera);
+world.addEntity(animator);
+// on a key press: move to the bumper view over 400 ms
+animator.transitAnimationFunction(bumperCamera, 400);
+```
+
+Each function returns a position, a point to look at, an optional `up` and the field of view. The
+animator ticks at `TickOrder.ANIMATION_MIXERS`, after the car has moved. Set
+`animator.active = false` while another controller owns the camera. The car-race example does the
+same follow with a plain tick controller, fly-city switches between several cameras like this.
+
+## Driving on a height function
+
+<Api name="SurfaceFollowingEntity" /> gives each collider added to it an infinite static plane that
+it moves under that collider on every tick, placed and tilted from a function of the position: a
+road or terrain defined by a formula, with no mesh collider.
+
+```ts
+import { GgCarEntity, Pnt3, SurfaceFollowingEntity, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+declare const car: GgCarEntity;
+// ---cut---
+// rolling hills, z = 2 sin(x/20) cos(y/25)
+const surface = new SurfaceFollowingEntity(p => ({
+  position: { x: p.x, y: p.y, z: 2 * Math.sin(p.x / 20) * Math.cos(p.y / 25) },
+  normal: Pnt3.norm({
+    x: -0.1 * Math.cos(p.x / 20) * Math.cos(p.y / 25),
+    y: 0.08 * Math.sin(p.x / 20) * Math.sin(p.y / 25),
+    z: 1,
+  }),
+}));
+world.addEntity(surface);
+surface.addCollider(car.raycastVehicle.vehicleComponent);
+```
+
+Each collider gets a collision group of its own (one of the world's 15), and its plane is in that
+group only. Another body meets the plane only if it is in that group too: on Rapier a body created
+without groups is in the main group and doesn't, while on Ammo it is in every group and does. On
+Ammo, give the bodies that must not ride on these planes, other cars included, explicit groups
+(`[mainCollisionGroup]`).
+
+## Touch controls
+
+`world.addEntity(new MobileControls())` from `@gg-web-engine/mobile-controls` shows steering, pedal,
+handbrake and (when the driver has to shift) gear buttons for an active `GgCarHandlingController` or
+`CarHandlingController` on phones and tablets. `car: { steering: 'tilt' }` steers by tilting the
+device, `'stick'` with a stick; `pedals: 'stick'` gives partial throttle.
+
+## Where the backends differ
+
+<Aside type="caution">
+The same car drives differently on Ammo and Rapier: suspension, tyre friction and braking are each
+engine's own. Tune a car on the backend you ship.
+</Aside>
+
+- `rollInfluence` exists only on Ammo, `sideFrictionStiffness` only on Rapier; each backend
+  ignores the other's.
+- `WheelContact.skid` is Bullet's share of the needed grip on Ammo and `null` on Rapier; use
+  `sideSlipSpeed` for effects that must work on both.
+- Both adapters split each step into substeps and convert brake forces per substep, so braking
+  and cornering stay within a few percent from 30 to 144 FPS.
+
+<ExampleCards dirs={['3d/raycast-vehicle', '3d/car-race', '3d/fly-city']} />
+
+<ApiCards names={['RaycastVehicle3dEntity', 'RVEntityProperties', 'WheelOptions', 'SuspensionOptions', 'GgCarEntity', 'GgCarProperties', 'GgCarHandlingController', 'Camera3dAnimator']} />

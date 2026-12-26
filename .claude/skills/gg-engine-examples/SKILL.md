@@ -134,6 +134,16 @@ Add an entry to `examples/examples.json`, the single registry of examples:
   `rapier2d`; `three`, `pixi`); the first one is the default. A single-backend example lists one.
 - `entryFile` (optional, default `index.ts`) is the file StackBlitz opens - `3d/fly-city` points it
   at its Angular component.
+- `tags` lists the example's topic tags for the docs site's gallery, from the vocabulary in the
+  file's top-level `tags` object (the docs build fails on any other). Don't list the dimension or
+  add-on tags (`multiplayer`, `audio`, `touch`): those are derived from `dir` and the example's
+  `package.json`. Add a topic to the vocabulary only when several examples share it.
+- `banner` (optional) tunes how `documentation/scripts/capture-banners.mjs` screenshots the example
+  for the gallery: `waitMs`, a `click` selector (a Play button), keys to `hold`, selectors to
+  `hide`. Capture the new example's screenshot (build it first, then
+  `node documentation/scripts/capture-banners.mjs <dir>`), look at it, and commit
+  `documentation/public/examples/<dir with / as ->.jpg`. The `gg-engine-docs` skill has the
+  details.
 - The file's top-level `version` is the git tag the gallery's "Edit in StackBlitz" links open; the
   release script bumps it (`etc/publish_new_version.sh`), never edit it by hand.
 
@@ -259,6 +269,23 @@ npm run build   # produces dist/ (bundle.js + one chunk per physics adapter) for
 Node needs a newer one first (`nvm install 24`). Regenerate an example's `package-lock.json` with
 npm 11 too (`npm install --package-lock-only`): npm 10 drops the lockfile's `libc` fields, which
 shows up as a large unrelated diff.
+
+**Only `npm run build` minifies, so a demo can work under `npm start` and break deployed.**
+webpack's production minimizer is webpack's own JS minifier (`lib/javascript/js-minify.js`, run
+through `minimizer-webpack-plugin`), not terser, and `build_examples.sh` and the release script
+delete each example's lockfile, so every deploy builds with the newest webpack its `^` range allows.
+webpack 5.114.0-5.114.2 lost values when inlining a single-use function into its call: pixi.js's
+colord `extend([namesPlugin])` kept the reference but dropped the plugin's declaration
+(`ReferenceError: names_e is not defined`, every 2D demo blank) and Firebase Auth's
+`_setExternalJSProvider({ loadJS: _loadJSInBrowser, ... })` lost the value (`loadJS:,`, a
+`SyntaxError` that stops `3d/car-race` from parsing). That is why the examples' `webpack` range
+starts at 5.114.3. `3d/fly-city` (Angular's esbuild builder) and the Vite templates never run
+webpack's minifier. An unmangled `<module>_<name>` identifier (webpack's scope-hoisting rename) in
+a minified bundle is a free variable the minifier left behind; `npx webpack
+--no-optimization-minimize` shows whether the unminified bundle still declares it. After a webpack
+bump, run `node --check` on every `dist/*.js` and load the built pages (`node
+examples/serve_gallery.mjs` and headless Playwright, see "Headless Playwright playtests") before
+deploying: a parse check alone misses the `ReferenceError` kind.
 
 Append `?physics=<backend>` to the dev server's URL to run on another backend than the default. To
 see the result inside the gallery, `npm run build` and `node examples/serve_gallery.mjs` from the

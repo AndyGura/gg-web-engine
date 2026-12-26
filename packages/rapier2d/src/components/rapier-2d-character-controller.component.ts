@@ -72,14 +72,23 @@ export class Rapier2dCharacterControllerComponent implements ICharacterControlle
   protected _nativeCollider: Collider | null = null;
   protected _nativeController: KinematicCharacterController | null = null;
 
+  /**
+   * The character's kinematic position-based Rapier `RigidBody`; `null` while the controller is not
+   * in a world (`addToWorld` creates it, `removeFromWorld` frees it).
+   */
   public get nativeBody(): RigidBody | null {
     return this._nativeBody;
   }
 
+  /** The character's capsule `Collider`, attached to `nativeBody`; `null` while not in a world. */
   public get nativeCollider(): Collider | null {
     return this._nativeCollider;
   }
 
+  /**
+   * The Rapier `KinematicCharacterController` that sweeps the capsule in `move()`; `null` while not
+   * in a world. `move()` turns its snap-to-ground and autostep on or off on every call.
+   */
   public get nativeController(): KinematicCharacterController | null {
     return this._nativeController;
   }
