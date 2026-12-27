@@ -107,6 +107,7 @@ export abstract class WebAudioSourceComponentBase<D, R> {
   private _bus: string;
   private _priority: number;
   private _isPlaying = false;
+  private disposed = false;
   private voiceState: VoiceState = 'real';
   private fadeEndsAt = 0;
   /** Whether this source's node chain is connected to its bus - `false` only while virtual (or
@@ -149,7 +150,8 @@ export abstract class WebAudioSourceComponentBase<D, R> {
 
     if (descriptor.autoplay ?? true) {
       // deferred one microtask so subclass constructors finish wiring their own spatial node
-      // first (this constructor runs before theirs, since JS runs base constructors first)
+      // first (this constructor runs before theirs, since JS runs base constructors first); a
+      // source disposed meanwhile doesn't start (`play()` returns early)
       Promise.resolve().then(() => this.play());
     }
   }
@@ -175,8 +177,9 @@ export abstract class WebAudioSourceComponentBase<D, R> {
   /**
    * Where the source is, in world coordinates. In 3D a write moves its `PannerNode` (ramped, except
    * the first write and writes while nothing of the scene is heard, which jump); in 2D the scene's
-   * next `update()` recomputes pan and distance gain from it, for a source added to a world. While
-   * the source is virtual the value is only stored, and written when it is heard again.
+   * next `update()` recomputes pan and distance gain from it, for a source added to a world or
+   * playing. While the source is virtual the value is only stored, and written when it is heard
+   * again.
    */
   public abstract get position(): D;
 
@@ -285,6 +288,9 @@ export abstract class WebAudioSourceComponentBase<D, R> {
     }
     if (!Number.isFinite(durationMs)) {
       throw new RangeError(`fadeTo duration must be a finite number of milliseconds, got ${durationMs}`);
+    }
+    if (this.disposed) {
+      return Promise.resolve(false);
     }
     const now = this.scene.clock;
     const heard = this.heardVolume(now);
@@ -484,10 +490,11 @@ export abstract class WebAudioSourceComponentBase<D, R> {
     return this.scene.getBusNode(this._bus);
   }
 
-  /** Starts playing, from where `pause()` left it, or from the start. Does nothing on a source of a
-   * disposed scene: a shared context keeps running, and nothing would ever stop it again. */
+  /** Starts playing, from where `pause()` left it, or from the start. Does nothing on a disposed
+   * source, or a source of a disposed scene: a shared context keeps running, and nothing would ever
+   * stop it again. */
   public play(): void {
-    if (this._isPlaying || this.scene.isDisposed) {
+    if (this._isPlaying || this.disposed || this.scene.isDisposed) {
       return;
     }
     this._isPlaying = true;
@@ -808,13 +815,15 @@ export abstract class WebAudioSourceComponentBase<D, R> {
 
   /**
    * Stops the source, resolves a pending {@link fadeTo} with `false`, disconnects its nodes and
-   * completes `ended$`. Don't use the source afterwards.
+   * completes `ended$`. Don't use the source afterwards: `play()` does nothing (an `autoplay` not
+   * yet started included), `fadeTo` resolves `false` at once, and `bus`/`spatial` writes don't
+   * reconnect it.
    */
   public dispose(): void {
+    this.disposed = true;
     this.endFade(false);
     this.stop();
-    this.disconnectSpatialNode();
-    this.gainNode.disconnect();
+    this.disconnectOutput();
     this.endedSubject.complete();
   }
 }

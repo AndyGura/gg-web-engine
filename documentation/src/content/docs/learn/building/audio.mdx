@@ -261,11 +261,9 @@ for (const piece of debris) {
 // with the level: clinks.dispose();
 ```
 
-{/* known-bug: 2D pool voices aren't panned or attenuated after play(). Rewrite this paragraph with the fix: https://trello.com/c/mFeY06mC */}
-
-Pool voices are never added to a world. In 3D that changes nothing, since the browser's panner
-places them; a 2D scene pans and attenuates only sources that are in a world, so in 2D place
-repeated sounds with `AudioSource2dEntity.playOneShot` instead.
+Pool voices are never added to a world, so the pool outlives a level unless you dispose it. They are
+still placed like any other source: the browser's panner places them in 3D, and a 2D scene pans and
+attenuates them every tick while they play.
 
 A pool bounds allocations for one effect. What bounds the whole scene is the voice budget,
 <Api name="IAudioSceneComponent.maxVoices" /> (unlimited by default). Beyond it, the lowest-ranked

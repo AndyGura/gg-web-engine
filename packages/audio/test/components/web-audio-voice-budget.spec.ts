@@ -1,8 +1,11 @@
-import { MusicPlayer, Point3 } from '@gg-web-engine/core';
+import { MusicPlayer, Point2, Point3 } from '@gg-web-engine/core';
 import { VOICE_UPKEEP_INTERVAL_MS, VOICE_UPKEEP_WATCH_MS } from '../../src/components/web-audio-scene-base.component';
+import { WebAudioScene2dComponent } from '../../src/components/web-audio-scene-2d.component';
 import { WebAudioScene3dComponent } from '../../src/components/web-audio-scene-3d.component';
+import { WebAudioSource2dComponent } from '../../src/components/web-audio-source-2d.component';
 import { WebAudioSource3dComponent } from '../../src/components/web-audio-source-3d.component';
 import { VIRTUAL_FADE_SECONDS } from '../../src/components/web-audio-source-base.component';
+import { AudioSourcePool } from '../../src/utils/audio-source-pool';
 
 class FakeParam {
   /** where the last ramp (or jump) is heading */
@@ -51,6 +54,10 @@ class FakePannerNode extends FakeNode {
   public coneOuterGain = 0;
 }
 
+class FakeStereoPannerNode extends FakeNode {
+  public pan = new FakeParam(0);
+}
+
 class FakeBufferSource extends FakeNode {
   public buffer: unknown = null;
   public loop = false;
@@ -89,6 +96,7 @@ class FakeAudioContext {
   public bufferSources: FakeBufferSource[] = [];
   createGain = jest.fn(() => new FakeGainNode());
   createPanner = jest.fn(() => new FakePannerNode());
+  createStereoPanner = jest.fn(() => new FakeStereoPannerNode());
   createBufferSource = jest.fn(() => {
     const node = new FakeBufferSource();
     node.start.mockImplementation((_when: number, offset: number) => {
@@ -349,6 +357,124 @@ describe('voice budget (WebAudioScene3dComponent)', () => {
     expect(source.clone().priority).toBe(7);
     expect(() => (source.priority = NaN)).toThrow(RangeError);
     expect(scene.factory.createSource({ clip, autoplay: false }).priority).toBe(0);
+  });
+});
+
+describe('a disposed source (WebAudioScene3dComponent)', () => {
+  let originalAudioContext: unknown;
+  let scene: WebAudioScene3dComponent;
+  let context: FakeAudioContext;
+  const clip = { duration: 10 } as unknown as AudioBuffer;
+
+  const internals = (source: WebAudioSource3dComponent) => source as unknown as Internals;
+
+  function play(descriptor: { priority?: number } = {}): WebAudioSource3dComponent {
+    const source = scene.factory.createSource({ clip, loop: true, autoplay: false, ...descriptor });
+    source.play();
+    return source;
+  }
+
+  beforeEach(() => {
+    originalAudioContext = (global as any).AudioContext;
+    (global as any).AudioContext = FakeAudioContext;
+    scene = new WebAudioScene3dComponent();
+    context = scene.context as unknown as FakeAudioContext;
+  });
+
+  afterEach(() => {
+    scene.dispose();
+    (global as any).AudioContext = originalAudioContext;
+  });
+
+  it('does not start when disposed before its autoplay', async () => {
+    const source = scene.factory.createSource({ clip, loop: true });
+    source.dispose();
+    await Promise.resolve();
+    expect(source.isPlaying).toBe(false);
+    expect(scene.voiceCounts).toEqual({ playing: 0, audible: 0, virtual: 0 });
+    expect(context.bufferSources).toHaveLength(0);
+  });
+
+  it('ignores play() and stays disconnected', () => {
+    const source = play();
+    source.dispose();
+    const gain = internals(source).gainNode;
+    gain.connect.mockClear();
+
+    source.play();
+    source.bus = 'music';
+    source.spatial = false;
+    expect(source.isPlaying).toBe(false);
+    expect(scene.voiceCounts.playing).toBe(0);
+    expect(context.bufferSources).toHaveLength(1);
+    expect(gain.connect).not.toHaveBeenCalled();
+  });
+
+  it('is not heard when played after being disposed while virtual', () => {
+    scene.maxVoices = 1;
+    const horn = play({ priority: 100 });
+    const engine = play({ priority: 50 });
+    expect(engine.isVirtual).toBe(true);
+    engine.dispose();
+    horn.stop();
+    const gain = internals(engine).gainNode;
+    gain.connect.mockClear();
+
+    engine.play();
+    expect(engine.isPlaying).toBe(false);
+    expect(gain.connect).not.toHaveBeenCalled();
+    expect(context.bufferSources).toHaveLength(1);
+    expect(scene.voiceCounts.playing).toBe(0);
+  });
+
+  it('resolves fadeTo with false at once, scheduling nothing', async () => {
+    const source = play();
+    source.dispose();
+    const gain = internals(source).gainNode.gain;
+    let result: boolean | undefined;
+    source.fadeTo(0, 1000).then(reached => (result = reached));
+    await Promise.resolve();
+    expect(result).toBe(false);
+    expect(gain.linearRampToValueAtTime).not.toHaveBeenCalled();
+  });
+});
+
+describe('AudioSourcePool voices (WebAudioScene2dComponent)', () => {
+  let originalAudioContext: unknown;
+  let scene: WebAudioScene2dComponent;
+  let context: FakeAudioContext;
+  const clip = { duration: 10 } as unknown as AudioBuffer;
+
+  beforeEach(() => {
+    originalAudioContext = (global as any).AudioContext;
+    (global as any).AudioContext = FakeAudioContext;
+    scene = new WebAudioScene2dComponent();
+    context = scene.context as unknown as FakeAudioContext;
+  });
+
+  afterEach(() => {
+    scene.dispose();
+    (global as any).AudioContext = originalAudioContext;
+  });
+
+  it('pans and attenuates a voice while it plays, as the listener moves', () => {
+    const listener = { position: { x: 0, y: 0 } as Point2, rotation: 0 };
+    scene.setActiveListener(listener);
+    const pool = new AudioSourcePool(scene, { clip }, 4);
+    pool.play({ x: 5, y: 0 });
+    const [voice] = (pool as unknown as { voices: { source: WebAudioSource2dComponent }[] }).voices;
+    const { panner, distanceGain } = voice.source as unknown as {
+      panner: FakeStereoPannerNode;
+      distanceGain: FakeGainNode;
+    };
+    voice.source.maxDistance = 21;
+    expect(panner.pan.target).toBe(1);
+
+    listener.position = { x: 15, y: 0 };
+    context.currentTime += 0.016;
+    scene.update(16, 16);
+    expect(panner.pan.target).toBe(-1);
+    expect(distanceGain.gain.target).toBeCloseTo(1 - 9 / 20);
   });
 });
 

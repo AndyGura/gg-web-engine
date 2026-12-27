@@ -58,6 +58,10 @@ where one exists.
 - core: a `PausableClock` stopped and started again counts its first tick from the restart; it
   reported a negative delta, and with `tickRateLimit` set it dropped ticks until it passed the time
   of its previous run.
+- audio: a source disposed before its `autoplay` started (or played after `dispose()`) no longer
+  takes a voice, forever for a loop, and a source disposed while virtual is no longer heard when
+  played. `fadeTo` on a disposed source resolves `false` at once. A 2D scene pans and attenuates
+  `AudioSourcePool` voices while they play.
 
 ## [0.0.93] - 2026-12-18
 

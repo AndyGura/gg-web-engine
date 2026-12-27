@@ -137,14 +137,16 @@ export interface IAudioSourceComponent<D, R, ATypeDoc extends AudioTypeDocRepo<D
    * Resolves `true` once the fade has reached `volume`, `false` when something took over first:
    * another `fadeTo` (which starts from the level reached so far), a `volume` write, or `dispose()`.
    * So `if (await source.fadeTo(0, 500)) source.stop();` stops a sound only if nothing faded it back
-   * in meanwhile. A `durationMs` of 0 (or less) sets the volume and resolves `true` at once.
+   * in meanwhile. A `durationMs` of 0 (or less) sets the volume and resolves `true` at once. On a
+   * disposed source it changes nothing and resolves `false` at once.
    * @throws RangeError when `volume` or `durationMs` is not a finite number, or `volume` is negative
    */
   fadeTo(volume: number, durationMs: number): Promise<boolean>;
 
   /**
    * Starts playing, from where `pause()` left off, or from the start (after `stop()`, or the
-   * natural end of a clip). Does nothing while already playing.
+   * natural end of a clip). Does nothing while already playing, and on a disposed source - an
+   * `autoplay` source disposed before it started never starts.
    */
   play(): void;
 
