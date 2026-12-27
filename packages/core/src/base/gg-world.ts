@@ -752,7 +752,8 @@ export abstract class GgWorld<
   /**
    * Starts the world clock: from now on every frame ticks the entities and steps the physics world.
    * Call it once, after `init()` and after the initial content is in place;
-   * `pauseWorld()`/`resumeWorld()` stop and continue time afterwards. Nothing ticks until `init()`
+   * `pauseWorld()`/`resumeWorld()` stop and continue time afterwards. A world paused before
+   * `start()` (also by `pauseWhenHidden` while it loads) starts paused. Nothing ticks until `init()`
    * has resolved; starting a world whose `init()` was never called logs a warning.
    *
    * @example
@@ -779,8 +780,9 @@ export abstract class GgWorld<
 
   /**
    * Pauses the world clock: nothing ticks (no entity updates, physics or rendering) until
-   * `resumeWorld()`. Emits `paused$`, and pauses the audio scene if it supports pausing. Does not
-   * consult `localPauseAllowed`.
+   * `resumeWorld()`. Emits `paused$`, and pauses the audio scene if it supports pausing. Before
+   * `start()` it makes the world start paused; on a paused world it does nothing. Does not consult
+   * `localPauseAllowed`.
    */
   public pauseWorld() {
     this.worldClock.pause();

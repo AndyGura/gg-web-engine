@@ -1140,6 +1140,18 @@ with no global `document` (a non-browser host, or a test harness with no DOM at 
 are a no-op - `visibility$` simply never emits, and `pauseWhenHidden` never pauses/resumes anything -
 rather than throwing; this is what lets jsdom-less test suites construct and use a `GgWorld` freely.
 
+The visibility handler is live from `init()`, so a tab hidden while a level loads pauses a world
+that hasn't started. `PausableClock` therefore treats pausing and starting as independent:
+`pause()` works before `start()`, and `start()` then starts the clock paused (`startedAt =
+pausedAt`, no tick subscription, `elapsedTime` 0) until `resume()`. `resume()` before `start()`
+only clears the pause and doesn't subscribe. `start()` on a started clock (running or paused) and
+`pause()` on a paused one do nothing; the second `pause()` only takes over a `timeScale = 0` pause.
+`step()` needs a started, paused clock. The invariant to keep: the clock is subscribed to its
+parent's ticks exactly when it is started and not paused. `isRunning` reads the subscription, and
+`isPaused` reads `pausedAt`, so code that breaks this makes a clock tick while it reports itself
+paused. Specs: `pausable-clock.spec.ts` "pause and start order", and `gg-world.spec.ts`
+"tab visibility".
+
 ## Opt-in fixed physics timestep: `fixedPhysicsStep`/`maxPhysicsStepsPerTick`
 
 `GgWorld`'s constructor (`base/gg-world.ts`) takes two optional args controlling how

@@ -52,6 +52,9 @@ where one exists.
   longer makes the current one tick twice.
 - core: `removeChildren(entities, true)` and `removeComponents(components, true)` dispose what they
   remove also on an entity that is not in a world; there they only detached it.
+- core: a world paused before `start()` (also by `pauseWhenHidden` while it loaded) starts paused
+  and resumes normally; it ran while reporting itself paused, with its audio silenced. Pausing an
+  already paused world no longer moves `worldTime` forward.
 
 ## [0.0.93] - 2026-12-18
 

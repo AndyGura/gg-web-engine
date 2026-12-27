@@ -197,10 +197,10 @@ Time comes from a tree of clocks, all in milliseconds:
 ### Pausing, slow motion and stepping
 
 `world.pauseWorld()` stops the world clock: no entity ticks, no physics, no rendering, and the audio
-scene is paused too. `world.resumeWorld()` continues from the same instant. `world.isPaused`,
-`world.isRunning` and `world.paused$` report the state, and `world.worldTime` is the clock's time
-in ms since `start()`. Pausing doesn't switch off input: the keyboard still reports keys, so a key
-can resume the game.
+scene is paused too. `world.resumeWorld()` continues from the same instant. `pauseWorld()` before
+`start()` makes the world start paused. `world.isPaused`, `world.isRunning` and `world.paused$`
+report the state, and `world.worldTime` is the clock's time in ms since `start()`. Pausing doesn't
+switch off input: the keyboard still reports keys, so a key can resume the game.
 
 `worldClock.timeScale` multiplies every tick's delta: `0.25` is slow motion for physics, animation
 and particles alike. Setting it to `0` pauses the world, and setting a non-zero value again resumes

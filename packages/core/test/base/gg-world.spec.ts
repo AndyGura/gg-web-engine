@@ -1086,6 +1086,35 @@ describe('GgWorld', () => {
       hiddenWorld.dispose();
     });
 
+    it('starts paused when the tab is hidden before start(), and resumes once shown', async () => {
+      const hiddenWorld = new MockWorld({ pauseWhenHidden: true });
+      await hiddenWorld.init();
+
+      setVisibility('hidden');
+      hiddenWorld.start();
+      expect(hiddenWorld.isPaused).toBe(true);
+      expect(hiddenWorld.isRunning).toBe(false);
+      expect(hiddenWorld.worldTime).toBe(0);
+
+      setVisibility('visible');
+      expect(hiddenWorld.isPaused).toBe(false);
+      expect(hiddenWorld.isRunning).toBe(true);
+
+      hiddenWorld.dispose();
+    });
+
+    it('does not start a world whose tab is hidden and shown again before start()', async () => {
+      const hiddenWorld = new MockWorld({ pauseWhenHidden: true });
+      await hiddenWorld.init();
+
+      setVisibility('hidden');
+      setVisibility('visible');
+      expect(hiddenWorld.isPaused).toBe(false);
+      expect(hiddenWorld.isRunning).toBe(false);
+
+      hiddenWorld.dispose();
+    });
+
     it('exposes visibility$ regardless of pauseWhenHidden', async () => {
       const plainWorld = new MockWorld();
       await plainWorld.init();
