@@ -29,6 +29,8 @@ where one exists.
 
 ## [Unreleased]
 
+## [0.0.94] - 2026-12-27
+
 ### Added
 
 - three: `CONVEX_HULL` primitives (`createPrimitive`, `addPrimitiveRigidBody`, a level JSON
@@ -2154,7 +2156,8 @@ tuning)`. `NetworkApplyContext.sinceReceivedMs` (optional): how long ago the sta
 
 First published version: `@gg-web-engine/core`, `three`, `pixi`, `ammo`, and `matter`.
 
-[Unreleased]: https://github.com/AndyGura/gg-web-engine/compare/0.0.93...HEAD
+[Unreleased]: https://github.com/AndyGura/gg-web-engine/compare/0.0.94...HEAD
+[0.0.94]: https://github.com/AndyGura/gg-web-engine/compare/0.0.93...0.0.94
 [0.0.93]: https://github.com/AndyGura/gg-web-engine/compare/0.0.92...0.0.93
 [0.0.92]: https://github.com/AndyGura/gg-web-engine/compare/0.0.91...0.0.92
 [0.0.91]: https://github.com/AndyGura/gg-web-engine/compare/0.0.90...0.0.91

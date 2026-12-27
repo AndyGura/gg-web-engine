@@ -1,0 +1,42 @@
+{
+ "version": "0.0.94",
+ "previous": "0.0.93",
+ "added": [
+  {
+   "key": "audio:WebAudioSceneComponentBase.playingSources",
+   "pkg": "audio",
+   "name": "WebAudioSceneComponentBase.playingSources",
+   "kind": "accessor",
+   "member": true,
+   "from": "WebAudioSceneComponentBase"
+  }
+ ],
+ "removed": [],
+ "changed": [
+  {
+   "key": "core:GgWorld.tickListeners",
+   "pkg": "core",
+   "name": "GgWorld.tickListeners",
+   "kind": "property",
+   "member": true,
+   "from": "GgWorld"
+  },
+  {
+   "key": "core:VERSION",
+   "pkg": "core",
+   "name": "VERSION",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  }
+ ],
+ "moved": [],
+ "counts": {
+  "added": 1,
+  "removed": 0,
+  "changed": 2,
+  "moved": 0,
+  "newSymbols": 0,
+  "newMembers": 1
+ }
+}
