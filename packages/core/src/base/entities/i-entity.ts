@@ -56,7 +56,9 @@ export enum TickOrder {
  * **Ticks.** On every world tick, each spawned, {@link IEntity.active} entity gets
  * `[elapsed, delta]` (milliseconds) on `tick$`, in ascending {@link IEntity.tickOrder}; entities
  * with the same order tick in the order they were added. The physics step runs between the
- * entities below `TickOrder.PHYSICS_SIMULATION` and the rest - see {@link TickOrder}.
+ * entities below `TickOrder.PHYSICS_SIMULATION` and the rest - see {@link TickOrder}. An entity
+ * removed during a tick (by itself, another entity or a collision callback) gets no further tick in
+ * it, and one added during a tick starts ticking on the next; every other entity still ticks once.
  *
  * **Children.** {@link IEntity.addChildren} makes entities children of this one: they are spawned
  * and removed with it, disposed with it, and inactive whenever it is. Each child is still an entity

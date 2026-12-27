@@ -758,6 +758,15 @@ for anything that needs to act on both sides of `simulate()` — see `PlayerChar
 version of the same split, and `ObjectGrabController` driving `Grabbable3dEntity` for the
 velocity-setting version.
 
+The tick handler walks a snapshot: `tickListeners` is copy-on-write (`addEntity`/`unregisterEntity`
+assign a new sorted array, `dispose` an empty one), the handler keeps the array it started with for
+both loops around the physics step, and `forwardTick` skips a listener whose `world` is no longer
+this world. So an entity removed mid-tick (by itself, by another entity, by a trigger callback
+inside `simulate()`) gets no further tick, one added mid-tick starts on the next tick, and no other
+entity is skipped or ticked twice. Don't mutate `tickListeners` in place: that shifts every later
+listener under the loop's index, so a removal skips the next entity's tick and an added entity with
+a lower `tickOrder` ticks the current one twice (`test/base/gg-world.spec.ts`, `tick loop`).
+
 A held/driven dynamic body should also be moved via velocity (`linearVelocity`), not by teleporting
 `position` directly, if it needs to keep colliding with the world realistically while driven —
 `Grabbable3dEntity`'s own doc comment explains why (teleporting risks tunnelling through geometry
@@ -825,8 +834,8 @@ one, given how differently each iteration's failure mode showed up in the real, 
 affected scene versus a simplified box-vs-wall reconstruction.
 
 **Two entities at the same `tickOrder` writing to the same body's velocity this tick: last
-subscriber wins, and that order is insertion order, not something to rely on.** `addEntity()` pushes
-onto `tickListeners` and re-sorts by `tickOrder` (`Array.prototype.sort` is spec-stable), so ties
+subscriber wins, and that order is insertion order, not something to rely on.** `addEntity()` appends
+to a copy of `tickListeners` and sorts it by `tickOrder` (`Array.prototype.sort` is spec-stable), so ties
 fire in whatever order the entities were `addEntity()`'d in - the first-added entity's `tick$` fires
 first among same-`tickOrder` peers, every frame. A driver that unconditionally *overwrites* a
 dynamic body's `linearVelocity` each tick (rather than reading-then-combining) silently discards

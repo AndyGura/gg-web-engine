@@ -460,8 +460,10 @@ export abstract class GgWorld<
    */
   protected onPhysicsStepped(): void {}
 
-  // the same as children, but sorted by tick order
-  protected readonly tickListeners: IEntity[] = [];
+  // the same as children, but sorted by tick order. Copy-on-write: addEntity/unregisterEntity assign
+  // a new array instead of changing this one, so a tick walks the array it started with and an
+  // entity added or removed mid-tick can't shift another one past (or back under) the loop's index
+  protected tickListeners: IEntity[] = [];
   // name -> entity index over every entity in `children`, kept in sync by addEntity/removeEntity/
   // renameEntity/dispose - backs getEntityByName and enforces world-wide name uniqueness
   private readonly entitiesByName: Map<string, IEntity> = new Map();
@@ -679,7 +681,8 @@ export abstract class GgWorld<
     }
     await Promise.all(initPromises);
     const forwardTick = (listener: IEntity, elapsed: number, delta: number) => {
-      if (listener.active) {
+      // `world` check: removed earlier in this tick, but still in the tick's snapshot
+      if (listener.world === this && listener.active) {
         this.tickForwardTo$.next(listener);
         listener.tick$.next([elapsed, delta]);
         this.tickForwardedTo$.next(listener);
@@ -687,17 +690,19 @@ export abstract class GgWorld<
     };
     this.worldClock.tick$.subscribe(([elapsed, delta]) => {
       this._isBeforePhysicsStep = true;
+      // entities added during this tick start on the next one
+      const listeners = this.tickListeners;
       let i = 0;
       // cleared even if a tick listener or the physics step throws: left set, it would hold every
       // later `Gg3dWorld.switchFrame` back for a physics step
       try {
         this.tickStarted$.next();
         // emit tick to all entities with tick order < GGTickOrder.PHYSICS_SIMULATION
-        for (i; i < this.tickListeners.length; i++) {
-          if (this.tickListeners[i].tickOrder >= TickOrder.PHYSICS_SIMULATION) {
+        for (i; i < listeners.length; i++) {
+          if (listeners[i].tickOrder >= TickOrder.PHYSICS_SIMULATION) {
             break;
           }
-          forwardTick(this.tickListeners[i], elapsed, delta);
+          forwardTick(listeners[i], elapsed, delta);
         }
         // run physics simulation - tickForwardTo$/tickForwardedTo$('PHYSICS_WORLD') fire exactly
         // once per world tick either way, wrapping the whole fixed-step batch below rather than each
@@ -732,8 +737,8 @@ export abstract class GgWorld<
       }
       this.onPhysicsStepped();
       // emit tick to all remained entities
-      for (i; i < this.tickListeners.length; i++) {
-        forwardTick(this.tickListeners[i], elapsed, delta);
+      for (i; i < listeners.length; i++) {
+        forwardTick(listeners[i], elapsed, delta);
       }
       // update the audio listener (and, for adapters with no native distance panning, every
       // living spatial source) from whatever entities moved this frame - see
@@ -856,7 +861,7 @@ export abstract class GgWorld<
       step(() => child.dispose());
     }
     this.children.splice(0, this.children.length);
-    this.tickListeners.splice(0, this.tickListeners.length);
+    this.tickListeners = [];
     this.entitiesByName.clear();
     // cached assets go after the entities made from them, and before the scenes they belong to
     step(() => this.loader?.dispose());
@@ -940,8 +945,7 @@ export abstract class GgWorld<
     }
     this.entitiesByName.set(entity.name, entity);
     this.children.push(entity);
-    this.tickListeners.push(entity);
-    this.tickListeners.sort((l1, l2) => l1.tickOrder - l2.tickOrder);
+    this.tickListeners = [...this.tickListeners, entity].sort((l1, l2) => l1.tickOrder - l2.tickOrder);
     this.addEntityDepth++;
     try {
       entity.onSpawned(this);
@@ -1010,9 +1014,8 @@ export abstract class GgWorld<
     if (childIndex >= 0) {
       this.children.splice(childIndex, 1);
     }
-    const listenerIndex = this.tickListeners.indexOf(entity);
-    if (listenerIndex >= 0) {
-      this.tickListeners.splice(listenerIndex, 1);
+    if (this.tickListeners.includes(entity)) {
+      this.tickListeners = this.tickListeners.filter(listener => listener !== entity);
     }
     if (this.entitiesByName.get(entity.name) === entity) {
       this.entitiesByName.delete(entity.name);

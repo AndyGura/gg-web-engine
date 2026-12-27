@@ -47,6 +47,9 @@ where one exists.
 - Dev console: `help step` gives the step's real default, 1000/120 ms (about 8.33), not 8.
 - core: `Pnt2.norm` of a zero vector returns a zero vector instead of `NaN` components, and
   `Pnt3.norm` returns a new zero vector instead of its argument.
+- core: removing an entity during a tick (an entity removing itself, a trigger removing a
+  character) no longer makes the next entity miss that tick, and an entity added during a tick no
+  longer makes the current one tick twice.
 
 ## [0.0.93] - 2026-12-18
 

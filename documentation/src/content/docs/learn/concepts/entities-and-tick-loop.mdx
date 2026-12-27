@@ -137,7 +137,7 @@ runs one tick:
 
 <TickOrder />
 
-Three rules complete the picture:
+Four rules complete the picture:
 
 - Entities with the same `tickOrder` tick in the order they were added.
 - The hierarchy doesn't matter: a child with `tickOrder` 195 ticks before its parent at 400.
@@ -145,6 +145,9 @@ Three rules complete the picture:
   world: its mesh is still drawn and its body still simulated. An inactive `Entity3d` no longer
   copies its body's pose onto its mesh, so a falling body leaves its mesh behind; to take something
   out of play, remove it.
+- Adding and removing entities during a tick is safe. An entity removed during a tick, by itself,
+  by another entity or by a trigger during the physics step, gets no further tick in it. One added
+  during a tick gets its first tick on the next one. Every other entity still ticks exactly once.
 
 `tick$` carries world time, not wall time: `delta` is scaled by the clock's time scale and clamped
 to `maxTickDelta` (250 ms by default), and nothing ticks while the world is paused.
