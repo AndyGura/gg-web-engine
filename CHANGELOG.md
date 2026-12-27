@@ -65,6 +65,8 @@ where one exists.
 - multiplayer: a `NetworkController` removed from its world and added again runs its network step
   once per tick; it ran once more per tick for every re-add, correcting replicas and counting
   arbitration ticks that many times over.
+- pixi: every renderer of a 2D world draws the world (a split screen); only the last one added did,
+  and after it was removed none did.
 
 ## [0.0.93] - 2026-12-18
 
