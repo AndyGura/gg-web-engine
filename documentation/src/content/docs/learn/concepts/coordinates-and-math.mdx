@@ -96,9 +96,8 @@ The helpers are classes of static functions working on those plain objects:
 | Functions | numbers | <Api name="lerpNumber" />, <Api name="lerpAngle" />, <Api name="averageAngle" />, <Api name="cubicSplineInterpolation" /> |
 
 They never change their arguments and always return new objects. A zero-length vector has no
-direction, and the helpers that need one answer for it without `NaN`: `Pnt3.norm` and `Pnt2.norm`
-of a zero vector return a zero vector, and `Pnt3.angle` and `Pnt2.angle` return `0` when either
-vector has zero length.
+direction: `Pnt3.norm` and `Pnt2.norm` of one return a zero vector, and `Pnt3.angle` and
+`Pnt2.angle` return `0` when either vector has zero length.
 
 Each also has named constants: `Pnt3.O` is the origin, `Qtrn.O` the identity rotation, and the axes
 are `Pnt3.X`, `Pnt3.Y`, `Pnt3.Z` (up) with their negatives `Pnt3.nX`, `Pnt3.nY`, `Pnt3.nZ`; in 2D,

@@ -165,9 +165,9 @@ const hammer = world.addPrimitiveRigidBody(
 ```
 
 Every physics backend builds every shape, and `addPrimitiveRigidBody` asks the visual factory for a
-mesh of the same shape. In `@gg-web-engine/three` a `MESH` is smooth-shaded where its triangles
-share vertices, so a hard edge needs separate vertices on each side, and it has no texture
-coordinates: a `diffuse` texture doesn't map onto it.
+mesh of the same shape. In `@gg-web-engine/three` a `MESH` is smooth-shaded where triangles share
+vertices (give a hard edge separate vertices on each side) and has no texture coordinates, so a
+`diffuse` texture doesn't map onto it.
 
 2D has <Api name="Shape2DDescriptor" />: `BOX`, `CIRCLE`, `CAPSULE` (standing along local Y),
 `CONVEX_HULL`, `POLYGON` (an outline that may be concave; the adapters split it into convex parts)

@@ -145,9 +145,9 @@ Four rules complete the picture:
   world: its mesh is still drawn and its body still simulated. An inactive `Entity3d` no longer
   copies its body's pose onto its mesh, so a falling body leaves its mesh behind; to take something
   out of play, remove it.
-- Adding and removing entities during a tick is safe. An entity removed during a tick, by itself,
-  by another entity or by a trigger during the physics step, gets no further tick in it. One added
-  during a tick gets its first tick on the next one. Every other entity still ticks exactly once.
+- Adding and removing entities during a tick is safe. An entity removed during a tick (by itself,
+  by another entity, or by a trigger during the physics step) isn't ticked again in that tick, and
+  one added during a tick first ticks on the next one. Every other entity still ticks exactly once.
 
 `tick$` carries world time, not wall time: `delta` is scaled by the clock's time scale and clamped
 to `maxTickDelta` (250 ms by default), and nothing ticks while the world is paused.
@@ -316,8 +316,8 @@ builds a new one.
 ## Ticking without a class: createInlineTickController
 
 For glue code in an app's setup, <Api name="createInlineTickController" /> returns the `tick$` of a
-bare entity at the tick order you choose. Subscribing adds the entity, and unsubscribing removes and
-disposes it:
+bare entity at the tick order you choose. The first subscription adds the entity, and the last
+unsubscription removes and disposes it:
 
 ```ts
 import { createInlineTickController, Entity3d, Gg3dWorld, Pnt3, TickOrder } from '@gg-web-engine/core';
@@ -334,9 +334,9 @@ const follow = createInlineTickController(world, TickOrder.CONTROLLERS, 'MarkerF
 follow.unsubscribe();
 ```
 
-Nothing is added until the first subscription. Further subscribers share the same entity, and it
-stays in the world until the last of them unsubscribes; a later subscription adds a new one. With a
-`name`, that name has to be free when the entity is added: if it isn't, the subscription errors.
+While any subscriber is left, later ones share the same entity; subscribing after the last one left
+adds a new entity. With a `name`, the name has to be free when the entity is added; otherwise that
+subscription errors.
 
 ## Writing an entity class, end to end
 

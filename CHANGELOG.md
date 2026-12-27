@@ -37,31 +37,26 @@ where one exists.
 
 ### Fixed
 
-- three: a `MESH` primitive with `'standart'` or `'phong'` shading is lit correctly (it had no
-  normals).
-
-- Examples: the 2D demos and `3d/car-race` load again. Their production builds need webpack
-  5.114.3 or newer: the minifier in 5.114.0-5.114.2 dropped values pixi.js's color parsing and
-  Firebase Auth read (`ReferenceError: names_e is not defined`, `SyntaxError: Unexpected token
-  ','`).
-- Dev console: `help step` gives the step's real default, 1000/120 ms (about 8.33), not 8.
 - core: `Pnt2.norm` of a zero vector returns a zero vector instead of `NaN` components, and
   `Pnt3.norm` returns a new zero vector instead of its argument.
 - core: removing an entity during a tick (an entity removing itself, a trigger removing a
   character) no longer makes the next entity miss that tick, and an entity added during a tick no
   longer makes the current one tick twice.
-- core: `removeChildren(entities, true)` and `removeComponents(components, true)` dispose what they
-  remove also on an entity that is not in a world; there they only detached it.
+- core: `removeChildren(entities, true)` and `removeComponents(components, true)` also dispose what
+  they remove on an entity that isn't in a world, where they only detached it.
 - core: a world paused before `start()` (also by `pauseWhenHidden` while it loaded) starts paused
   and resumes normally; it ran while reporting itself paused, with its audio silenced. Pausing an
   already paused world no longer moves `worldTime` forward.
 - core: a `PausableClock` stopped and started again counts its first tick from the restart; it
   reported a negative delta, and with `tickRateLimit` set it dropped ticks until it passed the time
   of its previous run.
-- audio: a source disposed before its `autoplay` started (or played after `dispose()`) no longer
-  takes a voice, forever for a loop, and a source disposed while virtual is no longer heard when
-  played. `fadeTo` on a disposed source resolves `false` at once. A 2D scene pans and attenuates
-  `AudioSourcePool` voices while they play.
+- core: `createInlineTickController` adds its entity on the first subscription and removes it when
+  the last subscriber unsubscribes; it was added on the call, never removed without a subscriber,
+  and removed for everyone by the first unsubscription.
+- audio: a disposed source stays silent. An `autoplay` source disposed before it started, or one
+  played after `dispose()`, no longer takes a voice (for good, if it loops), one disposed while
+  virtual is no longer heard when played, and `fadeTo` on it resolves `false` at once.
+- audio: a 2D scene pans and attenuates `AudioSourcePool` voices while they play.
 - multiplayer: a `NetworkController` removed from its world and added again runs its network step
   once per tick; it ran once more per tick for every re-add, correcting replicas and counting
   arbitration ticks that many times over.
@@ -70,11 +65,15 @@ where one exists.
 - rapier2d, rapier3d: a trigger's collision groups take effect when they are set before it is added
   to the world, and on its clone; a default trigger senses the main group only, as on Ammo (it
   sensed every group). `bodyOptions` on a trigger no longer throws.
+- three: a `MESH` primitive with `'standart'` or `'phong'` shading is lit correctly (it had no
+  normals).
 - three: a primitive with `color: 0x000000` is black, and a `diffuse` texture with it is tinted
   black; it got a random color (the texture showed untinted).
-- core: `createInlineTickController` adds its entity on the first subscription and removes it when
-  the last subscriber unsubscribes; it was added on the call, never removed without a subscriber,
-  and removed for everyone by the first unsubscription.
+- Examples: the 2D demos and `3d/car-race` load again. Their production builds need webpack
+  5.114.3 or newer: the minifier in 5.114.0-5.114.2 dropped values pixi.js's color parsing and
+  Firebase Auth read (`ReferenceError: names_e is not defined`, `SyntaxError: Unexpected token
+  ','`).
+- Dev console: `help step` gives the step's real default, 1000/120 ms (about 8.33), not 8.
 
 ## [0.0.93] - 2026-12-18
 

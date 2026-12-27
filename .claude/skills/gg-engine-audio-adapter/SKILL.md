@@ -240,14 +240,17 @@ Web Audio's `PannerNode` (3D) computes distance-based gain and cone attenuation 
 audio thread, from whatever position you push into it - `update()` only has to keep the listener in
 sync (see `WebAudioScene3dComponent.update`). `StereoPannerNode` (used for 2D, since there's no 2D
 equivalent of `PannerNode`) is pan-only - it has no distance concept at all. `packages/audio`'s 2D
-implementation compensates by recomputing pan + a manual distance `GainNode`, every `update()` tick,
-for every source added to a world (`livingSources`: `WebAudioSceneComponentBase.registerSource`/
-`unregisterSource`, wired through `IWorldComponent.addToWorld`/`removeFromWorld`) and every playing
-one (`playingSources`, the voice budget's set: an `AudioSourcePool` voice or a `MusicPlayer` track
-is never in a world, and would otherwise keep the pan and gain `play()` gave it), from
-`distance-gain.ts`'s `computeDistanceGain` - deliberately kept identical to the Web Audio spec's own
-three distance-model formulas so a source sounds the same whether it ends up in a 2D or 3D world. If
-your backend's 2D story also lacks a distance primitive, reuse this same pattern (or the helper
+implementation compensates: every `update()` tick it recomputes pan and a manual distance
+`GainNode` with `distance-gain.ts`'s `computeDistanceGain`, which is deliberately identical to the
+Web Audio spec's own three distance-model formulas, so a source sounds the same in a 2D or a 3D
+world. The sweep covers two sets of sources:
+
+- `livingSources`, the ones added to a world (`WebAudioSceneComponentBase.registerSource`/
+  `unregisterSource`, called from `IWorldComponent.addToWorld`/`removeFromWorld`);
+- `playingSources`, the voice budget's set. An `AudioSourcePool` voice or a `MusicPlayer` track is
+  never in a world; without this set it would keep the pan and gain it started playing with.
+
+If your backend's 2D story also lacks a distance primitive, reuse this same pattern (or the helper
 itself) rather than inventing a new falloff curve.
 
 ## How `update()` gets called, and what "listener" means
@@ -405,11 +408,12 @@ suspends, resumes or closes it.
   never touches another scene's nodes. An owner then closes the context only if it was the last
   scene on it; otherwise ownership passes to a remaining scene (`inheritContext`), which binds the
   gesture listeners (if its `init()` has run) and closes the context when it is disposed itself.
-- **A disposed source stays silent.** `dispose()` sets the source's own `disposed` flag and
+- **A disposed source stays silent.** `dispose()` sets the source's `disposed` flag and
   disconnects through `disconnectOutput()`, so `outputConnected` is `false` and a later
-  `bus`/`spatial` write doesn't rewire the chain. `play()` returns early on the flag - which also
-  covers the deferred `autoplay` microtask of a source disposed in the same step (it would
-  otherwise take a voice for good, a loop never ending) - and `fadeTo` resolves `false` at once.
+  `bus`/`spatial` write doesn't rewire the chain. `play()` returns early on the flag, and `fadeTo`
+  resolves `false` at once. The `play()` check also covers the deferred `autoplay` microtask of a
+  source disposed right after it was created: started anyway, it would hold a voice that nothing
+  gives back (a loop never ends).
 - **A disposed scene's idle sources stay silent.** `play()` returns early on `scene.isDisposed`,
   and `watchFade` resolves a fade `false` there: on a context that stays open nothing would ever
   stop a pooled voice played after its scene was disposed.
@@ -668,13 +672,14 @@ real `AudioContext` to construct in a test. What *is* tested, and should be for 
   fetched again by the next call), `test/components/web-audio-buses.spec.ts` (the bus
   reverb graph and bus parents on both scenes; its fake nodes record their outgoing connections, so a test asks
   whether a convolver is fed by the bus and reaches the master gain),
-  `test/components/web-audio-voice-budget.spec.ts` (the
-  voice budget end to end on a `WebAudioScene3dComponent`, plus a disposed source taking no voice
-  and a 2D scene panning an `AudioSourcePool` voice as the listener moves; the fake context's
-  `currentTime` is advanced by the test, and its fake `AudioParam`s record the last ramp target, which is how a
-  fade is asserted; its world-less describe block uses jest fake timers, advances clock and timers
+  `test/components/web-audio-voice-budget.spec.ts` (the voice budget end to end on a
+  `WebAudioScene3dComponent`, plus a disposed source taking no voice and a 2D scene panning an
+  `AudioSourcePool` voice as the listener moves; the fake context's `currentTime` is advanced by
+  the test, and its fake `AudioParam`s record the last ramp target, which is how a fade is
+  asserted; its world-less describe block uses jest fake timers, advances clock and timers
   together in `VOICE_UPKEEP_INTERVAL_MS` steps without calling `update()`, and fires a fake buffer
-  source's `onended` once its clip has played through, as the browser would), `test/components/web-audio-fade.spec.ts` (`fadeTo` and `playOneShot`; its
+  source's `onended` once its clip has played through, as the browser would),
+  `test/components/web-audio-fade.spec.ts` (`fadeTo` and `playOneShot`; its
   fake `AudioParam` keeps the automation timeline and computes the value at any time, run with and
   without `cancelAndHoldAtTime` - sample it only from the current time on, since a cancellation
   rewrites the timeline's past, which the real audio thread had already rendered) and

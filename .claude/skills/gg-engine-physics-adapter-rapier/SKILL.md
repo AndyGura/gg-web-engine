@@ -742,24 +742,25 @@ too via `Rapier3dFactory.createRigidBody` and not just `createTrigger`, the `con
   two reciprocal `relativeVelocity` readings for a pair are exact negations of each other, since
   they're both derived from the same two bodies' `linvel()` calls a moment apart.
 
-## A trigger is a fixed rigid body with sensor colliders, added through the rigid body's `addToWorld` (both packages)
+## A trigger is a fixed rigid body with sensor colliders (both packages)
 
 `Rapier3dTriggerComponent`/`Rapier2dTriggerComponent` extend the package's rigid-body component: a
-`Fixed` body whose colliders the factory marks `isSensor`. The trigger's `addToWorld` calls the rigid
-body's, which creates the body and colliders (friction, restitution and `collisionGroups` set on each
-collider), registers the body handle and emits `added$`; the trigger only adds its overlap
-bookkeeping after it. Its constructor hands `super` real collider options (friction and restitution
-0, the world's main group), so `bodyOptions` reads back a static, massless body in its groups.
+`Fixed` body whose colliders the factory marks `isSensor`. The trigger's `addToWorld` calls the
+rigid body's, which creates the body and its colliders (setting friction, restitution and
+`collisionGroups` on each), registers the body handle and emits `added$`; the trigger adds its
+overlap bookkeeping after that. Its constructor passes `super` real collider options (friction and
+restitution 0, the world's main group), so `bodyOptions` reads back a static, massless body in its
+groups.
 
-Keep it that way: colliders created without `setCollisionGroups` keep Rapier's default groups
-(`0xffffffff`, every group interacting with every group) while the getters report the component's
-own value, and the group setters write to the native colliders only while the body exists and
-return early for an unchanged mask - so groups set before `addToWorld`, including the ones `clone()`
-copies, would never reach Rapier, and a trigger reading `[main]` would sense bodies of every group.
-Regressions: the "collision groups" block of both packages' `rapier-*-trigger.component.spec.ts`
-(groups set before spawn, a clone, the main-group default, each native collider's
-`collisionGroups()`, `bodyOptions`) and both contract suites' "senses only the bodies its collision
-groups interact with" test.
+Don't give the trigger body creation of its own. A collider created without `setCollisionGroups`
+gets Rapier's default groups (`0xffffffff`: every group interacts with every group), while the
+getters keep reporting the component's value. The group setters write to the native colliders only
+while the body exists, and skip an unchanged mask. So groups set before `addToWorld`, including the
+ones `clone()` copies, would never reach Rapier, and a trigger reporting `[main]` would sense bodies
+of every group. Regressions: the "collision groups" block of both packages'
+`rapier-*-trigger.component.spec.ts` (groups set before spawn, a clone, the main-group default, each
+native collider's `collisionGroups()`, `bodyOptions`) and both contract suites' "senses only the
+bodies its collision groups interact with" test.
 
 ## A `Trigger3dEntity` never fired for a character controller (Rapier3d): two separate, compounding gaps
 
