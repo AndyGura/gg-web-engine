@@ -1,0 +1,23 @@
+---
+// Example cards inside a guide: <ExampleCards dirs={['3d/raycast-vehicle']} /> or
+// <ExampleCards tag="vehicles" />. Fails the build for an example that doesn't exist.
+import ExampleCard from '../ExampleCard.astro';
+import { examplesData } from '../../lib/data';
+
+interface Props {
+  dirs?: string[];
+  tag?: string;
+}
+const { dirs, tag } = Astro.props;
+const ex = examplesData();
+const tagLabels = Object.fromEntries(ex.tags.map((t: any) => [t.id, t]));
+const list = dirs
+  ? dirs.map(d => {
+      const e = ex.examples.find((x: any) => x.dir === d);
+      if (!e) throw new Error(`<ExampleCards> in ${Astro.url.pathname}: no example "${d}" in examples.json`);
+      return e;
+    })
+  : ex.examples.filter((e: any) => e.allTags.includes(tag));
+---
+
+<div class="gg-exgrid compact not-content">{list.map((e: any) => <ExampleCard ex={e} tagLabels={tagLabels} compact />)}</div>

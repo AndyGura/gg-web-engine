@@ -1,0 +1,447 @@
+---
+title: Entities and the tick loop
+description: What an entity is, how it is spawned, ticked, removed and disposed, in which order a world tick runs, and how to write an entity class of your own.
+sidebar:
+  order: 2
+sources:
+  - packages/core/src/base/entities/i-entity.ts
+  - packages/core/src/base/entities/group.entity.ts
+  - packages/core/src/base/entities/i-renderable.entity.ts
+  - packages/core/src/base/entities/controllers/inline-controller.ts
+  - packages/core/src/base/components/i-world-component.ts
+  - packages/core/src/base/gg-world.ts
+  - packages/core/src/3d/entities/entity-3d.ts
+  - packages/core/src/2d/entities/entity-2d.ts
+verified: '35a1eee7'
+---
+import Api from '../../../../components/guides/Api.astro';
+import ApiCards from '../../../../components/guides/ApiCards.astro';
+import EntityLifecycle from '../../../../components/guides/EntityLifecycle.astro';
+import TickOrder from '../../../../components/guides/TickOrder.astro';
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Everything in a world is an entity: a crate, a light, a trigger volume, a car, the renderer drawing
+the scene, the controller reading the keyboard, a whole loaded level. Once you know how one entity
+lives and ticks, the rest of the engine reads as variations of it.
+
+## What an entity is
+
+An entity (<Api name="IEntity" />) is a small object holding five things:
+
+- **Components**: the adapter objects doing the actual work inside the libraries - a three.js mesh,
+  a Rapier body, a Web Audio source. The entity puts them into the world when it is spawned and takes
+  them out when it is removed.
+- **Children**: other entities, spawned, removed and disposed together with it.
+- **`tick$`**: an observable of the world clock's ticks, `[elapsed, delta]` in milliseconds,
+  delivered while the entity is in a world and <Api name="IEntity.active" label="active" />.
+- **`tickOrder`**: where in each tick it runs, see [The tick loop](#the-tick-loop).
+- **`name`**: unique within its world.
+
+The entity you will use most is <Api name="Entity3d" /> (<Api name="Entity2d" /> in 2D): a display
+object plus a rigid body. After every physics step it copies the body's pose onto the display object,
+and setting its `position` or `rotation` moves both. Here is one built by hand from the scenes'
+factories (see [Components and backends](/learn/concepts/components-and-backends/)):
+
+```ts
+import { Entity3d, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+// ---cut---
+const size = { x: 1, y: 1, z: 1 };
+const crate = new Entity3d({
+  object3D: world.visualScene.factory.createBox(size, { color: 0x996633, shading: 'standart' }),
+  objectBody: world.physicsWorld.factory.createRigidBody({
+    shape: { shape: 'BOX', dimensions: size },
+    body: { mass: 10 },
+  }),
+});
+crate.position = { x: 0, y: 0, z: 5 }; // 3D is Z-up: 5 m above the ground
+world.addEntity(crate);
+```
+
+`world.addPrimitiveRigidBody(...)` does the same in one call. Renderers, lights, triggers, character
+controllers, cars and camera controllers are other subclasses of `IEntity`.
+
+## The lifecycle
+
+<EntityLifecycle />
+
+<Steps>
+
+1. **Constructed.** `new` builds the entity and usually its components. They exist (the mesh, the
+   body) but are not in any scene, nothing ticks, and `entity.world` is `null`.
+
+2. **Spawned** with <Api name="GgWorld.addEntity" label="world.addEntity(entity)" />. The world
+   registers the entity (its name, the flat `world.children` list, the tick list) and calls
+   `onSpawned(world)`, which sets `world`, adds every component to the world's native scenes
+   (`addToWorld`), spawns every child and emits `onSpawned$`. Then `world.entityAdded$` emits. The
+   call is atomic: every name in the entity's subtree is checked first, so a name already taken
+   throws before anything reaches a scene, and any other failure is rolled back.
+
+3. **Removed** with <Api name="GgWorld.removeEntity" label="world.removeEntity(entity)" />.
+   `onRemoved()` sets `world` back to `null`, removes the children, takes every component out of the
+   scenes without freeing it and emits `onRemoved$`; then `world.entityRemoved$` emits. The entity
+   keeps its components and its state, and `addEntity` accepts it again. Object pools do this, and
+   the multiplayer layer hides entities this way.
+
+4. **Disposed** with <Api name="IEntity.dispose" label="entity.dispose()" />, or
+   `world.removeEntity(entity, true)`. Disposing removes the entity first if it is spawned, completes
+   `tick$`, `onSpawned$` and `onRemoved$`, disposes the children and then the components (the native
+   mesh, geometry and body are freed), and emits `disposed$`. It is final: `addEntity` throws for a
+   disposed entity. A second `dispose()` does nothing.
+
+</Steps>
+
+```ts
+import { Entity3d, Gg3dWorld } from '@gg-web-engine/core';
+
+declare const world: Gg3dWorld;
+declare const crate: Entity3d;
+// ---cut---
+world.removeEntity(crate); // out of the scene and the simulation, nothing freed
+world.addEntity(crate); // back again: same mesh, same body
+world.removeEntity(crate, true); // removed and disposed: gone for good
+```
+
+<Aside type="caution">
+{/* known-bug: Ammo ships Bullet's JavaScript build, not its WebAssembly build. Rewrite the first sentence with the fix: https://trello.com/c/3GJBmHUD */}
+
+Ammo.js and Rapier keep their bodies in memory of their own (Ammo's Emscripten heap, Rapier's
+WebAssembly memory) that the garbage collector never sees: a body you drop without disposing stays
+allocated. Remove things for good with `removeEntity(entity, true)`.
+`world.dispose()` disposes whatever is still in the world.
+</Aside>
+
+A subclass hooks into this by overriding `onSpawned(world)` and `onRemoved()`, calling `super`
+first. After `super.onSpawned(world)`, `this.world` is set and the components are in the scenes.
+
+## The tick loop
+
+Each frame the world clock ticks once (see [Worlds](/learn/concepts/worlds/#clocks)), and the world
+runs one tick:
+
+<Steps>
+
+1. `world.tickStarted$` emits.
+2. Every active entity with a `tickOrder` below `TickOrder.PHYSICS_SIMULATION` (200) receives its
+   tick, in ascending order.
+3. The physics world steps: `simulate(delta)` once, or a whole number of fixed steps when the world
+   was built with `fixedPhysicsStep`. Collision and trigger events fire during this step.
+4. All remaining active entities tick, in ascending order: `Entity3d` copies body poses onto meshes
+   at `OBJECTS_BINDING`, camera controllers follow at `CONTROLLERS`, renderers draw at `RENDERING`.
+5. The audio scene moves the listener and the sources to where their entities ended up.
+
+</Steps>
+
+<TickOrder />
+
+Three rules complete the picture:
+
+- Entities with the same `tickOrder` tick in the order they were added.
+- The hierarchy doesn't matter: a child with `tickOrder` 195 ticks before its parent at 400.
+- An inactive entity (`active = false`, or any ancestor inactive) gets no ticks, but stays in the
+  world: its mesh is still drawn and its body still simulated. An inactive `Entity3d` no longer
+  copies its body's pose onto its mesh, so a falling body leaves its mesh behind; to take something
+  out of play, remove it.
+
+`tick$` carries world time, not wall time: `delta` is scaled by the clock's time scale and clamped
+to `maxTickDelta` (250 ms by default), and nothing ticks while the world is paused.
+
+### Choosing a tick order
+
+<Api name="TickOrder" /> names the stops; any number works in between.
+
+| To | Tick at | Because |
+|---|---|---|
+| Read input and decide what to do | `INPUT_CONTROLLERS` (0) | Everything after sees this tick's decision |
+| Set a velocity or apply a force | below 200, such as `PHYSICS_SIMULATION - 5` | The step right after integrates it; after the step it would wait a frame |
+| Read where bodies ended up | `OBJECTS_BINDING` (400) or later | Poses are this frame's |
+| Move a camera after its target | `CONTROLLERS` (800) | After the bindings, so the camera doesn't trail a frame behind |
+| Act on the drawn frame | `POST_RENDERING` (1200) | After the renderers |
+
+An entity has one `tickOrder`. `Entity3d` needs `OBJECTS_BINDING` to copy the body's pose after the
+step, so logic that drives its body before the step goes into a second, controller entity. The
+engine does this itself: <Api name="PlayerCharacterController" /> drives a
+<Api name="CharacterController3dEntity" />, and <Api name="ObjectGrabController" /> drives a
+<Api name="Grabbable3dEntity" />. The class at the end of this page follows the same split.
+
+Write per-tick code in time, not in ticks, so the game plays the same at 30 and 144 frames per
+second: multiply rates by `delta / 1000`, and smooth towards a target with
+`1 - Math.exp(-rate * dt)` rather than a fixed fraction per tick. rxjs `throttleTime` and
+`debounceTime` on `tick$` measure wall-clock time, which keeps running while the world is paused;
+count world time from `delta` instead, or use a clock from `world.createClock()`.
+
+## Subscriptions that end on removal: onTick and whileSpawned
+
+`onSpawned` runs every time the entity is added. A subscription made there that outlives the next
+removal is still running when the entity is added again, and a second copy joins it: after two
+re-adds a spin runs three times as fast and a key acts three times. Two protected helpers end the
+subscription at the next removal:
+
+- <Api name="IEntity.onTick" label="onTick(handler)" /> runs `handler(elapsed, delta)` on every tick
+  until the entity is removed, and returns the `Subscription` for ending it earlier.
+- <Api name="IEntity.whileSpawned" label="whileSpawned(source)" /> returns any observable cut off at
+  the next removal: a key binding, another entity's event, a world observable.
+
+```ts
+import { Entity3d, Gg3dWorld, Pnt3, Qtrn } from '@gg-web-engine/core';
+
+// ---cut---
+class Spinner extends Entity3d {
+  static readonly entityTypeName: string = 'Spinner';
+  private speed = 1; // rad/s
+
+  onSpawned(world: Gg3dWorld) {
+    super.onSpawned(world); // first, then subscribe
+    // not this.tick$.subscribe(...): that one would survive the removal
+    this.onTick((_, delta) => {
+      const turn = Qtrn.fromAngle(Pnt3.Z, (this.speed * delta) / 1000);
+      this.rotation = Qtrn.mult(turn, this.rotation);
+    });
+    this.whileSpawned(world.keyboardInput.bind('KeyR')).subscribe(down => {
+      if (down) this.speed = -this.speed;
+    });
+  }
+}
+
+declare const world: Gg3dWorld;
+world.addEntity(new Spinner({ object3D: world.visualScene!.factory.createBox({ x: 1, y: 1, z: 1 }) }));
+```
+
+`Spinner` has a display object and no body, so setting `rotation` turns the mesh directly. On an
+entity with a dynamic body, steer the body with forces or velocities instead (see
+[Physics](/learn/building/physics/)).
+
+A subscription made in the constructor lasts as long as the entity and needs neither helper: that
+is how `Entity3d` binds its body to its mesh. Code outside the class watches the public
+`onSpawned$`, `onRemoved$` and `disposed$`.
+
+## Children and groups
+
+<Api name="IEntity.addChildren" label="parent.addChildren(a, b)" /> makes entities children of
+`parent`. A child is spawned when its parent is (at once, if the parent already is), removed and
+disposed with it, inactive whenever the parent is, and hidden whenever a renderable parent is
+(<Api name="IRenderableEntity.visible" label="visible" />). It is still a full entity: it ticks at
+its own `tickOrder`, holds its own name in the world, and appears in `world.children`, which lists
+every entity in the world, nested ones included. `removeChildren(entities, dispose?)` detaches them,
+and `getChildEntityByName(name)` searches a subtree.
+
+<Aside>
+Entity children don't share a transform: moving a parent `Entity3d` doesn't move its children. For
+parts that move together, nest display objects with `addChild` or give a sprite or particle system
+an `attachTo` target (see [Rendering](/learn/building/rendering/)). Entity children are about
+lifetime and grouping.
+</Aside>
+
+<Api name="GroupEntity" /> is an entity with no components, only children. Loading a level returns
+one (see [Levels](/learn/building/levels/)), and it groups anything you want to remove in one call:
+
+```ts
+import { Entity3d, Gg3dWorld, GroupEntity } from '@gg-web-engine/core';
+
+declare const world: Gg3dWorld;
+declare const enemies: Entity3d[];
+// ---cut---
+const wave = new GroupEntity();
+wave.name = 'Wave3';
+wave.addChildren(...enemies);
+world.addEntity(wave);
+// later: every enemy of the wave removed and disposed
+world.removeEntity(wave, true);
+```
+
+## Components
+
+A component (<Api name="IWorldComponent" />) is an adapter object - a display object, camera,
+renderer, rigid body, trigger, character controller or audio source - created by a scene's factory.
+An entity owns its components: `addComponents` sets each one's `entity` and adds it to the world
+while the entity is spawned, `removeComponents(list, dispose?)` gives them back, and disposing the
+entity disposes them. A component belongs to one entity at a time, and its `entity` field is how
+raycast hits, collisions and trigger events report the owning entity rather than a bare body. More
+in [Components and backends](/learn/concepts/components-and-backends/).
+
+## Names
+
+Every entity has a `name`, unique within its world. `addEntity` throws when a name in the added
+subtree is already taken (and adds nothing), and so does renaming a spawned entity to a taken name.
+
+An entity nobody names gets `ClassName_0`, `ClassName_1`, ... from its class's static
+<Api name="IEntity.entityTypeName" label="entityTypeName" />. **Every entity class declares it**:
+
+```ts
+import { Entity3d } from '@gg-web-engine/core';
+
+// ---cut---
+class Crate extends Entity3d {
+  static readonly entityTypeName: string = 'Crate';
+}
+```
+
+It is a plain string because a production bundler mangles `constructor.name`, which would make the
+names differ between your development and production builds. Keep the `: string` annotation:
+without it TypeScript infers the literal type `'Crate'`, and a subclass declaring its own tag fails
+to compile (TS2417). A subclass that declares none uses its parent's, and a class with none at all
+gets opaque names such as `e0x7` - what you'll see in the dev console's `entities` list when a tag
+is missing.
+
+Look entities up with <Api name="GgWorld.getEntityByName" label="world.getEntityByName(name)" />
+(an index over the whole world) or `entity.getChildEntityByName(name)` (one subtree); both throw
+when nothing has the name. For a service one world needs exactly once - a race director, a shared
+skid-mark mesh, a particle pool - <Api name="GgWorld.getOrAddEntity" label="world.getOrAddEntity" />
+returns the entity with that name, or creates and adds it:
+
+```ts
+import { GgWorld, IEntity, TickOrder } from '@gg-web-engine/core';
+
+// ---cut---
+class RaceDirector extends IEntity {
+  static readonly entityTypeName: string = 'RaceDirector';
+  readonly tickOrder = TickOrder.CONTROLLERS;
+
+  static of(world: GgWorld<any, any>): RaceDirector {
+    return world.getOrAddEntity('RaceDirector', () => new RaceDirector(), RaceDirector);
+  }
+}
+```
+
+Every car calls `RaceDirector.of(world)` and gets the same instance. Passing the class makes the
+call throw when an unrelated entity holds the name. Once the director is removed, the next call
+builds a new one.
+
+## Ticking without a class: createInlineTickController
+
+For glue code in an app's setup, <Api name="createInlineTickController" /> adds a bare entity at the
+tick order you choose and returns its `tick$`. Unsubscribing removes and disposes the entity:
+
+```ts
+import { createInlineTickController, Entity3d, Gg3dWorld, Pnt3, TickOrder } from '@gg-web-engine/core';
+
+declare const world: Gg3dWorld;
+declare const car: Entity3d;
+declare const marker: Entity3d;
+// ---cut---
+// after the physics step moved the car, keep the marker 2 m above it
+const follow = createInlineTickController(world, TickOrder.CONTROLLERS, 'MarkerFollow').subscribe(() => {
+  marker.position = Pnt3.add(car.position, Pnt3.scalarMult(Pnt3.Z, 2));
+});
+// later
+follow.unsubscribe();
+```
+
+{/* known-bug: createInlineTickController adds its entity on the call and the first unsubscription removes it for everyone. Rewrite this paragraph with the fix: https://trello.com/c/j5ioi2yU */}
+
+The entity is added when the function is called, not on subscription, and the first unsubscription
+removes it for every subscriber: subscribe exactly once.
+
+## Writing an entity class, end to end
+
+A hover pad that keeps a dynamic crate floating 2 m above the ground with a spring force, switched
+on and off with H. It follows the engine's own split: the crate stays an ordinary `Entity3d`, and
+the behavior is a controller entity that ticks before the physics step.
+
+```ts
+import { Entity3d, Gg3dWorld, IEntity, Pnt3, Point3, Point4, TickOrder } from '@gg-web-engine/core';
+
+// ---cut---
+export class Hover extends IEntity<Point3, Point4> {
+  static readonly entityTypeName: string = 'Hover';
+  // a force acts during the next physics step only: apply it right before that step
+  readonly tickOrder = TickOrder.PHYSICS_SIMULATION - 5;
+
+  enabled = true;
+
+  constructor(
+    readonly target: Entity3d,
+    readonly height = 2, // m above the ground (3D is Z-up)
+    readonly stiffness = 30, // how hard it pulls towards that height, 1/s²
+    readonly damping = 8, // how fast the bobbing dies out, 1/s
+  ) {
+    super();
+  }
+
+  onSpawned(world: Gg3dWorld) {
+    super.onSpawned(world);
+    this.whileSpawned(world.keyboardInput.bind('KeyH')).subscribe(down => {
+      if (down) this.enabled = !this.enabled;
+    });
+    this.onTick(() => this.push(world));
+  }
+
+  private push(world: Gg3dWorld) {
+    const body = this.target.objectBody;
+    if (!this.enabled || !body || !world.physicsWorld) return;
+    const spring = this.stiffness * (this.height - body.position.z) - this.damping * body.linearVelocity.z;
+    // cancel gravity, then add the spring (F = m * a, re-applied every tick)
+    const accel = spring - world.physicsWorld.gravity.z;
+    body.applyForce(Pnt3.scalarMult(Pnt3.Z, body.bodyOptions.mass * accel));
+  }
+}
+```
+
+And in the game:
+
+```ts
+import { Entity3d, Gg3dWorld, IEntity, Point3, Point4 } from '@gg-web-engine/core';
+
+declare const world: Gg3dWorld;
+declare class Hover extends IEntity<Point3, Point4> {
+  constructor(target: Entity3d);
+  readonly tickOrder: number;
+}
+// ---cut---
+const crate = world.addPrimitiveRigidBody(
+  { shape: { shape: 'BOX', dimensions: { x: 1, y: 1, z: 1 } }, body: { mass: 5 } },
+  { x: 0, y: 0, z: 0.5 },
+);
+crate.addChildren(new Hover(crate)); // spawned at once, removed and disposed with the crate
+```
+
+What each part is doing:
+
+- **`entityTypeName`** names an unnamed hover `Hover_0`, readable in the dev console.
+- **`tickOrder`** puts the push before the step that integrates it. As a child of the crate the
+  hover still ticks at 195, while the crate binds its mesh at 400 - after the step, as it should.
+- **The constructor** only stores what the entity needs. There is no world yet: an entity that
+  creates its own components takes the factories (or the world) as a constructor argument.
+- **`onSpawned`** calls `super` first, then subscribes through `whileSpawned` and `onTick`.
+  `world.removeEntity(crate)` followed by `world.addEntity(crate)` leaves exactly one key binding
+  and one push per tick.
+- **The force** is re-applied every tick, because a force lasts one `simulate()` call. The world's
+  gravity is read live, so changing it keeps the crate at its height.
+
+Anything the entity sets up that is neither a component nor a child - an element on the page, a
+clock from `world.createClock()`, a listener outside rxjs - is undone in the matching hook:
+`onRemoved` for what `onSpawned` set up (disposing removes first, so this covers disposal too), and
+`dispose` for what the constructor set up. Call `super` in both.
+
+```ts
+import { GgWorld, IEntity, TickOrder } from '@gg-web-engine/core';
+
+// ---cut---
+// shows the game time (it stops while the world is paused) in a corner of the page
+class ClockLabel extends IEntity {
+  static readonly entityTypeName: string = 'ClockLabel';
+  readonly tickOrder = TickOrder.POST_RENDERING;
+  private readonly label = document.createElement('div');
+
+  onSpawned(world: GgWorld<any, any>) {
+    super.onSpawned(world);
+    document.body.appendChild(this.label);
+    this.onTick(elapsed => (this.label.textContent = `${(elapsed / 1000).toFixed(1)} s`));
+  }
+
+  onRemoved() {
+    super.onRemoved();
+    this.label.remove();
+  }
+}
+```
+
+The same holds in 2D with `Entity2d`, `IEntity<Point2, number>` and `Gg2dWorld`. To load your class
+from a level file, register it with the level loader (see [Levels](/learn/building/levels/)).
+
+## Related API
+
+<ApiCards names={['IEntity', 'TickOrder', 'Entity3d', 'GroupEntity', 'GgWorld.addEntity', 'GgWorld.removeEntity', 'GgWorld.getOrAddEntity', 'createInlineTickController']} />

@@ -5,6 +5,7 @@ import { LoadingView } from './loading-view';
 import { Screen } from './screen';
 import { GamepadInput } from '../inputs/gamepad.input';
 
+/** Options of the `ScreenManager` constructor. */
 export type ScreenManagerOptions = {
   /**
    * The element screens are laid out in. By default the manager creates one covering the viewport
@@ -37,6 +38,10 @@ export type ScreenManagerOptions = {
   onEnterError?: (error: unknown, screen: Screen) => Screen | null | undefined | void;
 };
 
+/**
+ * Options of the `ScreenManager` operations that put screens on the stack: `push`, `replace` and
+ * `reset`.
+ */
 export type ScreenPushOptions = {
   /** Removes every screen currently in the stack: the pushed screen becomes the only one. */
   clearHistory?: boolean;

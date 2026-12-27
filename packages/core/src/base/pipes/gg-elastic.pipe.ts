@@ -1,5 +1,26 @@
 import { filter, map, Observable, OperatorFunction, scan, switchMap } from 'rxjs';
 
+/**
+ * RxJS operator that smooths a stream of target values over time: on every tick of `tick$` it
+ * emits a value moved towards the latest source value by `1 - exp(-delta / elasticity)` of the
+ * remaining gap, so the result is frame-rate independent. Once `equals` reports the target reached
+ * it emits the exact target and goes quiet until the source emits again. The first source value
+ * is also the starting value; nothing is emitted before a tick arrives.
+ * @param tick$ - Clock ticks as `[elapsed, delta]`, e.g. an entity's `tick$`
+ * @param elasticity - Time constant of the smoothing, in the unit of the tick delta (milliseconds
+ * for the engine's clocks); `0` follows the target at once
+ * @param mix - Returns the value `factor` (`0`..`1`) of the way from `a` to `b`
+ * @param equals - Whether two values are close enough to count as equal
+ *
+ * @example
+ * ```ts
+ * import { ggElastic, Pnt3, Point3 } from '@gg-web-engine/core';
+ *
+ * target$
+ *   .pipe(ggElastic<Point3>(entity.tick$, 150, Pnt3.lerp, (a, b) => Pnt3.dist(a, b) < 0.001))
+ *   .subscribe(p => (camera.position = p));
+ * ```
+ */
 export function ggElastic<T>(
   tick$: Observable<[number, number]>, // [elapsed, delta]
   elasticity: number, // Elasticity parameter

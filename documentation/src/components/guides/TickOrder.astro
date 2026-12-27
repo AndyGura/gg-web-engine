@@ -1,0 +1,131 @@
+---
+// The world's tick order as a track: every TickOrder stop with its doc, and the engine classes
+// whose default tickOrder is that stop. Generated from the TickOrder enum and every class's
+// `tickOrder` default, so a new stop or a class that moves shows up on the next build.
+import { api, findApi } from '../../lib/data';
+
+const tick = findApi('TickOrder');
+if (!tick) throw new Error('<TickOrder>: the TickOrder enum is gone from core');
+const stops = (tick.page.decls[0].members ?? [])
+  .filter(m => m.kind === 'enum-member')
+  .map(m => ({ name: m.name, value: Number((m.value ?? '').replace(/<[^>]+>/g, '')), brief: m.doc?.brief ?? '', href: `${tick.page.url}#${m.anchor}` }))
+  .sort((a, b) => a.value - b.value);
+const byStop = new Map<string, { name: string; url: string; pkg: string }[]>();
+for (const p of Object.values(api().pages)) {
+  const m = p.tickOrder?.match(/TickOrder\.(\w+)/);
+  if (!m) continue;
+  if (!byStop.has(m[1])) byStop.set(m[1], []);
+  byStop.get(m[1])!.push({ name: p.name, url: p.url, pkg: p.pkg });
+}
+---
+
+<figure class="gg-figure not-content">
+  <div class="gg-scroll-x">
+    <ol class="gg-ticktrack" style={`--n:${stops.length}`}>
+      {
+        stops.map(s => {
+          const classes = (byStop.get(s.name) ?? []).sort((a, b) => a.name.localeCompare(b.name));
+          return (
+            <li>
+              <span class="n">{s.value}</span>
+              <span class="pin" />
+              <a class="nm" href={s.href}>
+                {s.name}
+              </a>
+              {s.brief && <span class="ds" set:html={s.brief} />}
+              {classes.length > 0 && (
+                <span class="cls">
+                  {classes.slice(0, 4).map(c => (
+                    <a href={c.url} title={c.pkg}>
+                      {c.name}
+                    </a>
+                  ))}
+                  {classes.length > 4 && <span>+{classes.length - 4} more</span>}
+                </span>
+              )}
+            </li>
+          );
+        })
+      }
+    </ol>
+  </div>
+  <figcaption class="cap">
+    Every tick runs entities in ascending <code>tickOrder</code>. Generated from the <a href={tick.page.url}>TickOrder</a> enum and the default <code>tickOrder</code> of every engine class.
+  </figcaption>
+</figure>
+
+<style>
+  .gg-ticktrack {
+    display: grid;
+    grid-template-columns: repeat(var(--n), minmax(6.5rem, 1fr));
+    min-width: calc(var(--n) * 6.5rem);
+    list-style: none;
+    padding: 0.5rem 0 0;
+    margin: 0;
+    position: relative;
+  }
+  .gg-ticktrack::before {
+    content: '';
+    position: absolute;
+    left: 5%;
+    right: 5%;
+    top: 1.9rem;
+    height: 2px;
+    background: linear-gradient(90deg, var(--sl-color-accent), var(--gg-violet));
+    opacity: 0.55;
+  }
+  li {
+    text-align: center;
+    padding: 0 0.25rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+    margin: 0;
+  }
+  .n {
+    font-family: var(--sl-font-mono);
+    font-size: 0.68rem;
+    color: var(--gg-faint);
+  }
+  .pin {
+    width: 0.9rem;
+    height: 0.9rem;
+    border-radius: 50%;
+    background: var(--gg-surface);
+    border: 2px solid var(--sl-color-accent);
+    position: relative;
+    z-index: 1;
+    margin: 0.1rem 0 0.3rem;
+  }
+  .nm {
+    font-family: var(--sl-font-mono);
+    font-size: 0.66rem;
+    font-weight: 600;
+    word-break: break-word;
+    line-height: 1.35;
+    text-decoration: none;
+  }
+  .ds {
+    font-size: 0.7rem;
+    color: var(--gg-muted);
+    line-height: 1.35;
+  }
+  .ds :global(code) {
+    font-size: 0.66rem;
+  }
+  .cls {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    margin-top: 0.3rem;
+    font-size: 0.66rem;
+    font-family: var(--sl-font-mono);
+    color: var(--gg-faint);
+  }
+  .cls a {
+    text-decoration: none;
+    color: var(--gg-accent-ink);
+    word-break: break-word;
+  }
+</style>

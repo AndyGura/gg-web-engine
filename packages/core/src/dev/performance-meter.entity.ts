@@ -7,6 +7,13 @@ import { takeUntil } from 'rxjs';
  */
 export type PerformanceReportEntry = [string, number, number?];
 
+/**
+ * A frame time breakdown from a {@link PerformanceMeterEntity}, in milliseconds of wall-clock time.
+ * @property totalTime - The frame time: everything measured in a world tick (entity ticks and the
+ * physics step), averaged or at its peak depending on the report
+ * @property entries - One row per entity (or subtree, or "Rest (N)" for the smallest ones), sorted
+ * from the slowest; the physics step is the "Physics simulation" row
+ */
 export type PerformanceReport = { totalTime: number; entries: PerformanceReportEntry[] };
 
 type MeasuredKey = IEntity | 'PHYSICS_WORLD';
@@ -30,6 +37,17 @@ type MeterNode = {
 /** A report row being built; `node` is set for a row standing for a subtree in the hierarchy view. */
 type ReportRow = { label: string; value: number; depth: number; node?: MeterNode };
 
+/**
+ * Measures how long each entity's tick and the physics step take, over the last world ticks, and
+ * reports the breakdown: what the dev console's `performance` command and the debug panel's
+ * "Entities performance distribution" show. A development aid, not part of the engine's public API
+ * contract and not meant for production builds. Times are wall-clock milliseconds, taken with
+ * `performance.now()` around each entity's tick and around the physics step.
+ *
+ * Add it to a world to start measuring and remove it to stop. It ticks last in every world tick
+ * (its own tick is not measured), drops samples older than `maxSamples` ticks and rebuilds
+ * {@link avgReport} and {@link peakReport} after every tick.
+ */
 export class PerformanceMeterEntity extends IEntity {
   static readonly entityTypeName: string = 'PerformanceMeterEntity';
   readonly tickOrder: TickOrder | number = Number.MAX_SAFE_INTEGER;
@@ -43,11 +61,21 @@ export class PerformanceMeterEntity extends IEntity {
   private openSamples: Map<MeasuredKey, [number, number, number]> = new Map();
 
   private _avgReport: PerformanceReport = { totalTime: 0, entries: [] };
+  /**
+   * The average breakdown: each row's time summed over the kept samples and divided by
+   * `maxSamples`, so it reads low until that many ticks were measured. Empty before the first tick
+   * and after removal.
+   */
   public get avgReport(): PerformanceReport {
     return this._avgReport;
   }
 
   private _peakReport: PerformanceReport = { totalTime: 0, entries: [] };
+  /**
+   * The peak breakdown: each row's longest time in a single kept tick, and the longest whole tick as
+   * `totalTime` (the rows' peaks may come from different ticks). Empty before the first tick and
+   * after removal.
+   */
   public get peakReport(): PerformanceReport {
     return this._peakReport;
   }
@@ -78,6 +106,12 @@ export class PerformanceMeterEntity extends IEntity {
    */
   public paused = false;
 
+  /**
+   * @param maxSamples - How many of the latest world ticks the reports cover. Default 60
+   * @param maxRows - The most rows a report has; the smallest beyond it are merged into one
+   * "Rest (N)" row. Default 15
+   * @param hierarchy - Initial value of {@link hierarchy}. Default `false`
+   */
   constructor(
     private readonly maxSamples = 60,
     private readonly maxRows = 15,
@@ -87,6 +121,10 @@ export class PerformanceMeterEntity extends IEntity {
     this._hierarchy = hierarchy;
   }
 
+  /**
+   * Starts measuring the world's ticks from scratch. Called by `GgWorld.addEntity`; not meant to be
+   * called directly.
+   */
   onSpawned(world: GgWorld<unknown, unknown>) {
     super.onSpawned(world);
     this.sampleIndex = 0;
@@ -125,6 +163,10 @@ export class PerformanceMeterEntity extends IEntity {
     });
   }
 
+  /**
+   * Stops measuring and clears the samples and both reports. Called by `GgWorld.removeEntity`; not
+   * meant to be called directly.
+   */
   onRemoved() {
     super.onRemoved();
     this.collectedData = new Map<MeasuredKey, [number, number, number][]>();

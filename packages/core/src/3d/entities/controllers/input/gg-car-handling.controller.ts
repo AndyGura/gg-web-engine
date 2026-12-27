@@ -19,8 +19,11 @@ import {
 
 /** `CarGamepadBinding` plus the controls pressing the gear and handbrake keys */
 export type GgCarGamepadBinding = CarGamepadBinding & {
+  /** Presses the gear-up key (`gearUpDownKeys[0]`) */
   gearUp: GamepadControls;
+  /** Presses the gear-down key (`gearUpDownKeys[1]`) */
   gearDown: GamepadControls;
+  /** Presses `handbrakeKey` */
   handbrake: GamepadControls;
 };
 
@@ -32,7 +35,17 @@ export const DEFAULT_GG_CAR_GAMEPAD_BINDING: GgCarGamepadBinding = {
   handbrake: 'b0',
 };
 
+/**
+ * Settings of a `GgCarHandlingController`: those of its `CarHandlingController` (keymap, steering
+ * rate, opposite keys) plus the gear and handbrake keys and the reversing behavior. A copy is kept
+ * as the controller's `options`, which `setKeys`/`setGamepad` write to.
+ */
 export type GgCarHandlingControllerOptions = Omit<CarHandlingControllerOptions, 'gamepad'> & {
+  /**
+   * Key codes shifting one gear up and one gear down (`KeyboardEvent.code`, e.g. `'KeyA'`). With an
+   * automatic transmission, "up" only shifts out of reverse or neutral, and "down" from a forward
+   * gear above first goes straight to neutral. `setKeys` changes them while the game runs.
+   */
   gearUpDownKeys: [string, string];
   /**
    * Whether the throttle keys pick the driving direction by themselves. While `true`, holding
@@ -51,6 +64,10 @@ export type GgCarHandlingControllerOptions = Omit<CarHandlingControllerOptions, 
    * no effect without `autoReverse`.
    */
   neutralGear?: boolean;
+  /**
+   * Key code of the handbrake, held to pull it (`KeyboardEvent.code`, e.g. `'Space'`). `setKeys`
+   * changes it while the game runs.
+   */
   handbrakeKey: string;
   /**
    * The gamepad controls, bound on the world's `gamepadInput`: steering and pedals go to the
@@ -105,7 +122,17 @@ export class GgCarHandlingController extends IEntity implements IRebindableContr
    * `setKeys`/`setGamepad`, which pass them on, never through the child's own
    */
   public readonly carHandlingInput: CarHandlingController;
+  /**
+   * Whether the gear keys shift. Default `true`; `false` turns them off (`autoReverse` still
+   * shifts between first gear and reverse, and the automatic transmission keeps shifting).
+   */
   public switchingGearsEnabled: boolean = true;
+  /**
+   * The settings in use: a copy of the constructor's options, with `gamepad` filled in
+   * (`DEFAULT_GG_CAR_GAMEPAD_BINDING` when it was left out). `setKeys`/`setGamepad` write to it;
+   * change keys and controls through them, not by writing here. `autoReverse` and `neutralGear`
+   * are read on every tick.
+   */
   public readonly options: GgCarHandlingControllerOptions;
 
   private readonly bindings: ControllerBindings<GgCarHandlingControllerOptions, GgCarGamepadBinding>;
@@ -155,6 +182,14 @@ export class GgCarHandlingController extends IEntity implements IRebindableContr
     return binding && { steer: binding.steer, throttle: binding.throttle, brake: binding.brake };
   }
 
+  /**
+   * @param keyboard - The keyboard the keys are read from, normally the world's `keyboardInput`.
+   * Gamepad buttons and on-screen buttons press keys on it.
+   * @param car - The car driven, read on every tick: set it to another car, or to `null` to drive
+   * nothing, at any time
+   * @param options - Default: the arrow keys, `maxSteerDeltaPerSecond` 12, A/Z to shift up/down,
+   * Space for the handbrake, `autoReverse` on and the default gamepad binding
+   */
   constructor(
     public readonly keyboard: KeyboardInput,
     public car: GgCarEntity | null,
@@ -182,6 +217,12 @@ export class GgCarHandlingController extends IEntity implements IRebindableContr
     this.bindings = new ControllerBindings(this.options, DEFAULT_GG_CAR_GAMEPAD_BINDING, this._onRemoved$);
   }
 
+  /**
+   * Binds the gear and handbrake keys (and, when the world has a `gamepadInput`, their gamepad
+   * controls) and starts driving `car` from `carHandlingInput`'s output on every tick: steering,
+   * throttle and brake, with `autoReverse` choosing the direction. All of it ends when the
+   * controller is removed.
+   */
   async onSpawned(world: GgWorld<any, any>): Promise<void> {
     super.onSpawned(world);
     const gamepadInput = world.gamepadInput;

@@ -137,6 +137,10 @@ export class ObjectGrabController<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWor
   // is what actually gets integrated this frame - see `Grabbable3dEntity.updateHold`'s doc.
   public readonly tickOrder = TickOrder.PHYSICS_SIMULATION - 5;
 
+  /**
+   * The settings in use: the constructor's options over the defaults, read as they are used.
+   * `setKeys`/`setGamepad` write to it; change the key and the gamepad controls through them.
+   */
   public readonly options: ObjectGrabControllerOptions;
 
   private readonly bindings: ControllerBindings<ObjectGrabControllerOptions, ObjectGrabGamepadBinding>;
@@ -204,6 +208,16 @@ export class ObjectGrabController<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWor
     }
   }
 
+  /**
+   * @param keyboard - The keyboard `grabKey` is read from - the one the paired character or camera
+   * controller uses. Gamepad buttons and on-screen buttons press keys on it.
+   * @param mouseInput - The mouse input whose left/right button presses throw and drop - the paired
+   * controller's `mouseInput`, not a second one
+   * @param camera - The renderer whose camera aims the grab ray and carries the held object
+   * @param holder - The character whose capsule the held object is excluded from and kept clear of,
+   * or `null` without one
+   * @param options - Overrides of the defaults
+   */
   constructor(
     public readonly keyboard: KeyboardInput,
     protected readonly mouseInput: MouseInput,
@@ -219,6 +233,11 @@ export class ObjectGrabController<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWor
     this.bindings = new ControllerBindings(this.options, DEFAULT_OBJECT_GRAB_GAMEPAD_BINDING, this._onRemoved$);
   }
 
+  /**
+   * Binds `grabKey`, the mouse buttons (not on a touch device) and (when the world has a
+   * `gamepadInput`) the gamepad, and starts driving the held object's hold spring on every tick
+   * while `active`. All of it ends when the controller is removed.
+   */
   onSpawned(world: Gg3dWorld<TypeDoc>): void {
     super.onSpawned(world);
 
@@ -287,6 +306,7 @@ export class ObjectGrabController<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWor
       });
   }
 
+  /** Drops whatever is held, then leaves the world. */
   onRemoved(): void {
     this.dropHeld();
     super.onRemoved();

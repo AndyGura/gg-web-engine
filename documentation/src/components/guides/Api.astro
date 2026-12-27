@@ -1,0 +1,22 @@
+---
+// A link to an API page from a guide: <Api name="IEntity" />, <Api name="IEntity.onTick" />, or
+// <Api name="three:ThreeSceneComponent" /> to pick a package. Fails the build when the symbol
+// doesn't exist, so a guide can't keep linking to something that was renamed or removed.
+import { findApi } from '../../lib/data';
+
+interface Props {
+  name: string;
+  /** Text to show instead of the name. */
+  label?: string;
+  /** Show the name as plain text instead of code. */
+  plain?: boolean;
+}
+const { name, label, plain = false } = Astro.props;
+const found = findApi(name);
+if (!found) {
+  throw new Error(`<Api name="${name}"> in ${Astro.url.pathname}: no such symbol in the API. Was it renamed or removed?`);
+}
+const text = label ?? name.replace(/^[\w-]+:/, '');
+---
+
+<a class="gg-api-link" href={found.href} title={found.member?.doc?.brief?.replace(/<[^>]+>/g, '') || found.page.brief.replace(/<[^>]+>/g, '') || undefined}>{plain ? text : <code>{text}</code>}</a>

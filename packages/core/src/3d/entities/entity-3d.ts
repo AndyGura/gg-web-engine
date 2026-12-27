@@ -24,6 +24,30 @@ import { Gg3dWorldTypeDocPPatch, Gg3dWorldTypeDocRepo, PhysicsTypeDocRepo3D } fr
 import { Frame3d } from '../models/frame-3d';
 import { IFrameSwitchable, switchBodyFrame, switchPoseFrame } from '../interfaces/i-frame-switchable';
 
+/**
+ * The basic 3D object: a display object (`object3D`), a rigid body (`objectBody`), or both. With a
+ * body, the body drives the pose: on every tick, at `TickOrder.OBJECTS_BINDING` (after the physics
+ * step), its position and rotation are copied onto the display object and this entity. Without a
+ * body, the pose is the display object's. Setting `position`/`rotation` moves both. Created by
+ * `Gg3dWorld.addPrimitiveRigidBody`, the `"Primitive"` level class and the model loaders, or by
+ * hand.
+ * @template TypeDoc - The world type document repository (parametrize it the same way the app's
+ * world type is, so `object3D` and `objectBody` come back as the adapter-specific types)
+ *
+ * @example
+ * ```ts
+ * const size = { x: 1, y: 1, z: 1 };
+ * const crate = new Entity3d({
+ *   object3D: world.visualScene.factory.createBox(size),
+ *   objectBody: world.physicsWorld.factory.createRigidBody({
+ *     shape: { shape: 'BOX', dimensions: size },
+ *     body: { mass: 10 },
+ *   }),
+ * });
+ * crate.position = { x: 0, y: 0, z: 5 }; // 3D is Z-up: 5 m above the ground
+ * world.addEntity(crate);
+ * ```
+ */
 export class Entity3d<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTypeDocRepo>
   extends IRenderable3dEntity<TypeDoc>
   implements IPositionable3d, INetworkSyncable<RigidBodyNetState<Point3, Point4>>, IFrameSwitchable
@@ -108,9 +132,22 @@ export class Entity3d<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTypeDocRep
     this._rotation = value;
   }
 
+  /**
+   * The display object drawn for this entity, or `null` for an entity without one (a body only).
+   * Owned by the entity: it joins and leaves the visual scene with it and is disposed with it.
+   */
   public readonly object3D: TypeDoc['vTypeDoc']['displayObject'] | null = null;
+  /**
+   * The rigid body simulating this entity, or `null` for an entity without one (display only).
+   * Owned by the entity: it joins and leaves the physics world with it and is disposed with it.
+   */
   public readonly objectBody: TypeDoc['pTypeDoc']['rigidBody'] | null = null;
 
+  /**
+   * Shows or hides `object3D` according to `worldVisible` (this entity's and its ancestors'
+   * `visible`), then does the same for the children. Called when `visible` changes and when the
+   * entity is added to or removed from a parent.
+   */
   public updateVisibility(): void {
     if (this.object3D) {
       this.object3D.visible = this.worldVisible;

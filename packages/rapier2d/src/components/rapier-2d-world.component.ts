@@ -79,6 +79,7 @@ export class Rapier2dWorldComponent implements IPhysicsWorld2dComponent<Rapier2d
   readonly mainCollisionGroup: CollisionGroup = 0;
 
   protected _nativeWorld: World | null = null;
+  /** The underlying Rapier `World`. Throws until `init()` has resolved. */
   public get nativeWorld(): World {
     if (!this._nativeWorld) {
       throw notInitializedError(
@@ -92,6 +93,12 @@ export class Rapier2dWorldComponent implements IPhysicsWorld2dComponent<Rapier2d
   }
 
   private _eventQueue: EventQueue | null = null;
+  /**
+   * The world's one Rapier `EventQueue` (created with `autoDrain`), which every step writes
+   * collision and sensor events to. `simulate()` drains it after each step and routes the events to
+   * the bodies and triggers; don't drain it elsewhere, or they miss those events. Throws until
+   * `init()` has resolved.
+   */
   public get eventQueue(): EventQueue {
     if (!this._eventQueue) {
       throw notInitializedError(
@@ -104,6 +111,11 @@ export class Rapier2dWorldComponent implements IPhysicsWorld2dComponent<Rapier2d
     return this._eventQueue;
   }
 
+  /**
+   * Every rigid body, trigger and character controller in the world by its native `RigidBody`
+   * handle (not a collider handle), for turning what Rapier reports back into components. Kept by
+   * the components' `addToWorld`/`removeFromWorld`.
+   */
   public readonly handleIdEntityMap: Map<number, Rapier2dWorldChild> = new Map();
 
   constructor() {

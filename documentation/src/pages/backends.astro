@@ -1,0 +1,157 @@
+---
+// Which backend implements what, how big each is, and where physics backends behave differently.
+// The matrices come from the API model (which adapter class implements which core contract), the
+// sizes and the differences from the README, so none of it is maintained here.
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { Aside } from '@astrojs/starlight/components';
+import BundleSizeChart from '../components/charts/BundleSizeChart.astro';
+import StackPicker from '../components/StackPicker.astro';
+import { api, backends, url } from '../lib/data';
+import { REPO_URL } from '../../scripts/lib/config.mjs';
+
+const b = backends();
+const pkgs = Object.fromEntries(api().packages.map(p => [p.name, p]));
+const head = (name: string) => `${name}${pkgs[name]?.libraryVersion ? ` · ${pkgs[name].library} ${pkgs[name].libraryVersion}` : pkgs[name]?.library ? ` · ${pkgs[name].library}` : ''}`;
+const headings = [
+  { depth: 2, slug: 'choose', text: 'Choosing a stack' },
+  ...b.matrices.filter((m: any) => m.rows.length).map((m: any) => ({ depth: 2, slug: m.id, text: m.title })),
+  { depth: 2, slug: 'sizes', text: 'Download size' },
+  ...(b.differences ? [{ depth: 2, slug: 'differences', text: 'Behavior differences' }] : []),
+];
+---
+
+<StarlightPage
+  frontmatter={{
+    title: 'Backends',
+    description: 'Which rendering and physics backends implement which engine contracts, how much each adds to a download, and where the physics backends behave differently.',
+    editUrl: false,
+    lastUpdated: false,
+  }}
+  headings={headings}
+>
+  <p class="gg-lead">
+    The core defines what a renderer and a physics engine must do; one package per library does it. Pick one renderer and one physics engine of the same
+    dimension. Switching physics backends is a one-line change, and each one keeps its own simulation behavior.
+  </p>
+
+  <h2 id="choose">Choosing a stack</h2>
+  <StackPicker />
+  <ul>
+    <li><b>Rapier</b> (2D and 3D): its own kinematic character controller and vehicle controller, and continuous collision that sweeps the body's real shape. Its WebAssembly is inlined into the package.</li>
+    <li><b>Ammo.js</b> (3D): Bullet compiled to JavaScript with Emscripten (the ammo.js build), shipped inside the package. The adapter sweeps the character capsule itself, with its own step-up and slope logic.</li>
+    <li><b>Matter.js</b> (2D): plain JavaScript and the smallest download; no continuous collision detection and no kinematic bodies.</li>
+  </ul>
+
+  {
+    b.matrices
+      .filter((m: any) => m.rows.length)
+      .map((m: any) => (
+        <>
+          <h2 id={m.id}>{m.title}</h2>
+          <p>Each row is a core contract; a cell names the class that implements it in that package. Derived from the TypeScript sources at build time.</p>
+          <div class="gg-mwrap not-content">
+            <table class="gg-matrix">
+              <thead>
+                <tr>
+                  <th>Capability</th>
+                  {m.packages.map((p: string) => (
+                    <th>
+                      <a href={url(`/api/${p}/`)}>{head(p)}</a>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {m.rows.map((r: any) => (
+                  <tr>
+                    <td class="cap">
+                      <b>{r.label}</b>
+                      <a href={r.contract.url}>{r.contract.name}</a>
+                    </td>
+                    {m.packages.map((p: string) =>
+                      r.cells[p] ? (
+                        <td>
+                          <a class="gg-yes" href={r.cells[p].url}>
+                            {r.cells[p].name}
+                          </a>
+                        </td>
+                      ) : (
+                        <td>
+                          <span class="gg-na">not implemented</span>
+                        </td>
+                      ),
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      ))
+  }
+
+  <h2 id="sizes">Download size</h2>
+  <BundleSizeChart />
+  {
+    b.bundles.templates.length > 0 && (
+      <>
+        <p>
+          The <a href={`${REPO_URL}/tree/main/templates`}>starter templates</a>, bundled as complete apps (engine, libraries and game code):
+        </p>
+        <table class="gg-plain not-content">
+          <thead>
+            <tr>
+              <th>Template</th>
+              <th>Stack</th>
+              <th class="num">Whole app (gzip)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {b.bundles.templates.map((t: any) => (
+              <tr>
+                <td>
+                  <code>{t.name}</code>
+                </td>
+                <td>{t.stack}</td>
+                <td class="num">{t.size >= 1000 ? `${(t.size / 1000).toFixed(2)} MB` : `${t.size} kB`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </>
+    )
+  }
+
+  {
+    b.differences && (
+      <>
+        <h2 id="differences">Behavior differences</h2>
+        <Fragment set:html={b.differences.intro} />
+        {b.differences.groups.map((g: any) => (
+          <>
+            <h3>{g.title}</h3>
+            <div class="gg-mwrap not-content">
+              <table class="gg-matrix">
+                <tbody>
+                  {g.items.map((i: any) => (
+                    <tr>
+                      <td class="cap" style="width:12rem">
+                        <b>{i.topic}</b>
+                      </td>
+                      <td>
+                        <Fragment set:html={i.html} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ))}
+        <Aside type="note">
+          This list is the README's FAQ entry "Do all physics backends behave the same?", rendered here at build time. Edit it there.
+        </Aside>
+      </>
+    )
+  }
+</StarlightPage>

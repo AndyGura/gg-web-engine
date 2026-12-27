@@ -26,6 +26,7 @@ export class ThreeSpriteBatchComponent
   extends ThreeSpriteInstancesComponent
   implements ISpriteBatch3dComponent<ThreeVisualTypeDocRepo>
 {
+  /** The batch's sprite `ShaderMaterial`, built by `createThreeSpriteMaterial` with depth bias on. */
   declare public readonly nativeMaterial: ShaderMaterial;
   public readonly sprites: SpriteBatchBuffers;
   public onBeforeDraw: SpriteBatchDrawHook | null = null;

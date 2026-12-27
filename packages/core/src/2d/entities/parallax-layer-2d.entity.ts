@@ -16,6 +16,10 @@ export class ParallaxLayer2dEntity<VTypeDoc extends VisualTypeDocRepo2D = Visual
   static readonly entityTypeName: string = 'ParallaxLayer2dEntity';
   public readonly tickOrder = TickOrder.OBJECTS_BINDING;
 
+  /**
+   * @param layer - The wrapped parallax layer component, from
+   * `visualScene.factory.createParallaxLayer`: added to the world and disposed with this entity
+   */
   constructor(public readonly layer: VTypeDoc['parallaxLayer']) {
     super();
     this.addComponents(this.layer);

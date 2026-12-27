@@ -79,8 +79,9 @@ and its replicas are never corrected), deadzone → nothing (and an awake replic
 is put to sleep), `snap`/beyond `snapDistance` → write outright, else dynamic = steer velocity toward
 `targetLv + error·velocityGain` at `positionGain`/s (a *P-controller on velocity*: adding the bias
 to the previous tick's velocity accumulates and overshoots badly), sleeping target = glide with zero
-velocity, kinematic = transform lerp only, static = never. `MoverCorrection` never teleports: the
-error becomes `externalDisplacement`, consumed by the next `move()`. It coasts through a stalled
+velocity, kinematic = transform lerp only, static = never. Below `snapDistance`, `MoverCorrection`
+doesn't write the position: the error becomes `externalDisplacement`, consumed by the next `move()`
+(above `snapDistance`, or with `ctx.snap`, it snaps). It coasts through a stalled
 stream the same way, and extrapolates by `v` (the owner's actual last-tick velocity) - `fallVelocity + airHorizontalVelocity` alone omit grounded
 walking, so extrapolating by them makes every replica pull back toward a stale position.
 

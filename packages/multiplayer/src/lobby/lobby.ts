@@ -80,6 +80,10 @@ export class Lobby<D = unknown, S = unknown, M = unknown> {
   /**
    * Made by {@link RoomDirectory}; construct one directly only over a membership the backend already
    * admitted.
+   * @param roomId - id of the room the local peer is a member of; hand it to the transport's
+   * signaling to share a world with the other members
+   * @param localPeerId - the local member's peer id in this room ({@link RoomDirectory} generates a
+   * fresh one for every join); use it as the transport's `localPeerId`
    * @param onClose called once when the lobby closes
    */
   constructor(
@@ -125,6 +129,7 @@ export class Lobby<D = unknown, S = unknown, M = unknown> {
     return this.derive(s => this.sortedMembers(s));
   }
 
+  /** The members right now, senior (host) first; empty until the first snapshot. */
   get members(): ReadonlyArray<LobbyMember<D>> {
     return this.sortedMembers(this.snapshot$.getValue());
   }
@@ -134,6 +139,7 @@ export class Lobby<D = unknown, S = unknown, M = unknown> {
     return this.derive(s => this.sortedMembers(s)[0]?.peerId ?? null);
   }
 
+  /** Peer id of the host (the senior member) right now, `null` while the room has no members. */
   get host(): string | null {
     return this.members[0]?.peerId ?? null;
   }
@@ -146,6 +152,10 @@ export class Lobby<D = unknown, S = unknown, M = unknown> {
     );
   }
 
+  /**
+   * Whether the local peer is host right now. `false` while the backend is unreachable and after
+   * the lobby closed, even if the local member is the senior one.
+   */
   get isHost(): boolean {
     return this.closedReason === null && this.connectedSubject$.getValue() && this.host === this.localPeerId;
   }
@@ -155,6 +165,7 @@ export class Lobby<D = unknown, S = unknown, M = unknown> {
     return this.derive(s => (s?.state?.value ?? null) as S | null);
   }
 
+  /** The host's shared state right now, `null` until the host writes one. */
   get state(): S | null {
     return (this.snapshot$.getValue()?.state?.value ?? null) as S | null;
   }
@@ -164,6 +175,7 @@ export class Lobby<D = unknown, S = unknown, M = unknown> {
     return this.derive(s => s?.match ?? null);
   }
 
+  /** The match in progress right now, `null` while the room is a lobby. */
   get match(): LobbyMatch | null {
     return this.snapshot$.getValue()?.match ?? null;
   }
@@ -258,6 +270,7 @@ export class Lobby<D = unknown, S = unknown, M = unknown> {
     return this.readinessOf(this.snapshot$.getValue(), round);
   }
 
+  /** Emits {@link readiness} for `round` whenever it changes, starting with the current value. */
   ready$(round: string): Observable<LobbyReadiness> {
     return this.derive(s => this.readinessOf(s, round));
   }
@@ -314,6 +327,7 @@ export class Lobby<D = unknown, S = unknown, M = unknown> {
     return this.derive(s => this.resultsOf<R>(s, round));
   }
 
+  /** The results of `round` right now, by subject; subjects without a result are absent. */
   results<R = unknown>(round: string): Readonly<Record<string, R>> {
     return this.resultsOf<R>(this.snapshot$.getValue(), round);
   }

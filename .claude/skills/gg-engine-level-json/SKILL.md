@@ -416,10 +416,11 @@ applicable, or a child an entity class adds to itself (a `"Player"`'s
 reconstruct it from; `serializeEntity` logs a warning and returns `undefined` rather than guessing.
 
 `world.loader.serializeLevel(level)` is the level-wide counterpart: it walks `level.children` and
-serializes each one that either a live/self-serializer recognizes or has a spawn record, into a
-`LevelJson`'s `entities` array - silently skipping a child that's neither (e.g. a blueprint event
-binding `loadLevel` itself parents under the level - see "Blueprints" below) rather than warning
-about it, since that kind of internal child is expected there. `serializeLevel` only reconstructs
+serializes each one that has a spawn record (i.e. `loadLevel`/`createEntity` built it) into a
+`LevelJson`'s `entities` array - silently skipping every other child (a blueprint event binding
+`loadLevel` itself parents under the level - see "Blueprints" below - but also an entity the app
+added to the group by hand, even one a live serializer would recognize) rather than warning about
+it. `serializeLevel` only reconstructs
 `entities` - each one carries its own `events` bindings, but the level's top-level `blueprints` map
 isn't rebuilt (a live binding doesn't expose the `BlueprintJson` it was built from); keep the original
 `blueprints` alongside if those bindings reference named graphs.
@@ -776,9 +777,9 @@ plus every gameplay field `CharacterController3dEntity` itself takes (`walkSpeed
 `gravity`, `airControlFactor`) and the underlying mover's tuning (`offset`, `maxStepHeight`,
 `minStepWidth`, `maxSlopeClimbAngleRad`, `snapToGroundDistance`, `up`, `ownCollisionGroups`,
 `interactWithCollisionGroups`, `pushMass`) - see that class's own doc for defaults. `pushMass`
-(default 80) only sizes how hard the character shoves a dynamic body it walks into - not every
-backend implements pushing (`packages/ammo` and `packages/rapier3d` do; the 2D adapters don't), so on
-one that doesn't it's accepted but has no effect. Leave `gravity` out entirely to have the character follow `physicsWorld.gravity`
+(default 80) only sizes how hard the character shoves a dynamic body it walks into; every physics
+adapter (`ammo`, `rapier3d`, `rapier2d`, `matter`) pushes with the same `pushMass` formula, and
+the 2D `"Player"` takes the same setting. Leave `gravity` out entirely to have the character follow `physicsWorld.gravity`
 live (including a runtime change via the `gravity` dev-console command); only set it to give this
 character a gravity scale different from the rest of the world. `display` (optional,
 `DisplayObject3dOpts`) builds a matching capsule mesh via `visualScene.factory.createCapsule`; omit
@@ -1304,7 +1305,9 @@ value)`, and call `this.emit(outputName, value?)` from inside `trigger` to fire 
 (observable via `node.output(outputName)`, which is what a `BlueprintLinkJson` subscribes to):
 
 ```typescript
-class LogNode extends BlueprintNode {
+// generic like the built-in nodes: a non-generic subclass doesn't type-check against a typed
+// world's loader (e.g. ThreeGgWorld)
+class LogNode<D, R, T extends GgWorldTypeDocRepo<D, R>> extends BlueprintNode<D, R, T> {
   public readonly inputs = [{ name: 'in', kind: 'data' as const }];
   public readonly outputs = [{ name: 'out', kind: 'exec' as const }];
 

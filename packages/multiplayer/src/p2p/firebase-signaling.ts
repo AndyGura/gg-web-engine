@@ -45,6 +45,7 @@ export interface FirebaseConnectionOptions {
   appCheckSiteKey?: string;
 }
 
+/** Options of {@link FirebaseSignaling}: how to reach the Firebase project, and where its rooms live. */
 export interface FirebaseSignalingOptions extends FirebaseConnectionOptions {
   /** database path all rooms live under. Default `'gg-rooms'`. */
   rootPath?: string;

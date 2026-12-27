@@ -24,9 +24,21 @@ function migrateLegacyBodyType(d: GgRigidBody, formatVersion: number | undefined
   }
 }
 
+/**
+ * The loader of a 3D physics world (`physicsWorld.loader`): builds the rigid bodies a GG `.meta`
+ * file declares. Each adapter subclasses it; apps load through `world.loader.loadGgGlb`, which
+ * calls it.
+ */
 export abstract class IPhysicsBody3dComponentLoader<PTypeDoc extends PhysicsTypeDocRepo3D = PhysicsTypeDocRepo3D> {
   protected constructor(protected readonly world: IPhysicsWorld3dComponent) {}
 
+  /**
+   * Creates one rigid body per `meta.rigidBodies` entry, with that entry's shape, body options,
+   * pose and `name`, through the world's factory. A `.meta` older than format 2 has its
+   * `body.dynamic` flag turned into `bodyType` first. The bodies are not added to any world.
+   * @param glbFile - The `.glb` file's contents; unused by the base implementation
+   * @param meta - The parsed `.meta` file
+   */
   async loadFromGgGlb(glbFile: ArrayBuffer, meta: GgMeta): Promise<PTypeDoc['rigidBody'][]> {
     return (meta?.rigidBodies || []).map(d => {
       migrateLegacyBodyType(d, meta.formatVersion);
@@ -71,7 +83,19 @@ export interface LoadModelOptions extends LoadGlbOptions {
   unique?: UniqueResources3d;
 }
 
+/**
+ * The loader of a 3D visual scene (`visualScene.loader`): turns already-fetched model and image
+ * files into the adapter's display objects and textures. Apps load through `world.loader`
+ * (`Gg3dLoader`), which fetches the files, caches the results and reports progress, and calls
+ * this.
+ */
 export interface IDisplayObject3dComponentLoader<VTypeDoc extends VisualTypeDocRepo3D = VisualTypeDocRepo3D> {
+  /**
+   * Parses the `.glb` half of a GG `.glb`/`.meta` pair into one display object holding the whole
+   * model (`null` produces no entities at all). When the `.meta` declares several rigid bodies,
+   * `Gg3dLoader.loadGgGlb` splits the object, taking out each body's part by the body's name
+   * (`popChild`); what is left becomes an entity without a body.
+   */
   loadFromGgGlb(glbFile: ArrayBuffer, meta: GgMeta): Promise<VTypeDoc['displayObject'] | null>;
 
   /**

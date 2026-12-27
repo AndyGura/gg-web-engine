@@ -18,7 +18,9 @@ export type BlueprintPinKind = 'exec' | 'data';
  * {@link BlueprintNode.trigger}) or an output (fired via {@link BlueprintNode.output}).
  */
 export interface BlueprintPinDefinition {
+  /** Pin name, unique among the node's inputs (or outputs) - what a `BlueprintPinRef.pin` names. */
   name: string;
+  /** Whether the pin carries an execution pulse or a data value - see {@link BlueprintPinKind}. */
   kind: BlueprintPinKind;
 }
 

@@ -1,0 +1,109 @@
+---
+// Where a class or interface sits: what it extends (all the way up), what it implements, and
+// everything that extends or implements it, grouped by package so the backends that implement a
+// core contract stand out.
+import { api, type ApiPage, type PageRef } from '../../lib/data';
+
+interface Props {
+  page: ApiPage;
+}
+const { page } = Astro.props;
+const all = api();
+const byUrl = new Map(Object.values(all.pages).map(p => [p.url, p]));
+const decl = page.decls.find(d => d.kind === 'class' || d.kind === 'interface')!;
+
+// ancestors through the first `extends` of each level
+const chain: { html: string; page?: PageRef }[] = [];
+let cur: ApiPage | undefined = page;
+const seen = new Set<string>();
+while (cur && !seen.has(cur.key)) {
+  seen.add(cur.key);
+  const d = cur.decls.find(x => x.kind === 'class' || x.kind === 'interface');
+  const up = d?.extends?.[0];
+  if (!up) break;
+  chain.unshift(up);
+  cur = up.page ? byUrl.get(up.page.url) : undefined;
+}
+
+// descendants, depth-first, as a flat list with depth for indentation
+type Node = { ref: PageRef; depth: number; via: 'extends' | 'implements' };
+const nodes: Node[] = [];
+const visited = new Set<string>([page.url]);
+const walk = (p: ApiPage, depth: number) => {
+  const d = p.decls.find(x => x.kind === 'class' || x.kind === 'interface');
+  if (!d || depth > 6) return;
+  const kids: [PageRef, Node['via']][] = [
+    ...(d.extendedBy ?? []).map(r => [r, 'extends'] as [PageRef, Node['via']]),
+    ...(d.implementedBy ?? []).map(r => [r, 'implements'] as [PageRef, Node['via']]),
+  ];
+  kids.sort((a, b) => (a[0].pkg === 'core' ? 0 : 1) - (b[0].pkg === 'core' ? 0 : 1) || a[0].name.localeCompare(b[0].name));
+  for (const [ref, via] of kids) {
+    if (visited.has(ref.url)) continue;
+    visited.add(ref.url);
+    nodes.push({ ref, depth, via });
+    const child = byUrl.get(ref.url);
+    if (child) walk(child, depth + 1);
+  }
+};
+walk(page, 0);
+const backends = nodes.filter(n => n.ref.pkg !== page.pkg);
+const big = nodes.length > 24;
+const implemented = decl.implements ?? [];
+---
+
+<div class="gg-hier not-content">
+  <ol class="gg-chain">
+    {
+      chain.map(c => (
+        <li>
+          <code set:html={c.html} />
+        </li>
+      ))
+    }
+    <li class="self">
+      <code>{page.name}</code>
+    </li>
+  </ol>
+  {
+    implemented.length > 0 && (
+      <p class="gg-impl">
+        <span class="gg-block-label">Implements</span>
+        {implemented.map(i => (
+          <code class="gg-chip" set:html={i.html} />
+        ))}
+      </p>
+    )
+  }
+  {
+    backends.length > 0 && (
+      <div class="gg-backends">
+        <span class="gg-block-label">{decl.kind === 'interface' ? 'Implemented' : 'Extended'} in other packages</span>
+        <div class="gg-chips">
+          {backends.map(n => (
+            <a class="gg-chip" href={n.ref.url}>
+              <span class="pk">{n.ref.pkg} ·</span> {n.ref.name}
+            </a>
+          ))}
+        </div>
+      </div>
+    )
+  }
+  {
+    nodes.length > 0 && (
+      <details class="gg-tree" open={!big}>
+        <summary>
+          {nodes.length} {nodes.length === 1 ? 'type extends or implements' : 'types extend or implement'} <code>{page.name}</code>
+        </summary>
+        <ul>
+          {nodes.map(n => (
+            <li style={`--depth:${n.depth}`}>
+              <a href={n.ref.url}>{n.ref.name}</a>
+              {n.ref.pkg !== page.pkg && <span class="pk">{n.ref.pkg}</span>}
+              {n.via === 'implements' && <span class="via">implements</span>}
+            </li>
+          ))}
+        </ul>
+      </details>
+    )
+  }
+</div>

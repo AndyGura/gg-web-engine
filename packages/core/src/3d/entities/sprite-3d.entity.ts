@@ -88,6 +88,14 @@ export class Sprite3dEntity<VTypeDoc extends VisualTypeDocRepo3D = VisualTypeDoc
     this.sprite.rotation = value;
   }
 
+  /**
+   * Wraps `sprite` in an entity, starting from the sprite's current position and rotation, or
+   * following `placement.attachTo`.
+   * @param sprite - The sprite component this entity owns, from `visualScene.factory.createSprite`;
+   * added as the entity's component, so it joins and leaves the scene with the entity and is
+   * disposed with it. Its look (texture, size, color, region) is changed on it directly.
+   * @param placement - What to follow and at which offset; by default nothing
+   */
   constructor(
     public readonly sprite: VTypeDoc['sprite'],
     placement: Sprite3dPlacement = {},
@@ -139,6 +147,10 @@ export class Sprite3dEntity<VTypeDoc extends VisualTypeDocRepo3D = VisualTypeDoc
     this._rotation = delta.toGlobalRotation(this._rotation);
   }
 
+  /**
+   * Shows or hides the sprite according to `worldVisible`, hiding it also while the entity it
+   * follows is outside any world, then updates the children.
+   */
   public updateVisibility(): void {
     this.sprite.visible = this.worldVisible && !this.attachment.away;
     super.updateVisibility();

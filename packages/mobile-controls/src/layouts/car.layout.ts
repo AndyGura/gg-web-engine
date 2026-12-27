@@ -5,6 +5,10 @@ import { MobileControlsIcons } from '../icons';
 import { TiltInput, TiltInputOptions } from '../inputs/tilt.input';
 import { LayoutBuilder, LayoutCustomization, MobileControlsLayoutFactory } from '../mobile-controls-layout';
 
+/**
+ * Ids of the controls `carLayout` can build, for `placements`, `icons` and `hide`: the steering
+ * buttons or stick, the pedal buttons or stick, the handbrake and the gear buttons.
+ */
 export type CarLayoutControlId =
   | 'steer-left'
   | 'steer-right'
@@ -25,11 +29,15 @@ export type CarLayoutController = GgCarHandlingController | CarHandlingControlle
  * gearbox the app's own entity handles). A button whose key is left out is not shown.
  */
 export type CarLayoutKeys = {
+  /** Key code the handbrake button holds down. */
   handbrake?: string;
+  /** Key code the gear-up button presses. */
   gearUp?: string;
+  /** Key code the gear-down button presses. */
   gearDown?: string;
 };
 
+/** Options of {@link carLayout}: the shared layout customization plus how the car is driven. */
 export type CarLayoutOptions = LayoutCustomization<CarLayoutController, CarLayoutControlId> & {
   /**
    * How the car is steered: `'buttons'` (default) - a left and a right button, `'stick'` - an analog

@@ -1,0 +1,155 @@
+---
+// The packages as a diagram: core in the middle, a renderer and physics engines per dimension
+// under it, add-ons beside. Sizes come from the README's bundle-size table, library versions from
+// each adapter's package.json.
+import { api, backends } from '../lib/data';
+
+const pkgs = Object.fromEntries(api().packages.map(p => [p.name, p]));
+const sizes = Object.fromEntries(backends().bundles.rows.map((r: any) => [r.pkg, r]));
+const kb = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(2)} MB` : `${n.toFixed(1)} kB`);
+const blurb = (name: string) => {
+  const d: string = pkgs[name].description ?? '';
+  const after = d.includes(': ') ? d.slice(d.indexOf(': ') + 2) : d;
+  const cut = after.split(/\.\s|, with |\. /)[0].replace(/\.$/, '');
+  return cut.charAt(0).toUpperCase() + cut.slice(1);
+};
+const size = (name: string) => {
+  const s = sizes[name];
+  if (!s) return '';
+  return s.lib ? `${kb(s.own)} + ${kb(s.lib)} lib` : `${kb(s.own)} gzip`;
+};
+const lib = (name: string) => (pkgs[name].libraryVersion ? ` · ${pkgs[name].library} ${pkgs[name].libraryVersion}` : pkgs[name].library ? ` · ${pkgs[name].library}` : '');
+const card = (name: string, role: string) => ({ name, href: pkgs[name].url, role: role + lib(name), size: size(name) });
+---
+
+<div class="gg-arch not-content">
+  <div class="lane">3D</div>
+  <div class="lane">2D</div>
+  <div class="addons">
+    <div class="lane">Add-ons, either dimension</div>
+    {
+      ['multiplayer', 'audio', 'mobile-controls'].map(n => (
+        <a class="pkg" href={pkgs[n].url}>
+          <div class="nm">{n}</div>
+          <div class="ds">{blurb(n)}</div>
+          <div class="wr">{size(n)}</div>
+        </a>
+      ))
+    }
+  </div>
+  {
+    [card('three', 'Renderer'), card('pixi', 'Renderer')].map(c => (
+      <a class="pkg" href={c.href}>
+        <div class="nm">{c.name}</div>
+        <div class="ds">{c.role}</div>
+        <div class="wr">{c.size}</div>
+      </a>
+    ))
+  }
+  <a class="pkg core" href={pkgs.core.url}>
+    <div class="nm">@gg-web-engine/core</div>
+    <div class="ds">{blurb('core')}. 3D worlds are Z-up.</div>
+    <div class="wr">{size('core')} · rxjs</div>
+  </a>
+  <div class="pair">
+    {
+      [card('rapier3d', 'Physics'), card('ammo', 'Physics')].map(c => (
+        <a class="pkg" href={c.href}>
+          <div class="nm">{c.name}</div>
+          <div class="ds">{c.role}</div>
+          <div class="wr">{c.size}</div>
+        </a>
+      ))
+    }
+  </div>
+  <div class="pair">
+    {
+      [card('rapier2d', 'Physics'), card('matter', 'Physics')].map(c => (
+        <a class="pkg" href={c.href}>
+          <div class="nm">{c.name}</div>
+          <div class="ds">{c.role}</div>
+          <div class="wr">{c.size}</div>
+        </a>
+      ))
+    }
+  </div>
+</div>
+
+<style>
+  .gg-arch {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(11rem, 0.62fr);
+    gap: 0.75rem;
+  }
+  .lane {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--gg-faint);
+    font-weight: 600;
+  }
+  .pkg {
+    display: block;
+    border: 1px solid var(--gg-line);
+    background: var(--gg-surface);
+    border-radius: 10px;
+    padding: 0.75rem 0.9rem;
+    color: var(--gg-fg);
+    text-decoration: none;
+    min-width: 0;
+  }
+  .pkg:hover {
+    border-color: var(--sl-color-accent);
+  }
+  .nm {
+    font-family: var(--sl-font-mono);
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+  .ds {
+    font-size: 0.78rem;
+    color: var(--gg-muted);
+    line-height: 1.45;
+  }
+  .wr {
+    font-size: 0.72rem;
+    color: var(--gg-faint);
+    font-family: var(--sl-font-mono);
+    margin-top: 0.25rem;
+  }
+  .core {
+    grid-column: 1 / 3;
+    background: linear-gradient(135deg, var(--gg-accent-soft), var(--gg-violet-soft));
+    border-color: color-mix(in srgb, var(--gg-accent) 35%, transparent);
+  }
+  .core .nm {
+    font-size: 0.95rem;
+  }
+  .pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+  }
+  .addons {
+    grid-row: 1 / 5;
+    grid-column: 3;
+    display: grid;
+    gap: 0.6rem;
+    align-content: start;
+  }
+  @media (max-width: 54rem) {
+    .gg-arch {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .core {
+      grid-column: auto;
+    }
+    .addons {
+      grid-row: auto;
+      grid-column: auto;
+    }
+    .gg-arch > .lane {
+      display: none;
+    }
+  }
+</style>

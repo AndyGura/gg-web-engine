@@ -3,6 +3,13 @@ import { Camera, PerspectiveCamera } from 'three';
 import { ThreeDisplayObjectComponent } from './three-display-object.component';
 import { ThreeVisualTypeDocRepo } from '../types';
 
+/**
+ * Wraps a three.js `Camera` (`nativeCamera`, usually a `PerspectiveCamera`) as an
+ * `ICamera3dComponent`. It is a `ThreeDisplayObjectComponent` whose `nativeMesh` is the camera
+ * itself, and enables every render layer on construction. `fov` applies only to a
+ * `PerspectiveCamera` (setting it calls `updateProjectionMatrix`); on any other camera it reads
+ * `NaN` and setting it does nothing.
+ */
 export class ThreeCameraComponent
   extends ThreeDisplayObjectComponent
   implements ICamera3dComponent<ThreeVisualTypeDocRepo>
@@ -22,6 +29,10 @@ export class ThreeCameraComponent
     }
   }
 
+  /**
+   * @param nativeCamera - the underlying three.js camera, also this component's `nativeMesh`. Its
+   * `layers` are set to every layer.
+   */
   constructor(public readonly nativeCamera: Camera) {
     super(nativeCamera);
     // See `ICamera3dComponent`'s own doc: a camera renders every render layer by default, not just

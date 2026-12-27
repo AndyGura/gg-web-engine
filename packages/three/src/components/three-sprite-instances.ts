@@ -42,9 +42,16 @@ export type ThreeSpriteInstanceBuffers = ParticleRenderBuffers & { readonly dept
  * `ThreeSceneComponent.beforeRenderHooks`): an app must not replace `nativeScene.onBeforeRender`.
  */
 export abstract class ThreeSpriteInstancesComponent extends ThreeDisplayObjectComponent {
+  /** The most sprites drawn at once: every instance attribute's length, fixed at construction. */
   public readonly capacity: number;
+  /**
+   * The instanced quad geometry holding the per-instance attributes listed above. Its
+   * `instanceCount` is the number of sprites drawn, set on each upload.
+   */
   public readonly nativeGeometry: InstancedBufferGeometry;
+  /** The material the quads are drawn with (by default the built-in sprite `ShaderMaterial`). */
   public readonly nativeMaterial: Material;
+  /** The `Mesh` of `nativeGeometry` and `nativeMaterial`. */
   declare public nativeMesh: Mesh<InstancedBufferGeometry, Material>;
 
   private readonly attributes: {
@@ -122,6 +129,7 @@ export abstract class ThreeSpriteInstancesComponent extends ThreeDisplayObjectCo
     this.sortDepths = new Float32Array(capacity);
   }
 
+  /** The texture (or atlas) the sprites sample; `null` draws them untextured. */
   public abstract get texture(): Texture | null;
 
   /** Whether the sprites are drawn back to front. */
@@ -284,6 +292,10 @@ export abstract class ThreeSpriteInstancesComponent extends ThreeDisplayObjectCo
   /** Does nothing: the geometry and material are always this object's own (see `clone()`). */
   makeUnique(_resources?: UniqueResources3d): void {}
 
+  /**
+   * Leaves the scene's `beforeRenderHooks` and frees `nativeGeometry` and `nativeMaterial`, unless
+   * `resourceOwnership` is `'none'`. The texture is never freed: it belongs to whoever loaded it.
+   */
   dispose(): void {
     this.hookedScene?.beforeRenderHooks.delete(this.beforeRender);
     this.hookedScene = null;

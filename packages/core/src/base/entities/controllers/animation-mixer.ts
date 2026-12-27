@@ -3,6 +3,11 @@ import { BehaviorSubject, distinctUntilChanged, Observable, Subject, takeUntil }
 import { map, tap } from 'rxjs/operators';
 import { GgWorld, GgWorldTypeDocRepo } from '../../gg-world';
 
+/**
+ * Computes an animated value from the world clock's elapsed time and the tick's delta, both in
+ * milliseconds - called once per tick by {@link AnimationMixer}.
+ * @typeParam T - The type of the animated value
+ */
 export type AnimationFunction<T> = (elapsed: number, delta: number) => T;
 
 /**
@@ -156,6 +161,10 @@ export class AnimationMixer<
     };
   }
 
+  /**
+   * Spawns the mixer. Until it is removed, every tick advances a running transition, evaluates the
+   * animation function and emits the result on `value$`.
+   */
   onSpawned(world: GgWorld<D, R, TypeDoc>) {
     super.onSpawned(world);
     this.tick$

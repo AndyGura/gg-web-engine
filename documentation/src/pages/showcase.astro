@@ -1,0 +1,35 @@
+---
+// Games and apps in production on the engine, from data/showcase.json (added by pull request).
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import ShowcaseFeature from '../components/ShowcaseFeature.astro';
+import { showcase } from '../lib/data';
+import { REPO_URL } from '../../scripts/lib/config.mjs';
+
+const entries = showcase();
+---
+
+<StarlightPage
+  frontmatter={{
+    title: 'Showcase',
+    description: 'Games and apps built with GG Web Engine and running in production.',
+    editUrl: `${REPO_URL}/edit/main/documentation/data/showcase.json`,
+    lastUpdated: false,
+    tableOfContents: false,
+  }}
+  hasSidebar={false}
+>
+  <p class="gg-lead">Games and apps built with GG Web Engine and running in production.</p>
+  <div class="gg-show-list">{entries.map((e: any) => <ShowcaseFeature entry={e} />)}</div>
+  <div class="gg-callout-box not-content" style="margin-top:1.5rem">
+    <b>Shipped something with GG Web Engine?</b> Open a pull request that adds it to <a href={`${REPO_URL}/blob/main/documentation/data/showcase.json`}
+      ><code>documentation/data/showcase.json</code></a
+    >, with a 1200×630 JPEG banner in <code>documentation/public/showcase/</code>.
+  </div>
+</StarlightPage>
+
+<style>
+  .gg-show-list {
+    display: grid;
+    gap: 1.25rem;
+  }
+</style>

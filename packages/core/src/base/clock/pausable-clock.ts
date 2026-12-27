@@ -98,6 +98,10 @@ export class PausableClock extends IClock {
   public maxTickDelta: number = 250;
 
   // events
+  /**
+   * Emits `true` when the clock pauses (`pause()`, or `timeScale` set to `0`) and `false` when it
+   * resumes. No initial value; `stop()` and `start()` emit nothing.
+   */
   public readonly paused$: Subject<boolean> = new Subject<boolean>();
 
   // State variables
@@ -241,6 +245,10 @@ export class PausableClock extends IClock {
     this.tickSub = null;
   }
 
+  /**
+   * Stops following the parent clock's ticks, then disposes the clock as {@link IClock.dispose}
+   * does: removed from its parent, children disposed, `tick$` completed. `paused$` is not completed.
+   */
   dispose() {
     this.stopListeningTicks();
     this._internalTick$.complete();

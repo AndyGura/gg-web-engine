@@ -89,4 +89,5 @@ export type Light3dDescriptor =
   | PointLight3dDescriptor
   | SpotLight3dDescriptor;
 
+/** The kind of a light: `'AMBIENT'`, `'HEMISPHERE'`, `'DIRECTIONAL'`, `'POINT'` or `'SPOT'`. */
 export type Light3dType = Light3dDescriptor['type'];

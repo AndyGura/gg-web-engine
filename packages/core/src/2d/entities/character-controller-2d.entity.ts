@@ -23,7 +23,7 @@ import { CharacterController2dOptions } from '../models/character-controller-opt
  * Mirrors `CharacterController3dEntityOptions` field-for-field.
  */
 export type CharacterController2dEntityOptions = CharacterController2dOptions & {
-  /** Walking speed, in world units/s. Default 4. */
+  /** Walking speed, in meters per second. Default 4. */
   walkSpeed: number;
   /** Multiplier applied to `walkSpeed` while `isRunning`. Default 1.8. */
   runSpeedMultiplier: number;
@@ -62,9 +62,13 @@ export type CharacterController2dEntityOptions = CharacterController2dOptions & 
  * `jumpSeq` is the possessor's `jumpCount`: a replica jumps once per observed increment.
  */
 export interface CharacterInput2d {
+  /** The possessor's `CharacterController2dEntity.moveDirection`. */
   moveDirection: number;
+  /** The possessor's `CharacterController2dEntity.isRunning`. */
   isRunning: boolean;
+  /** The possessor's `CharacterController2dEntity.isCrouching`. */
   isCrouching: boolean;
+  /** The possessor's `CharacterController2dEntity.jumpCount`: one jump per increment seen. */
   jumpSeq: number;
 }
 
@@ -73,10 +77,19 @@ export interface CharacterInput2d {
  * the 2D `"Player"` class's `config.state` by `serializeSettings` and applied back by the loader.
  */
 export interface CharacterState2d {
+  /** Whether the character is crouching (see `CharacterController2dEntity.isCrouching`). */
   isCrouching?: boolean;
+  /** Whether the character is running (see `CharacterController2dEntity.isRunning`). */
   isRunning?: boolean;
+  /** The signed move input (see `CharacterController2dEntity.moveDirection`). */
   moveDirection?: number;
+  /** Velocity from gravity and jumping, in m/s (see `CharacterController2dEntity.fallVelocity`). */
   fallVelocity?: Point2;
+  /**
+   * Horizontal velocity carried through the air, in m/s (see
+   * `CharacterController2dEntity.airHorizontalVelocity`). Non-zero, it keeps the character's airborne
+   * momentum on the first tick after it is applied.
+   */
   airHorizontalVelocity?: Point2;
 }
 
@@ -112,7 +125,7 @@ const DEFAULT_OPTIONS: Required<
  * projected into 2D.
  *
  * `moveDirection` is a single signed scalar (not a vector): this engine's 2D world is always a
- * side-view/platformer ground plane (gravity pulls along `up`, see `Gg2dWorldTypeDocRepo`'s own
+ * side-view/platformer ground plane (gravity pulls against `up`, see `Gg2dWorld`'s own
  * `gravity` console command default of `{x:0,y:9.82}`) rather than a top-down one, so the only
  * horizontal choice a character ever has is "which way along the ground plane's side axis" - there
  * is no separate forward/strafe axis the way a free-look 3D character has. Positive moves along
@@ -131,6 +144,12 @@ export class CharacterController2dEntity<TypeDoc extends Gg2dWorldTypeDocRepo = 
   static readonly entityTypeName: string = 'CharacterController2dEntity';
   public readonly tickOrder = TickOrder.PHYSICS_SIMULATION - 5;
 
+  /**
+   * The options in effect, every default filled in (`crouchCentersDistance` defaults to 0.6 times
+   * `centersDistance`). This entity reads them as it goes, so a changed gameplay field (`walkSpeed`,
+   * `jumpSpeed`, `gravity`, ...) takes effect on the next tick; the capsule mover keeps the values
+   * it was created with until the capsule is rebuilt, on the next crouch or stand-up.
+   */
   public readonly options: Required<CharacterController2dEntityOptions>;
 
   /** Desired horizontal move direction/speed fraction - see this class's own doc. Set by an input
@@ -139,10 +158,13 @@ export class CharacterController2dEntity<TypeDoc extends Gg2dWorldTypeDocRepo = 
   /** Whether to move at `walkSpeed * runSpeedMultiplier`. */
   public isRunning: boolean = false;
 
-  /** Which way the character last moved (or faced) - `1` for along `right`, `-1` for against it.
-   * Purely a convenience for a driver that flips a sprite horizontally (see
-   * `CharacterAnimation2dController`) - never affects movement/physics itself, unlike `rotation`. */
   private _facing: 1 | -1 = 1;
+  /**
+   * Which way the character last moved: `1` along the ground's positive side axis (`+x` for the
+   * default `up`), `-1` against it. Starts at `1` and keeps its value while `moveDirection` is `0`.
+   * Purely a convenience for a driver that flips a sprite horizontally (see
+   * `CharacterAnimation2dController`) - it never affects movement/physics itself, unlike `rotation`.
+   */
   public get facing(): 1 | -1 {
     return this._facing;
   }
@@ -252,15 +274,26 @@ export class CharacterController2dEntity<TypeDoc extends Gg2dWorldTypeDocRepo = 
     }
   }
 
+  /**
+   * Whether the capsule rests on something, as of its last `move()` (see
+   * `ICharacterController2dComponent.isGrounded`). It may be ground too steep to walk on: `jump()`
+   * also checks the slope against `maxSlopeClimbAngleRad`.
+   */
   public get isGrounded(): boolean {
     return this.characterController.isGrounded;
   }
 
+  /** The surface normal of what the capsule rests on, `null` while not `isGrounded`. */
   public get groundNormal(): Point2 | null {
     return this.characterController.groundNormal;
   }
 
+  /** The display object moved with the capsule, or `null` for an invisible character. */
   public object2D: TypeDoc['vTypeDoc']['displayObject'] | null;
+  /**
+   * The physics capsule that moves this character. Replaced by a new component on every crouch and
+   * stand-up (the capsule changes height), so don't keep a reference to it across those.
+   */
   public characterController: TypeDoc['pTypeDoc']['characterController'];
 
   private _position: Point2 = Pnt2.O;
@@ -289,6 +322,11 @@ export class CharacterController2dEntity<TypeDoc extends Gg2dWorldTypeDocRepo = 
     this._rotation = value;
   }
 
+  /**
+   * Shows or hides `object2D` according to `worldVisible` (this entity's `visible` and every
+   * ancestor's), then updates the children. Called whenever `visible` changes here or on an
+   * ancestor; app code sets `visible` instead.
+   */
   public updateVisibility(): void {
     if (this.object2D) {
       this.object2D.visible = this.worldVisible;
@@ -296,6 +334,15 @@ export class CharacterController2dEntity<TypeDoc extends Gg2dWorldTypeDocRepo = 
     super.updateVisibility();
   }
 
+  /**
+   * @param options - Capsule and gameplay settings; `radius` and `centersDistance` are required and
+   * must match `characterController`'s capsule
+   * @param object2D - What to draw at the capsule's position, e.g. `factory.createCapsule(radius,
+   * centersDistance)` or an animated sprite; `null` for none
+   * @param characterController - The capsule mover, from
+   * `physicsWorld.factory.createCharacterController`; the entity starts at its pose and takes its
+   * name when it has one
+   */
   constructor(
     options: Partial<CharacterController2dEntityOptions> &
       Pick<CharacterController2dEntityOptions, 'radius' | 'centersDistance'>,
@@ -321,6 +368,11 @@ export class CharacterController2dEntity<TypeDoc extends Gg2dWorldTypeDocRepo = 
     this._rotation = characterController.rotation;
   }
 
+  /**
+   * Rebuilds the capsule when its `centersDistance` doesn't match the crouch state (`isCrouching` set
+   * before spawning), keeping the capsule center at `position`, then starts moving the character on
+   * every tick. Called by `GgWorld.addEntity`; not meant to be called directly.
+   */
   onSpawned(world: Gg2dWorld<TypeDoc>) {
     super.onSpawned(world);
     const expectedCentersDistance = this._isCrouching

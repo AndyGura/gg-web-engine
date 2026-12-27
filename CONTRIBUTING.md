@@ -56,7 +56,7 @@ best-effort.
 | `e2e/` | End-to-end test harnesses that need more than a package (currently the Blender export round-trip). |
 | `blender-addon/` | Blender extension that exports a scene as `.glb` + `.meta` for the 3D loader. Published alongside every engine release. |
 | `etc/` | Scripts: the release pipeline (`publish_new_version.sh`), the bundle-size table (`bundle_sizes.mjs`), the AGENTS.md/llms.txt generator, the examples lint and the example-linking helpers. |
-| `documentation/` | **Generated** API docs (docs-ts + mkdocs), rebuilt by the release job. Never edit the output by hand; the inputs `generate.sh`, `mkdocs.yml` and `landing.md` (the site's home page) are hand-maintained. `generate.sh` also writes the site's `llms.txt`/`llms-full.txt` via `etc/generate_agent_docs.mjs --llms`, from the app-development skill, `landing.md` and the `player-character` examples. |
+| `documentation/` | The docs site (Astro + Starlight), deployed to GitHub Pages by the release job. The API reference, backend matrices, examples gallery and changelog are **generated** at build time from the code, `examples/examples.json`, the README and `CHANGELOG.md`; the guides in `src/content/docs` are written by hand. `data/` holds the per-release API snapshots and `showcase.json`. `generate.sh` builds it into `site/` (not committed), `llms.txt`/`llms-full.txt` included. See the `gg-engine-docs` skill. |
 | `.github/workflows/` | CI definitions (see [Continuous integration](#continuous-integration)). |
 | `.claude/skills/` | Per-task guides for AI coding agents. Also the most detailed written record of how each package works internally. |
 | `milestones.md` | Public roadmap with per-deliverable status. |
@@ -92,6 +92,15 @@ npm run validate:levels  # every level in examples/ and templates/ (JSON files, 
 npm run level-schema     # regenerate packages/core/schema/level-{3d,2d}.schema.json from the level loader types
 npm run check:level-schema  # fail if the committed level schemas differ from the types
 npm run build:watch  # tsc -b --watch at the root — rebuilds core + adapters on every save
+```
+
+The docs site has its own install (after the root one, since TypeDoc reads the packages' sources):
+
+```bash
+cd documentation && npm install
+npm run dev          # the site at http://localhost:4321/gg-web-engine/, guides hot-reloading
+node scripts/build-data.mjs && npm run check   # what PR CI checks about the docs
+node scripts/doc-coverage.mjs packages/<name>/src  # what under a path has no doc comment
 ```
 
 Notes:
@@ -190,8 +199,22 @@ A change that alters behavior without updating them is incomplete.
   types. If you change a level settings type or add a built-in level class, run
   `npm run level-schema` and commit the result; CI (`npm run check:level-schema`) fails when they
   differ. Never edit the schemas by hand.
-- **Never** `documentation/`'s generated output. It's regenerated at release time. Its home page is
-  `documentation/landing.md`: keep its pitch and install lines in step with the README.
+- **Doc comments** — every public symbol and member has one; they are the API reference. PR CI
+  (`documentation/scripts/check-docs.mjs`) fails when a package has more undocumented public
+  symbols than at the last release. The `gg-engine-docs` skill has the style rules.
+- **The guides** (`documentation/src/content/docs`) — each lists the source files it describes in
+  its `sources` front matter. If your change alters behavior a guide describes, update the guide
+  in the same change; bug fixes included, since a guide may describe a bug or its workaround
+  (such a passage has a `{/* known-bug: ... */}` comment; the fix rewrites it and removes the
+  comment). `node documentation/scripts/check-docs.mjs --stale` lists the guides whose sources your
+  change touches (uncommitted changes included) and that it hasn't edited, with their known-bug
+  passages; for one that needs no rewrite, set its `verified` to the current commit. Guide code
+  blocks are compiled against the packages and guide links to API symbols must resolve, so a
+  rename that breaks a guide fails CI. The Introduction guide is also the pitch of
+  `llms-full.txt`: keep its pitch and install lines in step with the README.
+- **`examples/examples.json`** — a new example gets topic `tags` from the vocabulary at the top of
+  the file, and a screenshot: `node documentation/scripts/capture-banners.mjs` captures it from
+  the built example.
 
 Conventions the review will check for:
 
@@ -221,7 +244,7 @@ Conventions the review will check for:
 
 | Workflow | Runs when | Does |
 |---|---|---|
-| `pull_request_build.yml` | every PR | `npm install`, `npm run build`, `npm test` at the root — every package, against the local core build — then `npm run bundle-sizes` (gzipped package and template sizes, printed to the job summary), then `npm run lint:examples`, `npm run validate:levels`, a build of every starter template linked against the local packages, `npm run check:agents-md` and `npm run check:level-schema`. |
+| `pull_request_build.yml` | every PR | `npm install`, `npm run build`, `npm test` at the root — every package, against the local core build — then `npm run bundle-sizes` (gzipped package and template sizes, printed to the job summary), then `npm run lint:examples`, `npm run validate:levels`, a build of every starter template linked against the local packages, `npm run check:agents-md` and `npm run check:level-schema`; then the docs site: `documentation/scripts/build-data.mjs` (TypeDoc), `check-docs.mjs` (guide code blocks compile, guide links resolve, doc coverage doesn't drop, doc-comment links resolve) and the full `astro build`. |
 | `blender_export_e2e.yml` | PRs touching `blender-addon/`, `e2e/blender-export/`, `packages/core/src/3d/`, `packages/three/`, `packages/rapier3d/`; or manually | Installs Blender and runs the export round-trip test. |
 | `build_ammo.yml` | PRs touching `packages/ammo/build_gg_ammo/`; or manually | Rebuilds the vendored ammo.js binary from source and runs ammo's tests against it. On manual dispatch, commits the refreshed binary back to the branch. |
 | `release_action.yml` | every push to `main` | No-op unless the commit subject matches `[pre-release] [X.Y.Z]`; otherwise runs the full release described below. |
@@ -268,16 +291,22 @@ the add-on actually changed.
      `firebase`/`rxjs` pins to the engine packages' peer pins, and installed and built it against
      the published packages;
    - rewrote the bundle-size table in `README.md` (`npm run bundle-sizes -- --write`);
-   - regenerated `documentation/`, committed all of the above (the rolled changelog included) back to `main` as
-     `X.Y.Z release`, tagged it `X.Y.Z`, and deployed the docs site plus the Blender extension
-     repository to GitHub Pages.
+   - built the docs site (`documentation/generate.sh --release X.Y.Z`), which also records the
+     release's API snapshot, API changes and doc coverage in `documentation/data/`;
+   - committed all of the above (the rolled changelog included) back to `main` as
+     `X.Y.Z release`, tagged it `X.Y.Z`, and deployed the docs site (replacing the previous one,
+     except `blender-extensions/`) plus the Blender extension repository to GitHub Pages.
 5. Do the manual follow-ups the job doesn't cover:
    - confirm the code sample in the root `README.md` quickstart still matches the current API;
    - pull `main` (the job's `X.Y.Z release` commit should be the only new one), then rebuild and
      redeploy the examples gallery: `bash examples/build_examples.sh`, and only if it succeeds,
      `bash examples/deploy.sh` (both scripts are run through `bash`, they aren't executable). An
      `E404` on a just-published `@gg-web-engine/*` tarball during the build is npm still
-     propagating it; wait a few minutes and rerun;
+     propagating it; wait a few minutes and rerun. Before deploying, `node
+     documentation/scripts/capture-banners.mjs --check` loads every built example in headless
+     Chromium and fails on one that throws or draws nothing; it writes nothing (`--force` instead
+     re-captures the docs gallery screenshots, hand-picked ones included: commit only the ones that
+     improved);
    - spot-check that the gallery's StackBlitz links open at the new tag.
 
 ### If a release fails partway
@@ -286,6 +315,12 @@ the add-on actually changed.
 version number**. Fix the cause, then cut the next attempt as `[pre-release] [X.Y.(Z+1)]`.
 Packages that did publish at the failed version are harmless leftovers on npm. The gaps in the
 tag history (e.g. `0.0.41`–`0.0.47`, `0.0.67`–`0.0.69`) are exactly this.
+
+Before the docs deploy, the job clones `gh-pages` to carry `blender-extensions/` over into the new
+site. If that clone fails three times, the job stops before deploying, so the add-on versions
+stay published; the site still shows the previous release. Build the docs from the `X.Y.Z` tag
+and push them to `gh-pages` by hand, keeping `blender-extensions/`, then publish the add-on by
+hand; the `gg-engine-release` skill has the commands.
 
 The Blender add-on steps run after everything else (npm, the release commit and tag, the docs
 deploy). If only they fail, the engine release is complete, and rerunning the job would fail at

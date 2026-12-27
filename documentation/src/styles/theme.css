@@ -1,0 +1,126 @@
+/* Brand theme over Starlight's variables: the banner's navy, cyan-to-blue accent and violet.
+   Starlight's dark theme is :root, its light theme :root[data-theme='light']. The --gg-* tokens are
+   ours, used by the custom pages and components in both themes. */
+
+:root {
+  --sl-font: 'IBM Plex Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --sl-font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --gg-font-display: 'Sora', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+  --sl-content-width: 50rem;
+  --gg-radius: 10px;
+
+  /* dark */
+  --sl-color-accent-low: #0e2944;
+  --sl-color-accent: #3b8fe0;
+  --sl-color-accent-high: #9ed4fa;
+  --sl-color-white: #ffffff;
+  --sl-color-gray-1: #e4eaf5;
+  --sl-color-gray-2: #c2cbdc;
+  --sl-color-gray-3: #9ca8c0;
+  --sl-color-gray-4: #6c7893;
+  --sl-color-gray-5: #2a3654;
+  --sl-color-gray-6: #141d33;
+  --sl-color-black: #080d1a;
+  --sl-color-bg-nav: #0b1222;
+  --sl-color-bg-sidebar: #0b1222;
+
+  --gg-bg: #080d1a;
+  --gg-surface: #0e1527;
+  --gg-surface-2: #141d33;
+  --gg-line: #1e2942;
+  --gg-fg: #e4eaf5;
+  --gg-muted: #9ca8c0;
+  --gg-faint: #6c7893;
+  --gg-accent: #4fb2f3;
+  --gg-accent-ink: #84cbf8;
+  --gg-accent-soft: #0e2944;
+  --gg-violet: #a690f6;
+  --gg-violet-soft: #211a42;
+  --gg-ok: #4ade80;
+  --gg-ok-soft: #0f2a1c;
+  --gg-warn: #fbbf24;
+  --gg-warn-soft: #2e2210;
+  --gg-bad: #f87171;
+  /* validated categorical pair (dataviz palette), dark steps */
+  --gg-series-1: #3987e5;
+  --gg-series-2: #d95926;
+  --gg-hero-a: #060b18;
+  --gg-hero-b: #0f1d3b;
+  /* type-signature tokens */
+  --gg-tk-k: #c3a6ff;
+  --gg-tk-s: #9fe0b5;
+  --gg-tk-n: #f7a8a8;
+  --gg-tk-t: #7fd3f7;
+  --gg-tk-fn: #ffd58a;
+  --gg-tk-p: #e4eaf5;
+  --gg-tk-c: #6f7c99;
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: #dcebfb;
+  --sl-color-accent: #1471c2;
+  --sl-color-accent-high: #0b4f8c;
+  --sl-color-white: #0c1324;
+  --sl-color-gray-1: #1a2236;
+  --sl-color-gray-2: #2e3a52;
+  --sl-color-gray-3: #536079;
+  --sl-color-gray-4: #7d88a0;
+  --sl-color-gray-5: #c9d2e0;
+  --sl-color-gray-6: #edf1f8;
+  --sl-color-gray-7: #f5f7fb;
+  --sl-color-black: #ffffff;
+  --sl-color-bg-nav: #ffffff;
+  --sl-color-bg-sidebar: #f8fafd;
+
+  --gg-bg: #f5f7fb;
+  --gg-surface: #ffffff;
+  --gg-surface-2: #edf1f8;
+  --gg-line: #dbe2ed;
+  --gg-fg: #0c1324;
+  --gg-muted: #536079;
+  --gg-faint: #6f7a92;
+  --gg-accent: #1471c2;
+  --gg-accent-ink: #0b5a9e;
+  --gg-accent-soft: #e2effb;
+  --gg-violet: #6547d1;
+  --gg-violet-soft: #eee9fc;
+  --gg-ok: #15803d;
+  --gg-ok-soft: #e3f4e8;
+  --gg-warn: #a35207;
+  --gg-warn-soft: #fdf0dc;
+  --gg-bad: #b91c1c;
+  --gg-series-1: #2a78d6;
+  --gg-series-2: #eb6834;
+  --gg-hero-a: #0a1226;
+  --gg-hero-b: #13254a;
+  --gg-tk-k: #6f42c1;
+  --gg-tk-s: #0a7d38;
+  --gg-tk-n: #b3261e;
+  --gg-tk-t: #0b5a9e;
+  --gg-tk-fn: #8a4b00;
+  --gg-tk-p: #0c1324;
+  --gg-tk-c: #6f7a92;
+}
+
+h1,
+h2,
+h3,
+.sl-markdown-content h1,
+.sl-markdown-content h2,
+.sl-markdown-content h3 {
+  font-family: var(--gg-font-display);
+  letter-spacing: -0.01em;
+}
+
+.site-title {
+  font-family: var(--gg-font-display);
+  font-weight: 700;
+}
+.site-title img {
+  height: 1.75rem;
+  width: auto;
+}
+
+[hidden] {
+  display: none !important;
+}

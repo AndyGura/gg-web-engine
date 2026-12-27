@@ -1,0 +1,226 @@
+---
+title: Production builds
+description: What a game on GG Web Engine downloads, how to load the physics engine on demand, and how to keep the dev console out of the shipped build.
+sidebar:
+  order: 2
+sources:
+  - README.md
+  - etc/bundle_sizes.mjs
+  - packages/core/package.json
+  - packages/three/package.json
+  - packages/pixi/package.json
+  - packages/rapier3d/package.json
+  - packages/ammo/package.json
+  - packages/rapier2d/package.json
+  - packages/matter/package.json
+  - packages/core/src/index.ts
+  - packages/core/src/dev
+  - packages/core/src/base/gg-world.ts
+  - packages/core/src/3d/gg-3d-world.ts
+  - examples/3d/primitives/backends.ts
+  - examples/3d/primitives/index.ts
+  - examples/3d/primitives/webpack.config.js
+  - templates/3d-character/src/main.ts
+  - templates/3d-character/package.json
+  - CHANGELOG.md
+verified: '35a1eee7'
+---
+import Api from '../../../../components/guides/Api.astro';
+import BundleSizeChart from '../../../../components/charts/BundleSizeChart.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+A game on GG Web Engine ships as an ordinary bundled web app. This page covers what decides its
+download size, how to load the physics engine only when it is needed, and the one thing every
+production build has to leave out: the dev console.
+
+## What a player downloads
+
+Each package's own code, and the library it wraps, gzipped:
+
+<BundleSizeChart />
+
+{/* known-bug: Ammo ships Bullet's JavaScript build, not its WebAssembly build. Rewrite the Ammo part with the fix: https://trello.com/c/3GJBmHUD */}
+
+The physics engine is the largest part of most games. The Rapier packages carry Rapier's
+WebAssembly inlined as base64, well over a megabyte gzipped; the Ammo adapter includes its Bullet
+build in its own code; Matter.js is a few tens of kilobytes. In 2D, choosing Matter.js over Rapier
+changes the download more than anything else, at the cost of the features Matter.js lacks (no
+continuous collision detection, no kinematic bodies; see [Backends](/backends/)). The renderers are
+a few hundred kilobytes each, and core is smaller than either of them.
+
+These numbers keep every export of a package. An app imports less, so its bundle is smaller than
+the sum of its packages. The README's
+[bundle size table](https://github.com/AndyGura/gg-web-engine#bundle-sizes) also lists the starter
+templates measured as complete apps.
+
+## Tree shaking
+
+The packages are ES modules and declare in `package.json` which of their files have side effects,
+so a bundler drops the exports an app never reaches:
+
+| Package | Files with side effects |
+|---|---|
+| `@gg-web-engine/core` | only its entry file, which records the loaded core version on `window` to detect two copies of core in one page |
+| `@gg-web-engine/ammo` | its ammo.js build |
+| `@gg-web-engine/matter` | the module that registers `poly-decomp`, Matter.js's decomposer for concave polygons |
+| every other package | none |
+
+One part of core is meant to stay out of a shipped game: the dev console (`GgStatic`, with the
+console window, the debug panel and the stats.js frame meter). Nothing in the engine imports it: worlds talk to it only
+through `window.ggstatic` when it exists. An app that never references `GgStatic` doesn't bundle it,
+and the next section shows how to reference it in development only.
+
+## Load the physics engine on demand
+
+A static `import` of the physics adapter puts the whole physics engine into the main bundle, and
+the page shows nothing until all of it has downloaded and run. A dynamic `import()` gives the
+physics engine a chunk of its own: the main bundle starts, shows the loading screen, and the chunk
+downloads behind it.
+
+With a single backend, that is one line plus a type-only import (erased at build time, so it
+doesn't pull the module in statically):
+
+```ts
+import { Gg3dWorld, LoadingScreen, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld, ThreeSceneComponent } from '@gg-web-engine/three';
+import type { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+
+const loading = LoadingScreen.show(); // before the download starts
+const { Rapier3dWorldComponent } = await import('@gg-web-engine/rapier3d');
+
+const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld> = new Gg3dWorld({
+  visualScene: new ThreeSceneComponent(),
+  physicsWorld: new Rapier3dWorldComponent(),
+});
+await world.init();
+// ... renderer, level ...
+world.start();
+loading.hide();
+```
+
+### Choosing the backend at runtime
+
+Every [example](/examples/) runs on each physics backend of its dimension and picks one at startup
+from the page URL. The choice lives in one small file, `backends.ts`, the same in every example:
+
+```ts
+import { IPhysicsWorld3dComponent } from '@gg-web-engine/core';
+
+export const PHYSICS_BACKENDS = ['ammo', 'rapier3d'] as const;
+export type PhysicsBackend = (typeof PHYSICS_BACKENDS)[number];
+export const DEFAULT_PHYSICS: PhysicsBackend = 'ammo';
+
+/** `?physics=rapier3d` in the page URL, or the default. */
+export function selectedPhysicsBackend(): PhysicsBackend {
+  const requested = new URLSearchParams(location.search).get('physics') ?? '';
+  return (PHYSICS_BACKENDS as readonly string[]).includes(requested) ? (requested as PhysicsBackend) : DEFAULT_PHYSICS;
+}
+
+export async function createPhysicsWorld(
+  backend: PhysicsBackend = selectedPhysicsBackend(),
+): Promise<IPhysicsWorld3dComponent> {
+  switch (backend) {
+    case 'ammo':
+      return new (await import(/* webpackChunkName: "ammo" */ '@gg-web-engine/ammo')).AmmoWorldComponent();
+    case 'rapier3d':
+      return new (await import(/* webpackChunkName: "rapier3d" */ '@gg-web-engine/rapier3d')).Rapier3dWorldComponent();
+  }
+}
+```
+
+Each branch is a separate chunk, so a page downloads only the engine it runs on. The game code
+never names an adapter, so its world type can't name the physics side either.
+<Api name="Gg3dWorldWithPhysics" /> (<Api name="Gg2dWorldWithPhysics" /> in 2D) wraps the visual
+adapter's world type and types `world.physicsWorld` as the engine's physics interface, never `null`:
+
+```ts
+import { Gg3dWorld, Gg3dWorldWithPhysics, IPhysicsWorld3dComponent, LoadingScreen } from '@gg-web-engine/core';
+import { ThreeGgWorld, ThreeSceneComponent } from '@gg-web-engine/three';
+declare function createPhysicsWorld(): Promise<IPhysicsWorld3dComponent>;
+// ---cut---
+// createPhysicsWorld() comes from backends.ts
+const loading = LoadingScreen.show(); // covers the physics download too
+const world: Gg3dWorldWithPhysics<ThreeGgWorld> = new Gg3dWorld({
+  visualScene: new ThreeSceneComponent(),
+  physicsWorld: await createPhysicsWorld(),
+});
+await world.init();
+world.physicsWorld.gravity = { x: 0, y: 0, z: -20 }; // the physics interface, no `!` needed
+```
+
+The same pattern works for a settings menu or a saved preference: call `createPhysicsWorld(choice)`
+when the game screen builds its world. Tuning that only one backend needs (a different
+`maxSubSteps` for Ammo, say) goes in that backend's branch of `backends.ts`. An `instanceof` check
+in game code would need a static import of the adapter, which puts it back into the main bundle.
+
+Vite turns each `import()` into a chunk with no configuration. With webpack, the examples name
+the chunks with the `webpackChunkName` comments above and set `output.chunkFilename:
+'[name].bundle.js'`, which produces `ammo.bundle.js` and `rapier3d.bundle.js` next to
+`bundle.js`.
+
+## Keep the dev console out of production
+
+`GgStatic` is a debugging tool, not part of the game's API: its console can spawn, teleport and
+retune anything in the world, which in a shipped game is a cheat console. Any reference to
+`GgStatic.instance`, even one that only turns on the stats panel, creates it and publishes it as
+`window.ggstatic`, where a player can drive it from the browser's devtools
+(`window.ggstatic.console('spawn BOX 0 0 5')`). It also adds the console's code and stats.js to
+the bundle.
+
+So reference it only behind a condition the bundler replaces with a constant at build time. The
+templates use Vite's flag:
+
+```ts
+/// <reference types="vite/client" />
+// ---cut---
+import { GgStatic } from '@gg-web-engine/core';
+
+if (import.meta.env.DEV) {
+  GgStatic.instance.devConsoleEnabled = true; // press ` to open the console
+}
+```
+
+`vite build` replaces `import.meta.env.DEV` with `false`, the minifier removes the branch, and with
+no reference left, `GgStatic` and the rest of core's dev folder are tree-shaken away. webpack does
+the same with `process.env.NODE_ENV`, which `mode: 'production'` defines as `'production'`:
+
+```ts
+/// <reference types="node" />
+// ---cut---
+import { GgStatic } from '@gg-web-engine/core';
+
+if (process.env.NODE_ENV !== 'production') {
+  GgStatic.instance.devConsoleEnabled = true;
+}
+```
+
+<Aside type="caution">
+A runtime condition, such as a `?debug` query parameter or a hidden key combination, doesn't remove
+anything: the console ships and is only harder to find. The examples turn the console on
+unconditionally because they are demos; don't copy those lines into a game.
+</Aside>
+
+[Dev tools](/learn/shipping/dev-tools/) covers what the console does during development.
+
+## Bundler notes
+
+- **Test the production build, not only the dev server.** Only the production build minifies and
+  tree-shakes, and some failures appear only there. With a template: `npm run build`, then
+  `npm run preview`. The template's `build` script runs `tsc --noEmit` first, so type errors fail
+  the build.
+- **webpack 5.114.3 or newer.** The minifier in webpack 5.114.0 to 5.114.2 drops values while
+  inlining functions: pixi.js games fail with `ReferenceError: names_e is not defined`, and
+  Firebase Auth (used by `@gg-web-engine/multiplayer`) with `SyntaxError: Unexpected token ','`.
+  The development server isn't affected.
+- **Top-level `await`.** The templates and examples `await world.init()` at the top of the entry
+  module. webpack 5 supports it; with Vite, keep the default `build.target` or choose one that
+  includes top-level `await` (ES2022 or newer).
+- **No WebAssembly files to serve.** Rapier's WebAssembly is inlined in its JavaScript, and Ammo's
+  Bullet build is a JavaScript file inside the package. There is nothing to copy next to the bundle
+  and no WASM plugin to add. {/* known-bug: Ammo ships Bullet's JavaScript build, not its WebAssembly build. Rewrite the Ammo part with the fix: https://trello.com/c/3GJBmHUD */}
+- **One copy of each library.** Every adapter pins its library's exact version. When the app also
+  imports `three`, `pixi.js` or `rxjs` itself, it pins the same version, or the bundle contains two
+  copies. `npm ls @gg-web-engine/core` should list one version: two copies of core don't work
+  together, and core logs an error when it detects them.
+- **Compression.** The sizes on this page are gzipped; serve the build with gzip or brotli
+  compression enabled.

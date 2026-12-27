@@ -12,9 +12,29 @@ import { IPositionable3d } from '../interfaces/i-positionable-3d';
 import { Gg3dWorld, Gg3dWorldTypeDocRepo } from '../gg-3d-world';
 import { Frame3d } from '../models/frame-3d';
 
+/**
+ * How a `RaycastVehicle3dEntity` shows a wheel (read by the default `createWheelEntity`). Without a
+ * `displayObject` the wheel is not shown.
+ */
 export type WheelDisplayOptions = {
+  /**
+   * The wheel mesh. Each wheel shows a `clone()` of it, so one mesh serves every wheel; the
+   * original is never added to a world and the vehicle never disposes it - whoever created it
+   * frees it.
+   */
   displayObject?: IDisplayObject3dComponent;
+  /**
+   * The local axis of `displayObject` its axle runs along, outward on the side the mesh is modelled
+   * for, so it can be turned to the chassis' axle (`+X`). `'x'` (the default) fits the wheels
+   * marked `isLeft` as it is and turns the others half a turn about `Z`; `'-x'` fits the other
+   * side. With `'y'`/`'-y'` each clone is turned a quarter turn about `Z`, with `'z'`/`'-z'` about
+   * `Y`, the direction depending on its side.
+   */
   wheelObjectDirection?: AxisDirection3;
+  /**
+   * Whether to scale each clone so its bounding box matches the tyre: `tyreWidth` along
+   * `wheelObjectDirection`, `2 * tyreRadius` along the other two axes. Default off.
+   */
   autoScaleMesh?: boolean;
 };
 
@@ -25,32 +45,80 @@ export type WheelDisplayOptions = {
  * up to its connection point), `maxSuspensionForce` per `defaultMaxSuspensionForce`.
  */
 export type RVEntitySharedWheelOptions = {
+  /** Tyre width, in meters (sizes the mesh only) - see `WheelOptions.tyreWidth`. Default `0.3`. */
   tyreWidth?: number;
+  /** Tyre radius, in meters - see `WheelOptions.tyreRadius`. Default `0.4`. */
   tyreRadius?: number;
+  /** Tyre friction coefficient with the road - see `WheelOptions.frictionSlip`. Default `1.2`. */
   frictionSlip?: number;
+  /**
+   * Share (0..1) of the sideways force applied at the contact point - see
+   * `WheelOptions.rollInfluence`. Default `0.2`.
+   */
   rollInfluence?: number;
+  /** Multiplier on the tyre's sideways grip - see `WheelOptions.sideFrictionStiffness`. Default `1`. */
   sideFrictionStiffness?: number;
+  /**
+   * How far the wheel can move up from its rest position, in meters - see `WheelOptions.maxTravel`.
+   * Defaults to `suspension.restLength`.
+   */
   maxTravel?: number;
+  /**
+   * The most force one wheel's suspension pushes the chassis with, in Newtons - see
+   * `WheelOptions.maxSuspensionForce`. Defaults to `defaultMaxSuspensionForce` of the chassis mass.
+   */
   maxSuspensionForce?: number;
+  /** How the wheel is shown; merged field by field over the shared settings' `display`. */
   display?: WheelDisplayOptions;
 };
 
+/**
+ * One axle of a `wheelBase` layout: two wheels mirrored across the chassis' center line, plus wheel
+ * settings overriding `wheelBase.shared`. Distances in meters, in the chassis' local space (`+X`
+ * right, `+Y` forward, `+Z` up).
+ */
 export type RVEntityAxleOptions = {
+  /**
+   * Distance from the chassis' center line to each wheel's suspension connection point: the wheels
+   * sit at `x = ±halfAxleWidth`, the `+X` one marked as left (see `WheelOptions.isLeft`).
+   */
   halfAxleWidth: number;
+  /** Where the axle is along the chassis' `Y`: positive in front of the chassis origin, negative behind. */
   axlePosition: number;
+  /** Height of the suspension connection points above the chassis origin (`Z`); the wheels hang below it. */
   axleHeight: number;
 } & RVEntitySharedWheelOptions;
 
+/** Named values of `RVEntityProperties.tractionBias`, the share of the drive force on the front axle. */
 export enum RVEntityTractionBias {
+  /** Front-wheel drive: all the drive force on the front axle. */
   FWD = 1,
+  /** Rear-wheel drive: all the drive force on the rear axle. */
   RWD = 0,
 }
 
+/**
+ * Settings of a `RaycastVehicle3dEntity`: the drive split, the suspension of every wheel, and the
+ * wheels - per axle (`wheelBase`, four wheels) or one entry per wheel (`wheelOptions`). Wheel
+ * settings left out take `RVEntitySharedWheelOptions`' defaults.
+ */
 export type RVEntityProperties = {
+  /**
+   * Share of the drive force on the front axle, 0..1: `RVEntityTractionBias.FWD` (1),
+   * `RVEntityTractionBias.RWD` (0), or anything between for all-wheel drive. `GgCarEntity` splits
+   * its drive force by it; it also decides which wheels count for `isTouchingGround` and
+   * `tractionWheelRadius`.
+   */
   tractionBias: RVEntityTractionBias | number;
+  /** The suspension of every wheel. */
   suspension: SuspensionOptions;
 } & (
   | {
+      /**
+       * Four wheels, in this order (their indices in the vehicle component): front left, front
+       * right, rear left, rear right. `shared` applies to all four, `front`/`rear` override it
+       * per axle.
+       */
       wheelBase: {
         shared: RVEntitySharedWheelOptions;
         front: RVEntityAxleOptions;
@@ -58,11 +126,20 @@ export type RVEntityProperties = {
       };
     }
   | {
+      /**
+       * One entry per wheel, in the order the wheels are added (their indices in the vehicle
+       * component): its side, its axle and its suspension connection point (chassis-local,
+       * meters), over `sharedWheelOptions`. Needs at least one front and one rear wheel.
+       */
       wheelOptions: (RVEntitySharedWheelOptions & {
+        /** Which side the wheel is on - see `WheelOptions.isLeft`. */
         isLeft: boolean;
+        /** Whether the wheel is on the front (steered) axle - see `WheelOptions.isFront`. */
         isFront: boolean;
+        /** The wheel's suspension connection point, in the chassis' local coordinates (meters). */
         position: Point3;
       })[];
+      /** Wheel settings applied to every entry of `wheelOptions` that leaves them out. */
       sharedWheelOptions?: RVEntitySharedWheelOptions;
     }
 );
@@ -123,7 +200,9 @@ export type RVEntityWheelFullOptions = WheelOptions & { display: WheelDisplayOpt
  * car), `null` for none.
  */
 export type RVEntityWheelEntity<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTypeDocRepo> = {
+  /** The wheel's entity: a child of the vehicle, placed at the wheel's transform on every tick. */
   entity: Entity3d<TypeDoc>;
+  /** Rotation applied before the wheel's transform, in the wheel's own frame; `null` for none. */
   localRotation: Point4 | null;
 };
 
@@ -182,6 +261,10 @@ export class RaycastVehicle3dEntity<
   protected readonly frontWheelsIndices: number[] = [];
   protected readonly rearWheelsIndices: number[] = [];
 
+  /**
+   * The entity's name. Renaming the vehicle renames its wheel entities to match
+   * (`<name>__wheel_fl`, `__wheel_fr`, `__wheel_rl`, `__wheel_rr`).
+   */
   get name(): string {
     return super.name;
   }
@@ -196,14 +279,28 @@ export class RaycastVehicle3dEntity<
     }
   }
 
-  // m/s
+  /**
+   * The vehicle's speed along its forward axis, in m/s, as the physics adapter's vehicle measures
+   * it (`IRaycastVehicleComponent.wheelSpeed`, what a speedometer shows); negative while rolling
+   * backwards.
+   */
   public getSpeed(): number {
     return this.vehicleComponent.wheelSpeed;
   }
 
+  /**
+   * Radius of the driven wheels, in meters: the first front wheel's and the first rear wheel's
+   * `tyreRadius`, weighted by `tractionBias`. `GgCarEntity` converts between wheel speed and engine
+   * rpm, and between torque and force, with it.
+   */
   public readonly tractionWheelRadius: number;
 
   private _steeringAngle: number = 0;
+  /**
+   * Steering angle of the front wheels, in radians; positive turns left (counter-clockwise about the
+   * chassis' `+Z`). Setting it steers every front wheel; the rear wheels never steer. `GgCarEntity`
+   * sets it from `steeringFactor`.
+   */
   public get steeringAngle(): number {
     return this._steeringAngle;
   }
@@ -324,7 +421,17 @@ export class RaycastVehicle3dEntity<
     return this._isAirborne;
   }
 
-  /** car mesh and physics body direction has to be pointing: y front, z up*/
+  /**
+   * Builds the vehicle: adds a wheel to `vehicleComponent` per wheel of `carProperties`, and a
+   * child entity per shown wheel (see `createWheelEntity`). The chassis mesh and body must face
+   * `+Y` with `+Z` up.
+   * @param carProperties - The vehicle's settings. The wheels are built from them once, here;
+   * `tractionBias` is also read as it is used.
+   * @param chassis3D - The chassis mesh (this entity's `object3D`), or `null` for none
+   * @param vehicleComponent - The physics adapter's raycast vehicle, from
+   * `physicsWorld.factory.createRaycastVehicle(chassisBody)`: this entity's `objectBody`, which
+   * drives its pose and the wheels' transforms
+   */
   constructor(
     public readonly carProperties: RVEntityProperties,
     public readonly chassis3D: IDisplayObject3dComponent | null,
@@ -474,6 +581,12 @@ export class RaycastVehicle3dEntity<
     }
   }
 
+  /**
+   * Whether at least one driven wheel touches the ground after the last physics step: the front
+   * wheels unless the vehicle is rear-wheel drive, the rear wheels unless it is front-wheel drive
+   * (by `tractionBias`). `GgCarEntity` applies drive force and couples the engine only while it is
+   * `true`.
+   */
   public get isTouchingGround(): boolean {
     // is at least one traction wheel touches the ground
     if (this.carProperties.tractionBias != RVEntityTractionBias.RWD) {
@@ -498,6 +611,11 @@ export class RaycastVehicle3dEntity<
   }
 
   // TODO delete and let game application do all the steps
+  /**
+   * Teleports and stops the vehicle: moves it to `options.position`/`options.rotation` when given,
+   * straightens the steering, clears the chassis' motion (`resetMotion`, which also settles the
+   * suspension) and ends the airborne state without a `landed$`.
+   */
   public resetTo(
     options: {
       position?: Point3;
@@ -515,6 +633,10 @@ export class RaycastVehicle3dEntity<
     this.resetMotionTracking();
   }
 
+  /**
+   * Spawns the vehicle and starts its impact and airborne tracking (`impact$`, `airborne$`,
+   * `landed$`) until it is removed.
+   */
   onSpawned(world: Gg3dWorld<TypeDoc>) {
     super.onSpawned(world);
     this.resetMotionTracking();

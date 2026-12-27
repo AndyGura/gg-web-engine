@@ -21,7 +21,9 @@ export type AudioDistanceModel = 'linear' | 'inverse' | 'exponential';
  * and the `"PlaySound"` blueprint node both resolve a clip via `loadClip` first.
  */
 export interface AudioSourceDescriptor<Clip = unknown> {
+  /** The clip to play, as the adapter's factory `loadClip` returned it. */
   clip: Clip;
+  /** Whether playback restarts at the end of the clip (or loop region). Defaults to `false`. */
   loop?: boolean;
   /**
    * Loop region, in seconds from the start of the clip - for a clip authored with a lead-in
@@ -31,8 +33,11 @@ export interface AudioSourceDescriptor<Clip = unknown> {
    * clip" rather than a literal zero-length loop.
    */
   loopStart?: number;
+  /** End of the loop region, in seconds from the clip's start (`0`: the clip's end). See `loopStart`. */
   loopEnd?: number;
+  /** Linear gain: `1` plays the clip at its own level, `0` is silent. Defaults to `1`. */
   volume?: number;
+  /** Playback speed factor, which also shifts the pitch: `2` plays twice as fast. Defaults to `1`. */
   playbackRate?: number;
   /**
    * Positional (spatialized relative to the active listener) vs. flat/non-positional audio.
@@ -75,13 +80,22 @@ export interface AudioSourceDescriptor<Clip = unknown> {
  */
 export interface IAudioSourceComponent<D, R, ATypeDoc extends AudioTypeDocRepo<D, R> = AudioTypeDocRepo<D, R>>
   extends IWorldComponent<D, R, GgWorldTypeDocAPatch<D, R, ATypeDoc>>, IPositionable<D, R> {
+  /** See `AudioSourceDescriptor.loop` - same semantics, readable/writable at runtime. */
   loop: boolean;
   /** See `AudioSourceDescriptor.loopStart`/`loopEnd` - same semantics, readable/writable at runtime. */
   loopStart: number;
+  /** See `AudioSourceDescriptor.loopEnd` - same semantics, readable/writable at runtime. */
   loopEnd: number;
+  /**
+   * Linear gain, `1` being the clip's own level (see `AudioSourceDescriptor.volume`). Writing it
+   * ends a running `fadeTo` and ramps to the new value over a short smoothing time.
+   */
   volume: number;
+  /** See `AudioSourceDescriptor.playbackRate` - same semantics, readable/writable at runtime. */
   playbackRate: number;
+  /** See `AudioSourceDescriptor.spatial` - same semantics, readable/writable at runtime. */
   spatial: boolean;
+  /** See `AudioSourceDescriptor.bus` - same semantics; writing it reroutes the source at once. */
   bus: string;
   /** See `AudioSourceDescriptor.priority` - same semantics, readable/writable at runtime. */
   priority: number;
@@ -128,11 +142,21 @@ export interface IAudioSourceComponent<D, R, ATypeDoc extends AudioTypeDocRepo<D
    */
   fadeTo(volume: number, durationMs: number): Promise<boolean>;
 
+  /**
+   * Starts playing, from where `pause()` left off, or from the start (after `stop()`, or the
+   * natural end of a clip). Does nothing while already playing.
+   */
   play(): void;
 
+  /** Stops playing and keeps the playback position, so the next `play()` resumes from it. */
   pause(): void;
 
+  /** Stops playing and rewinds to the start of the clip. */
   stop(): void;
 
+  /**
+   * Creates a new source with the same clip and settings. The copy is not in any world and does not
+   * start playing on its own.
+   */
   clone(): IAudioSourceComponent<D, R, ATypeDoc>;
 }

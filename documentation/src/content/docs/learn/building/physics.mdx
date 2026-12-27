@@ -1,0 +1,500 @@
+---
+title: Physics
+description: Rigid bodies, shapes, body types, triggers, collision groups, raycasts and the physics step, on every physics backend.
+sidebar:
+  order: 2
+sources:
+  - packages/core/src/base/models/body-options.ts
+  - packages/core/src/base/models/collision-event.ts
+  - packages/core/src/base/models/raycasting.ts
+  - packages/core/src/base/components/physics
+  - packages/core/src/3d/models/shapes.ts
+  - packages/core/src/2d/models/shapes.ts
+  - packages/core/src/3d/factories.ts
+  - packages/three/src/three-factory.ts
+  - packages/core/src/3d/gg-3d-world.ts
+  - packages/core/src/2d/gg-2d-world.ts
+  - packages/core/src/base/gg-world.ts
+  - packages/core/src/3d/entities/entity-3d.ts
+  - packages/core/src/3d/entities/trigger-3d.entity.ts
+  - packages/core/src/2d/entities/trigger-2d.entity.ts
+  - packages/core/src/3d/entities/grabbable-3d.entity.ts
+  - packages/core/src/3d/entities/controllers/input/object-grab.controller.ts
+  - packages/ammo/src
+  - packages/rapier3d/src
+  - packages/rapier2d/src
+  - packages/matter/src
+  - README.md
+verified: '35a1eee7'
+---
+import Api from '../../../../components/guides/Api.astro';
+import ApiCards from '../../../../components/guides/ApiCards.astro';
+import BackendMatrix from '../../../../components/guides/BackendMatrix.astro';
+import ExampleCards from '../../../../components/guides/ExampleCards.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+The physics half of a world is a component from one adapter package: `AmmoWorldComponent` or
+`Rapier3dWorldComponent` in 3D, `MatterWorldComponent` or `Rapier2dWorldComponent` in 2D (see
+[Components and backends](/learn/concepts/components-and-backends/)). Your code talks to the
+engine's interfaces, so the same calls work on each. Everything is in meters, kilograms and
+seconds, forces in Newtons. 3D worlds are Z-up with gravity `{ x: 0, y: 0, z: -9.82 }`; 2D worlds
+have Y pointing down, so their gravity is `{ x: 0, y: 9.82 }`. Set `world.physicsWorld.gravity` to
+change it.
+
+The examples on this page use a world typed down to its adapters, so `world.physicsWorld` is
+never `null` (see [Worlds](/learn/concepts/worlds/)):
+
+```ts
+import { Gg3dWorld, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld, ThreeSceneComponent } from '@gg-web-engine/three';
+import { Rapier3dGgWorld, Rapier3dWorldComponent } from '@gg-web-engine/rapier3d';
+
+const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld> = new Gg3dWorld({
+  visualScene: new ThreeSceneComponent(),
+  physicsWorld: new Rapier3dWorldComponent(),
+});
+await world.init();
+```
+
+## Rigid bodies
+
+<Api name="Gg3dWorld.addPrimitiveRigidBody" /> builds a shape twice, as a mesh and as a rigid body,
+wraps both in an `Entity3d` and adds it to the world:
+
+```ts
+import { Qtrn, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+// ---cut---
+// static ground, 20 x 20 m and 1 m thick, its top face at z = 0
+world.addPrimitiveRigidBody(
+  { shape: { shape: 'BOX', dimensions: { x: 20, y: 20, z: 1 } }, body: { bodyType: 'static' } },
+  { x: 0, y: 0, z: -0.5 },
+);
+
+// a 10 kg crate dropped from 5 m, tilted a little
+const crate = world.addPrimitiveRigidBody(
+  { shape: { shape: 'BOX', dimensions: { x: 1, y: 1, z: 1 } }, body: { mass: 10 } },
+  { x: 0, y: 0, z: 5 },
+  Qtrn.fromEuler({ x: 0.3, y: 0.2, z: 0 }),
+  { color: 0xc08040, shading: 'standart' },
+);
+```
+
+With a body, the body drives the entity: after every physics step (at `TickOrder.OBJECTS_BINDING`)
+the entity copies the body's position and rotation onto its mesh. Setting `crate.position` or
+`crate.rotation` teleports both.
+
+When the mesh and the collider differ (a loaded model, an invisible wall), build the body with
+the physics factory and pass whichever parts you have to `Entity3d`:
+
+```ts
+import { Entity3d, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+// ---cut---
+const barrel = new Entity3d({
+  object3D: await world.loader.loadModel('assets/barrel'), // origin at the barrel's center
+  objectBody: world.physicsWorld.factory.createRigidBody({
+    shape: { shape: 'CYLINDER', radius: 0.3, height: 0.9 },
+    body: { mass: 20 },
+  }),
+});
+barrel.position = { x: 2, y: 0, z: 0.45 };
+world.addEntity(barrel);
+
+// an invisible wall: a body and no mesh
+const wall = new Entity3d({
+  objectBody: world.physicsWorld.factory.createRigidBody({
+    shape: { shape: 'BOX', dimensions: { x: 0.2, y: 10, z: 3 } },
+    body: { bodyType: 'static' },
+  }),
+});
+wall.position = { x: 5, y: 0, z: 1.5 };
+world.addEntity(wall);
+```
+
+The factory's bodies belong to the world whose factory made them and join it with their entity.
+Level JSON builds the same entities with the `"Primitive"` class (see [Levels](/learn/building/levels/)).
+
+## Shapes
+
+<Api name="Shape3DDescriptor" /> sizes are in meters around the body's origin, oriented like the
+visual primitives:
+
+| Shape | Fields | Notes |
+|---|---|---|
+| `BOX` | `dimensions` | full size along X, Y, Z |
+| `SPHERE` | `radius` | |
+| `CAPSULE`, `CYLINDER`, `CONE` | `radius`, `centersDistance` / `height` | along local Z; a cylinder can take `radiusX`/`radiusY` instead |
+| `PLANE` | none | infinite, facing `+Z`: static ground |
+| `CONVEX_HULL` | `vertices` | the hull around the points |
+| `MESH` | `vertices`, `faces` | triangles with no inside, for static level geometry |
+| `COMPOUND` | `children` | shapes at a `position`/`rotation` each, one body |
+
+A `COMPOUND` is how you give one body an outline no single shape has. In 3D its centre of mass stays
+at the body's origin whatever the parts are (<Api name="BodyOptions.mass" />), so place the origin
+where the weight is - low between the wheels for a car:
+
+```ts
+import { Qtrn, Pnt3, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+// ---cut---
+// a hammer, its origin in the heavy head, the handle hanging below it
+const hammer = world.addPrimitiveRigidBody(
+  {
+    shape: {
+      shape: 'COMPOUND',
+      children: [
+        // the head: a box lying along X (its Z axis turned onto X)
+        {
+          rotation: Qtrn.fromAngle(Pnt3.Y, Math.PI / 2),
+          shape: { shape: 'BOX', dimensions: { x: 0.06, y: 0.06, z: 0.18 } },
+        },
+        { position: { x: 0, y: 0, z: -0.2 }, shape: { shape: 'CYLINDER', radius: 0.03, height: 0.4 } },
+      ],
+    },
+    body: { mass: 1.2 },
+  },
+  { x: 0, y: 0, z: 1 },
+);
+```
+
+{/* known-bug: three has no CONVEX_HULL mesh (createPrimitive throws). Rewrite this paragraph with the fix: https://trello.com/c/jxloGMzO */}
+
+Every physics backend builds every shape. Not every renderer draws them: `addPrimitiveRigidBody`
+asks the visual factory for the same shape, and `@gg-web-engine/three` has no `CONVEX_HULL` mesh,
+so give such a body its own mesh through `Entity3d`.
+
+2D has <Api name="Shape2DDescriptor" />: `BOX`, `CIRCLE`, `CAPSULE` (standing along local Y),
+`CONVEX_HULL`, `POLYGON` (an outline that may be concave; the adapters split it into convex parts)
+and `COMPOUND`, whose children take a `rotation` in radians. Positions are `{ x, y }` and a rotation
+is one angle:
+
+```ts
+import { TypedGg2dWorld } from '@gg-web-engine/core';
+import { PixiGgWorld } from '@gg-web-engine/pixi';
+import { Rapier2dGgWorld } from '@gg-web-engine/rapier2d';
+declare const world: TypedGg2dWorld<PixiGgWorld, Rapier2dGgWorld>;
+// ---cut---
+// an L-shaped block, 2 m above the origin (Y points down), turned by 0.1 rad
+world.addPrimitiveRigidBody(
+  {
+    shape: { shape: 'POLYGON', vertices: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 0.3 }, { x: 0.3, y: 0.3 }, { x: 0.3, y: 1 }, { x: 0, y: 1 }] },
+    body: { mass: 2 },
+  },
+  { x: 0, y: -2 },
+  0.1,
+);
+```
+
+## Body types, mass and material
+
+`body` is a `Partial` of <Api name="BodyOptions" />; what you leave out takes the adapter's
+default. <Api name="BodyType" /> decides how the body moves:
+
+- `'dynamic'`: gravity, forces and collisions move it, according to its `mass` in kg. Always give
+  a dynamic body its mass: the backends don't agree on a default. {/* known-bug: on Ammo a dynamic body without `mass` never moves. Rewrite this item with the fix (default 1 kg): https://trello.com/c/8Vwa6Cuq */}
+- `'static'`: never moves; level geometry.
+- `'kinematic_pos'`: you move it by writing `position`/`rotation`; nothing pushes it, and it
+  pushes the dynamic bodies in its way. Moving platforms, doors.
+- `'kinematic_vel'`: you set `linearVelocity`/`angularVelocity` once and it keeps them. A turntable.
+
+Leave `bodyType` out and a body with a non-zero `mass` is dynamic, one without is static. Write a
+kinematic body's pose before the physics step, in an entity or tick controller ordered below
+`TickOrder.PHYSICS_SIMULATION` (see [Entities and the tick loop](/learn/concepts/entities-and-tick-loop/)):
+
+```ts
+import { createInlineTickController, TickOrder, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+// ---cut---
+const platform = world.addPrimitiveRigidBody(
+  { shape: { shape: 'BOX', dimensions: { x: 3, y: 3, z: 0.3 } }, body: { bodyType: 'kinematic_pos' } },
+  { x: 0, y: 0, z: 1 },
+);
+// slides 4 m either way; crates on it ride along
+createInlineTickController(world, TickOrder.PHYSICS_SIMULATION - 1).subscribe(([elapsed]) => {
+  platform.position = { x: 4 * Math.sin(elapsed / 1000), y: 0, z: 1 };
+});
+
+const turntable = world.addPrimitiveRigidBody(
+  { shape: { shape: 'CYLINDER', radius: 2, height: 0.2 }, body: { bodyType: 'kinematic_vel' } },
+  { x: 8, y: 0, z: 0.1 },
+);
+turntable.objectBody!.angularVelocity = { x: 0, y: 0, z: 0.5 }; // rad/s around +Z, for good
+```
+
+`friction` (0 is ice) and `restitution` (0 absorbs a hit, 1 bounces back fully) describe the
+surface. Each engine has its own defaults (Rapier: 0.5 and 0.1, Bullet: 0.5 and 0, matter-js: 0.1
+and 0) and its own rule for combining the values of two touching bodies, so set them where they
+matter. `entity.objectBody.bodyOptions` reads the full set back. Only the collision groups change
+after creation: to change mass or type, create a new body.
+
+## Forces, impulses and velocity
+
+Every rigid body has `applyForce`, `applyImpulse`, `applyTorque` and `applyTorqueImpulse`. A force
+acts during the next physics step only, so a continuous one (wind, a thruster, drag) is applied on
+every tick, before the step. An impulse changes the velocity at once by `impulse / mass`. Given a
+world point, either also spins the body:
+
+```ts
+import { createInlineTickController, TickOrder, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+// ---cut---
+const balloon = world.addPrimitiveRigidBody(
+  { shape: { shape: 'SPHERE', radius: 0.5 }, body: { mass: 0.2 } },
+  { x: 0, y: 0, z: 2 },
+);
+const body = balloon.objectBody!;
+// lift a little stronger than its weight (0.2 kg × 9.82 m/s²), re-applied every tick
+createInlineTickController(world, TickOrder.PHYSICS_SIMULATION - 1).subscribe(() => {
+  body.applyForce({ x: 0, y: 0, z: 2.2 });
+});
+// a kick on its top: 1 N·s gives 5 m/s sideways, and a spin
+body.applyImpulse({ x: 1, y: 0, z: 0 }, { x: 0, y: 0, z: 2.5 });
+```
+
+Prefer these to writing `linearVelocity` every tick, which overrides the solver. Writing it once is
+fine: launching a projectile sets its velocity right after creating it. A static or kinematic body,
+or one not in a world, ignores forces and impulses.
+
+## Collisions
+
+`Entity3d.onCollisionStart` fires when the entity's body starts touching another rigid body, once
+per pair however many parts touch, with the other `entity`, the contact `position` and `normal`
+(pointing away from this body), the `relativeVelocity` and an `impulse`. `onCollisionEnd` emits
+the other entity when they separate, or `null` when the other body was removed while touching:
+
+```ts
+import { Pnt3, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+declare const crate: ReturnType<typeof world.addPrimitiveRigidBody>;
+declare function playThud(at: { x: number; y: number; z: number }, volume: number): void;
+// ---cut---
+crate.onCollisionStart.subscribe(({ entity, position, relativeVelocity }) => {
+  const speed = Pnt3.len(relativeVelocity);
+  if (speed > 1) {
+    playThud(position, Math.min(speed / 10, 1));
+  }
+  console.log('crate hit', entity?.name);
+});
+```
+
+Events arrive after the physics step, so a handler may remove either entity. `impulse` is computed
+differently per engine: compare it only with other hits on the same backend. Ammo derives these
+events by scanning contacts on every step; a large Ammo scene that never listens can set the
+world's <Api name="ammo:AmmoWorldComponent.enableCollisionEvents" /> to `false`.
+
+## Triggers
+
+A trigger is a volume that reports bodies overlapping it and stops nothing. Create one with the
+factory's `createTrigger` and wrap it in a <Api name="Trigger3dEntity" /> (2D:
+<Api name="Trigger2dEntity" />), which polls it on every tick:
+
+```ts
+import { Trigger3dEntity, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+// ---cut---
+const killZone = new Trigger3dEntity(
+  world.physicsWorld.factory.createTrigger({ shape: 'BOX', dimensions: { x: 200, y: 200, z: 1 } }),
+);
+killZone.position = { x: 0, y: 0, z: -20 }; // set the pose on the entity
+world.addEntity(killZone);
+
+killZone.onEntityEntered.subscribe(entity => world.removeEntity(entity, true));
+killZone.onEntityLeft.subscribe(entity => {
+  if (entity && !entity.world) console.log(entity.name, 'was removed while inside');
+});
+```
+
+Bodies and characters both count, and the overlap is the real shapes', not their bounding boxes.
+An entity removed while inside still produces `onEntityLeft`, with its `world` already `null`. A
+`MESH` trigger has no inside: it reports only bodies crossing its triangles, so build volumes from
+`CONVEX_HULL` or a `COMPOUND` of convex shapes. Raycasts and character controllers pass through
+triggers. In level JSON, the `"Trigger"` class can wire `onEntityEntered` straight to a blueprint
+such as `RemoveEntity` (see [Levels](/learn/building/levels/)).
+
+## Collision groups
+
+Two bodies collide only when each one's `ownCollisionGroups` shares a group with the other's
+`interactWithCollisionGroups`. `registerCollisionGroup()` hands out a new group (15 on every
+backend, beside the main one; one more throws). Because the rule runs both ways, narrowing what a
+body hits usually means changing its partners too:
+
+```ts
+import { TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+// ---cut---
+const main = world.physicsWorld.mainCollisionGroup;
+const debris = world.physicsWorld.registerCollisionGroup();
+
+// the ground collides with debris as well as with everything in the main group
+world.addPrimitiveRigidBody(
+  {
+    shape: { shape: 'BOX', dimensions: { x: 50, y: 50, z: 1 } },
+    body: { bodyType: 'static', ownCollisionGroups: [main], interactWithCollisionGroups: [main, debris] },
+  },
+  { x: 0, y: 0, z: -0.5 },
+);
+// debris lands on the ground, but its pieces pass through each other
+for (let i = 0; i < 20; i++) {
+  world.addPrimitiveRigidBody(
+    {
+      shape: { shape: 'BOX', dimensions: { x: 0.3, y: 0.3, z: 0.3 } },
+      body: { mass: 1, ownCollisionGroups: [debris], interactWithCollisionGroups: [main] },
+    },
+    { x: 0, y: 0, z: 2 + i * 0.4 },
+  );
+}
+```
+
+{/* known-bug: default collision groups differ by backend and between code and level JSON. Rewrite this aside with the fix (main group only everywhere): https://trello.com/c/46G2ea7S */}
+
+<Aside type="caution" title="Defaults differ">
+A body created in code without groups is in the main group only on Ammo and Rapier, and in every
+group on matter-js. A body from a level JSON is in every group on Rapier and matter-js, and in the
+main group only on Ammo. Everything collides with everything either way, but a body in a group of
+its own meets default bodies only where those are in every group. Give both sides explicit groups,
+as above, when a game runs on more than one backend. When adding a group to a body that has some,
+add to its list instead of replacing it, or it stops colliding with the level.
+</Aside>
+
+Groups can't keep two particular bodies apart while both still collide with the rest of the world.
+A character ignores specific bodies through its controller's `ignoredBodies` instead (see
+[Characters](/learn/building/characters/)).
+
+## Raycasts
+
+`world.physicsWorld.raycast({ from, to })` returns the nearest solid body on the segment:
+
+```ts
+import { TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+// ---cut---
+const from = { x: 0, y: -5, z: 1.6 };
+const hit = world.physicsWorld.raycast({ from, to: { x: 0, y: 30, z: 1.6 } });
+if (hit.hasHit) {
+  console.log(hit.hitBody?.entity?.name, hit.hitDistance, hit.hitPoint, hit.hitNormal);
+}
+
+// only bodies of the main group
+const groundHit = world.physicsWorld.raycast({
+  from,
+  to: { x: 0, y: -5, z: -10 },
+  collisionFilterMask: [world.physicsWorld.mainCollisionGroup],
+});
+```
+
+`collisionFilterMask` lists the groups a body must belong to for the ray to hit it, and
+`collisionFilterGroups` the groups the ray counts as; leave both out to hit everything. Triggers
+are never hit. A ray has no "except me": one cast from inside a body hits that body (at distance 0
+on Ammo and Rapier), so start it a little outside the caster's own shape. A body created on this tick
+shows up after the next physics step on Ammo and Rapier.
+
+## Fast bodies, sleeping and the time step
+
+**CCD.** A fast dynamic body can pass through a thin wall between two steps. `ccd: true` sweeps its
+motion over each step instead, at some cost. Rapier sweeps the real shape, Ammo an approximating
+sphere, and matter-js has no CCD (it warns and ignores the flag).
+
+**Sleeping.** Engines stop simulating dynamic bodies at rest until something touches or moves them.
+`isSleeping`, `wakeUp()` and `sleep()` are on every rigid body. `canSleep: false` keeps a body
+awake, for one whose motion matters even when it stops for a moment. matter-js bodies never fall
+asleep on their own, and writing a sleeping matter-js body's position or velocity doesn't wake it.
+
+**The step.** By default the world calls `physicsWorld.simulate(delta)` once per tick with that
+tick's delta, which the world clock caps at 250 ms. Ammo and Rapier 3D split each call into equal
+substeps of at most <Api name="IPhysicsWorldComponent.fixedTimeStep" /> (0.01 s, in seconds), up to
+<Api name="IPhysicsWorldComponent.maxSubSteps" /> (100) of them; matter-js and Rapier 2D take one
+step per call. For a step of constant length whatever the frame rate (replays, tuning that
+drifts with frame rate), pass `fixedPhysicsStep` in milliseconds:
+
+```ts
+import { Gg3dWorld } from '@gg-web-engine/core';
+import { ThreeSceneComponent } from '@gg-web-engine/three';
+import { Rapier3dWorldComponent } from '@gg-web-engine/rapier3d';
+// ---cut---
+const world = new Gg3dWorld({
+  visualScene: new ThreeSceneComponent(),
+  physicsWorld: new Rapier3dWorldComponent(),
+  fixedPhysicsStep: 1000 / 60, // simulate() always gets 16.7 ms
+  maxPhysicsStepsPerTick: 4, // a tick that falls further behind drops the rest
+});
+```
+
+The world then calls `simulate` zero, one or several times per tick and carries the remainder over.
+Bodies are drawn where the last step left them, with no interpolation, so on a display faster than
+the step they move in visible jumps. Leave it unset unless something depends on the step length.
+
+## Grabbable props
+
+A Half-Life-style carry is two built-ins: <Api name="Grabbable3dEntity" /> (a dynamic body pulled
+towards a hold point by its velocity, so walls still stop it) and <Api name="ObjectGrabController" />
+(`E` picks up or drops what the camera aims at within 3 m, the left mouse button throws). Pair the
+controller with a player character, set up as in [Characters](/learn/building/characters/):
+
+```ts
+import { CharacterController3dEntity, ObjectGrabController, PlayerCharacterController, Renderer3dEntity, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+declare const player: CharacterController3dEntity;
+declare const renderer: Renderer3dEntity;
+declare const playerController: PlayerCharacterController;
+// ---cut---
+world.addGrabbablePrimitive(
+  {
+    shape: { shape: 'BOX', dimensions: { x: 0.5, y: 0.5, z: 0.5 } },
+    body: { bodyType: 'dynamic', mass: 3, restitution: 0.05, ccd: true },
+  },
+  { x: 1, y: 2, z: 0.25 },
+);
+// the same keyboard and mouse as the player's controller; while held, the prop doesn't block the player
+world.addEntity(new ObjectGrabController(world.keyboardInput, playerController.mouseInput, renderer, player));
+```
+
+Give carried props `ccd: true`, since the hold spring can push them at 20 m/s into a wall, and a
+low restitution, or they jitter when pressed against one. `new Grabbable3dEntity(...)` takes any
+mesh and body, such as a loaded model with a collider built from its bounds, as the portal-room
+example does.
+
+## Where the backends differ
+
+Every backend of one dimension passes the same contract tests (units, events, shapes, raycasts),
+but the simulation is the library's own: retune masses, friction and vehicles after switching. The
+classes behind each contract:
+
+<BackendMatrix group="physics-3d" />
+
+<BackendMatrix group="physics-2d" />
+
+- **Ammo vs Rapier (3D).** CCD sweeps a sphere on Ammo, the real shape on Rapier. Rapier has native
+  position- and velocity-driven kinematic bodies; Ammo moves `kinematic_vel` bodies itself once per
+  `simulate()`. Default collision groups differ (above), and a ray without filters counts as the
+  main group on Ammo, so it misses bodies that don't interact with that group. {/* known-bug: default groups and unfiltered Ammo rays. Drop the two sentences before this comment with the fix: https://trello.com/c/46G2ea7S */} On Ammo, a trigger
+  and a body that are both `MESH` or `PLANE` overlap whenever their bounding boxes do.
+- **matter-js vs Rapier (2D).** matter-js has no CCD and no kinematic bodies: both kinematic types
+  become static bodies, which don't carry what rests on them. Its bodies sleep only when told to.
+  Round bodies take long to settle on slopes.
+
+The [Backends](/backends/) page has the full matrices and download sizes.
+
+<ExampleCards dirs={['3d/primitives', '3d/shooter', '3d/portal-room', '2d/primitives']} />
+
+<ApiCards names={['BodyOptions', 'Shape3DDescriptor', 'IRigidBodyComponent', 'CollisionEvent', 'Trigger3dEntity', 'RaycastOptions', 'Grabbable3dEntity', 'IPhysicsWorldComponent']} />

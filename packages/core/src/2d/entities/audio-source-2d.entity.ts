@@ -35,6 +35,13 @@ export class AudioSource2dEntity<TypeDoc extends Gg2dWorldTypeDocRepo = Gg2dWorl
     this._rotation = value;
   }
 
+  /**
+   * @param source - The wrapped audio source component, e.g. from `audioScene.factory.createSource`:
+   * added to the world and disposed with this entity. Volume, looping and the distance settings are
+   * read and changed on it
+   * @param attachTo - Something to follow: its `position` and `rotation` are copied onto the source
+   * every tick. Without it the entity starts at the source's own pose and stays where it is put
+   */
   constructor(
     public readonly source: TypeDoc['aTypeDoc']['source'],
     private readonly attachTo?: IPositionable2d | null,
@@ -54,14 +61,20 @@ export class AudioSource2dEntity<TypeDoc extends Gg2dWorldTypeDocRepo = Gg2dWorl
     }
   }
 
+  /**
+   * Starts playing the source, from where `pause()` left off, or from the start. Does nothing while
+   * already playing.
+   */
   public play(): void {
     this.source.play();
   }
 
+  /** Pauses the source, keeping the playback position for the next `play()`. */
   public pause(): void {
     this.source.pause();
   }
 
+  /** Stops the source and rewinds it to the start of its clip. */
   public stop(): void {
     this.source.stop();
   }

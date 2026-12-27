@@ -61,7 +61,9 @@ export interface BlueprintNodeJson {
  * whatever value (if any) `from` fired with.
  */
 export interface BlueprintLinkJson {
+  /** The output pin the wire starts at. */
   from: BlueprintPinRef;
+  /** The input pin the wire feeds, triggered with each value `from` fires. */
   to: BlueprintPinRef;
 }
 

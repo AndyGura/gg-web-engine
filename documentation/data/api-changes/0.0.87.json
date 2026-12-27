@@ -1,0 +1,90 @@
+{
+ "version": "0.0.87",
+ "previous": "0.0.86",
+ "added": [
+  {
+   "key": "audio:WebAudioSceneComponentBase.ownsContext",
+   "pkg": "audio",
+   "name": "WebAudioSceneComponentBase.ownsContext",
+   "kind": "accessor",
+   "member": true,
+   "from": "WebAudioSceneComponentBase"
+  },
+  {
+   "key": "audio:WebAudioSceneOptions",
+   "pkg": "audio",
+   "name": "WebAudioSceneOptions",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "audio:RESUME_GESTURE_EVENTS",
+   "pkg": "audio",
+   "name": "RESUME_GESTURE_EVENTS",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "audio:VOICE_UPKEEP_INTERVAL_MS",
+   "pkg": "audio",
+   "name": "VOICE_UPKEEP_INTERVAL_MS",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "audio:VOICE_UPKEEP_WATCH_MS",
+   "pkg": "audio",
+   "name": "VOICE_UPKEEP_WATCH_MS",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  }
+ ],
+ "removed": [],
+ "changed": [
+  {
+   "key": "audio:WebAudioScene2dComponent.constructor",
+   "pkg": "audio",
+   "name": "WebAudioScene2dComponent.constructor",
+   "kind": "constructor",
+   "member": true,
+   "from": "WebAudioScene2dComponent"
+  },
+  {
+   "key": "audio:WebAudioScene3dComponent.constructor",
+   "pkg": "audio",
+   "name": "WebAudioScene3dComponent.constructor",
+   "kind": "constructor",
+   "member": true,
+   "from": "WebAudioScene3dComponent"
+  },
+  {
+   "key": "audio:WebAudioSceneComponentBase.constructor",
+   "pkg": "audio",
+   "name": "WebAudioSceneComponentBase.constructor",
+   "kind": "constructor",
+   "member": true,
+   "from": "WebAudioSceneComponentBase"
+  },
+  {
+   "key": "core:VERSION",
+   "pkg": "core",
+   "name": "VERSION",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  }
+ ],
+ "moved": [],
+ "counts": {
+  "added": 5,
+  "removed": 0,
+  "changed": 4,
+  "moved": 0,
+  "newSymbols": 4,
+  "newMembers": 1
+ }
+}

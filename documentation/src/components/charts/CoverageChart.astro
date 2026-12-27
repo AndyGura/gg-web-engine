@@ -1,0 +1,72 @@
+---
+// Share of each package's public API with a doc comment, as bars on a 0-100% track. Data: the
+// current sources (scripts/lib/coverage.mjs).
+import ChartFrame from './ChartFrame.astro';
+import { coverage, url } from '../../lib/data';
+
+const rows = Object.entries(coverage().packages as Record<string, any>)
+  .map(([pkg, p]) => ({ pkg, ...p, share: p.documented / p.public }))
+  .sort((a, b) => b.share - a.share);
+const W = 760;
+const LABEL = 150;
+const BAR = 16;
+const GAP = 12;
+const H = rows.length * (BAR + GAP) + 26;
+const w = (s: number) => s * (W - LABEL - 70);
+---
+
+<ChartFrame
+  id="doc-coverage"
+  title="Doc comment coverage by package"
+  caption="Public symbols and the public members their classes declare, counted from the current sources by <code>documentation/scripts/lib/coverage.mjs</code>. <code>node documentation/scripts/doc-coverage.mjs packages/&lt;name&gt;/src</code> lists what is missing."
+>
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Bar chart of documented share per package">
+    {
+      [0, 0.25, 0.5, 0.75, 1].map(t => (
+        <g>
+          <line x1={LABEL + w(t)} x2={LABEL + w(t)} y1="0" y2={H - 20} stroke="var(--gg-line)" stroke-width="1" />
+          <text x={LABEL + w(t)} y={H - 6} font-size="11" fill="var(--gg-faint)" text-anchor="middle">
+            {t * 100}%
+          </text>
+        </g>
+      ))
+    }
+    {
+      rows.map((r, i) => {
+        const y = i * (BAR + GAP) + 4;
+        const tip = `<b>@gg-web-engine/${r.pkg}</b><br>${r.documented.toLocaleString('en-US')} of ${r.public.toLocaleString('en-US')} documented (${(r.share * 100).toFixed(1)}%)`;
+        return (
+          <g>
+            <a href={url(`/api/${r.pkg}/`)}>
+              <text x={LABEL - 10} y={y + BAR / 2 + 4} font-size="12" text-anchor="end" fill="var(--gg-fg)" font-family="var(--sl-font-mono)">
+                {r.pkg}
+              </text>
+            </a>
+            <rect x={LABEL} y={y} width={w(1)} height={BAR} rx="4" fill="var(--gg-surface-2)" />
+            <rect x={LABEL} y={y} width={Math.max(2, w(r.share))} height={BAR} rx="4" style="fill:var(--gg-series-1)" data-tip={tip} tabindex="0" />
+            <text x={LABEL + w(1) + 8} y={y + BAR / 2 + 4} font-size="11.5" fill="var(--gg-muted)">
+              {(r.share * 100).toFixed(1)}%
+            </text>
+          </g>
+        );
+      })
+    }
+  </svg>
+  <table class="gg-plain" slot="table">
+    <thead>
+      <tr><th>Package</th><th class="num">Public</th><th class="num">Documented</th><th class="num">Share</th></tr>
+    </thead>
+    <tbody>
+      {
+        rows.map(r => (
+          <tr>
+            <td><code>@gg-web-engine/{r.pkg}</code></td>
+            <td class="num">{r.public.toLocaleString('en-US')}</td>
+            <td class="num">{r.documented.toLocaleString('en-US')}</td>
+            <td class="num">{(r.share * 100).toFixed(1)}%</td>
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</ChartFrame>

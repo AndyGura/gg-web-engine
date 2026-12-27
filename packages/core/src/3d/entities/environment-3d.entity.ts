@@ -43,6 +43,12 @@ export class Environment3dEntity<VTypeDoc extends VisualTypeDocRepo3D = VisualTy
     super();
   }
 
+  /**
+   * Applies `environment` to the scene this entity draws into: the world's visual scene, or the
+   * scene of its nearest `ISceneOwner` ancestor (a backdrop). Does nothing in a world without a
+   * visual scene. Called by the world from `addEntity`.
+   * @throws when it is inside a backdrop and `environment` has a `background`
+   */
   onSpawned(world: Gg3dWorld<Gg3dWorldTypeDocVPatch<VTypeDoc>>) {
     if (findSceneOwner(this)) {
       assertNoBackdropBackground(this.environment, `Environment3dEntity "${this.name}" in a backdrop`);
@@ -56,6 +62,11 @@ export class Environment3dEntity<VTypeDoc extends VisualTypeDocRepo3D = VisualTy
     applyEnvironmentOverride(scene, this, this.environment);
   }
 
+  /**
+   * Takes this entity's settings off the scene: each field it set goes back to what the most
+   * recently spawned remaining environment entity sets, or to its value from before any of them.
+   * Called by the world from `removeEntity`.
+   */
   onRemoved() {
     if (this.appliedTo) {
       removeEnvironmentOverride(this.appliedTo, this);

@@ -41,6 +41,13 @@ const CF_KINEMATIC_OBJECT = 2;
  * sleep at all. */
 const DISABLE_DEACTIVATION = 4;
 
+/**
+ * The Ammo.js (Bullet) `IPhysicsBody3dComponentFactory` (`AmmoWorldComponent.factory`): builds
+ * Bullet collision shapes and wraps them in rigid bodies (`btRigidBody`), triggers
+ * (`btPairCachingGhostObject`), raycast vehicles and character controllers. Shapes are Z-up:
+ * capsules, cylinders and cones use Bullet's `Z` variants, and a `'PLANE'` is the XY plane with its
+ * normal along `+Z`.
+ */
 export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTypeDocRepo> {
   constructor(protected readonly world: AmmoWorldComponent) {}
 
@@ -172,6 +179,19 @@ export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTy
     return shape;
   }
 
+  /**
+   * Builds a `btRigidBody` around an already-built Bullet shape and wraps it. `createRigidBody`
+   * calls it with a shape built from the descriptor; call it directly to share one native shape
+   * between bodies. The shape is never freed by the body.
+   *
+   * `bodyType` defaults to `'dynamic'` when `options.mass` is non-zero, `'static'` otherwise; for any
+   * other type than `'dynamic'` the mass is 0 (written back into `options.mass`). Kinematic bodies,
+   * and dynamic ones with `canSleep: false`, never deactivate. `ccd` (dynamic bodies only) uses
+   * Bullet's swept-sphere CCD, sized from the body's bounding box. Rolling and spinning friction are
+   * fixed at 0.05.
+   * @param shapeDescr - the descriptor `nativeShape` was built from, kept as the body's `shape`.
+   * @param transform - the starting pose; the origin and identity rotation when left out.
+   */
   public createRigidBodyFromShape(
     nativeShape: Ammo.btCollisionShape,
     shapeDescr: Shape3DDescriptor,
@@ -300,6 +320,13 @@ export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTy
     return comp;
   }
 
+  /**
+   * Builds a `btPairCachingGhostObject` with no contact response around an already-built Bullet
+   * shape and wraps it in an `AmmoTriggerComponent`. `createTrigger` calls it with a shape built from
+   * the descriptor (and warns about concave shapes); call it directly to reuse a native shape.
+   * @param shapeDescr - the descriptor `nativeShape` was built from, kept as the trigger's `shape`.
+   * @param transform - the starting pose; the origin and identity rotation when left out.
+   */
   public createTriggerFromShape(
     nativeShape: Ammo.btCollisionShape,
     shapeDescr: Shape3DDescriptor,

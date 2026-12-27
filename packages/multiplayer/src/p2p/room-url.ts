@@ -20,6 +20,10 @@ export function generateRoomId(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+/**
+ * Whether `id` is a valid room id: a UUID v4 (any letter case). `false` for `null`, `undefined`
+ * and the empty string.
+ */
 export function isValidRoomId(id: string | null | undefined): id is string {
   return !!id && UUID_V4.test(id);
 }

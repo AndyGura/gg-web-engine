@@ -322,11 +322,16 @@ type ThreeSkyBake = {
  * (`mesh`), or drawn into a cube texture (`bake`) and shown or used for lighting from there.
  */
 export class ThreeProceduralSky {
+  /**
+   * The sky's `ShaderMaterial` (`BackSide`, no depth test or write, no fog), shared by `mesh` and
+   * the box drawn into bakes. Its uniforms are set by `setOptions`, `setFrameYaw` and `advance`.
+   */
   public readonly material: ShaderMaterial;
   /** The sky drawn directly: a box the shader puts at the far plane, around whichever camera renders it. */
   public readonly mesh: Mesh;
 
   private _options: ResolvedProceduralSky3dOpts | null = null;
+  /** The settings last given to `setOptions`; `null` until the first call. */
   public get options(): ResolvedProceduralSky3dOpts | null {
     return this._options;
   }
@@ -538,6 +543,9 @@ export class ThreeProceduralSky {
     this.bakes.delete(renderer);
   }
 
+  /**
+   * Takes `mesh` out of its parent and frees its geometry, the material and every renderer's bake.
+   */
   dispose(): void {
     this.mesh.removeFromParent();
     this.mesh.geometry.dispose();

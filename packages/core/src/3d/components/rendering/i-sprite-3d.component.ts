@@ -50,6 +50,10 @@ export type SpriteMaterial3dOptions<Tex = unknown> = {
 /**
  * Part of a texture, normalized: `x`, `y` the top-left corner (image coordinates, `y` down),
  * `width`, `height` its size - `{ x: 0, y: 0, width: 1, height: 1 }` is the whole image.
+ * @property x - Left edge, as a fraction of the image's width (`0` the left edge of the image).
+ * @property y - Top edge, as a fraction of the image's height (`0` the top of the image).
+ * @property width - Width of the region, as a fraction of the image's width.
+ * @property height - Height of the region, as a fraction of the image's height.
  */
 export type SpriteRegion = { x: number; y: number; width: number; height: number };
 
@@ -133,10 +137,15 @@ export type SpriteDrawView = SpriteView & {
  * (`size` in the sprite's `sizeMode` unit). The sprite's own values are left as they are.
  */
 export type SpriteDrawOverride = {
+  /** Width and height for this draw, in meters or pixels (the sprite's `sizeMode`). */
   size?: Point2;
+  /** Tint for this draw, `0xRRGGBB` (sRGB). */
   color?: number;
+  /** Opacity for this draw, `0` to `1`. */
   opacity?: number;
+  /** Turn in its own plane for this draw, in radians, counter-clockwise as seen by the viewer. */
   angle?: number;
+  /** Meters drawn nearer the camera for this draw - see `Sprite3dOptions.depthBias`. */
   depthBias?: number;
 };
 
@@ -165,13 +174,23 @@ export interface ISprite3dComponent<
 > extends IDisplayObject3dComponent<VTypeDoc> {
   /** How the sprite is drawn, as created (`texture` reflects later changes). */
   readonly spriteOptions: Readonly<SpriteMaterial3dOptions<VTypeDoc['texture']>>;
+  /**
+   * The image drawn, or `null` for a plain white quad (tinted by `color`). Can be swapped at any
+   * time; the sprite doesn't own it, so swapping or disposing the sprite never frees it.
+   */
   texture: VTypeDoc['texture'] | null;
   /** Width and height in meters or pixels (`spriteOptions.sizeMode`). */
   size: Point2;
+  /**
+   * The point of the sprite drawn at its position, in fractions of the sprite as its image shows
+   * it (`0.5, 0.5` the center) - see `Sprite3dOptions.anchor`.
+   */
   anchor: Point2;
+  /** The part of the texture drawn (an atlas frame); `{ x: 0, y: 0, width: 1, height: 1 }` is all of it. */
   region: SpriteRegion;
   /** Tint, `0xRRGGBB` (sRGB). */
   color: number;
+  /** Opacity, `0` (invisible) to `1`. */
   opacity: number;
   /** Turn in its own plane in radians, counter-clockwise as seen by the viewer. */
   angle: number;

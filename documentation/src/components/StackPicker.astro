@@ -1,0 +1,115 @@
+---
+// The install command for each supported stack, one tab per renderer + physics pair.
+interface Props {
+  variant?: 'dark' | 'plain';
+}
+const { variant = 'plain' } = Astro.props;
+const STACKS = [
+  { label: '3D · Three.js + Rapier', pkgs: ['three', 'rapier3d'] },
+  { label: '3D · Three.js + Ammo.js', pkgs: ['three', 'ammo'] },
+  { label: '2D · Pixi.js + Rapier', pkgs: ['pixi', 'rapier2d'] },
+  { label: '2D · Pixi.js + Matter.js', pkgs: ['pixi', 'matter'] },
+];
+const cmd = (pkgs: string[]) => `npm install ${['core', ...pkgs].map(p => `@gg-web-engine/${p}`).join(' ')}`;
+---
+
+<div class:list={['gg-installer', variant]} data-installer role="group" aria-label="Install command">
+  <div class="opts" role="tablist">
+    {
+      STACKS.map((s, i) => (
+        <button type="button" role="tab" aria-selected={i === 0 ? 'true' : 'false'} data-cmd={cmd(s.pkgs)}>
+          {s.label}
+        </button>
+      ))
+    }
+  </div>
+  <div class="cmd">
+    <code data-cmd-out>{cmd(STACKS[0].pkgs)}</code>
+    <button type="button" class="gg-copy" data-copy={cmd(STACKS[0].pkgs)}>Copy</button>
+  </div>
+</div>
+
+<script>
+  for (const box of document.querySelectorAll<HTMLElement>('[data-installer]')) {
+    const out = box.querySelector<HTMLElement>('[data-cmd-out]')!;
+    const copy = box.querySelector<HTMLButtonElement>('.gg-copy')!;
+    const tabs = [...box.querySelectorAll<HTMLButtonElement>('[data-cmd]')];
+    for (const tab of tabs) {
+      tab.addEventListener('click', () => {
+        for (const t of tabs) t.setAttribute('aria-selected', String(t === tab));
+        out.textContent = tab.dataset.cmd!;
+        copy.dataset.copy = tab.dataset.cmd!;
+      });
+    }
+  }
+</script>
+
+<style>
+  .gg-installer {
+    border-radius: 12px;
+    overflow: hidden;
+    max-width: 40rem;
+    border: 1px solid var(--gg-line);
+    background: var(--gg-surface);
+  }
+  .gg-installer.dark {
+    background: rgba(5, 9, 20, 0.65);
+    border-color: rgba(140, 170, 230, 0.2);
+  }
+  .opts {
+    display: flex;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--gg-line);
+    scrollbar-width: none;
+  }
+  .dark .opts {
+    border-color: rgba(140, 170, 230, 0.16);
+  }
+  .opts button {
+    background: none;
+    border: 0;
+    color: var(--gg-muted);
+    padding: 0.55rem 0.75rem;
+    font-size: 0.78rem;
+    cursor: pointer;
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+  }
+  .dark .opts button {
+    color: #8d9bb9;
+  }
+  .opts button[aria-selected='true'] {
+    color: var(--gg-fg);
+    border-bottom-color: var(--sl-color-accent);
+  }
+  .dark .opts button[aria-selected='true'] {
+    color: #eef3fc;
+    border-bottom-color: #38bdf8;
+  }
+  .cmd {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 0.9rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.78rem;
+  }
+  .cmd code {
+    overflow-x: auto;
+    white-space: nowrap;
+    scrollbar-width: none;
+    flex: 1;
+    min-width: 0;
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--gg-fg);
+  }
+  .dark .cmd code {
+    color: #d4def2;
+  }
+  .dark :global(.gg-copy) {
+    border-color: #2a3756;
+    color: #aab6cf;
+  }
+</style>

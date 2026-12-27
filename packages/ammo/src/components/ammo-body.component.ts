@@ -3,7 +3,19 @@ import { AmmoWorldComponent } from './ammo-world.component';
 import Ammo from '../ammo.js/ammo';
 import { AmmoGgWorld } from '../types';
 
+/**
+ * What every Ammo.js body component shares (rigid bodies, triggers, character controllers): one
+ * Bullet collision object (`nativeBody`), its pose, its collision groups and its registration in
+ * `nativeBodyReverseMap`. Collision groups are 16 bits; a new body owns and interacts with the
+ * world's `mainCollisionGroup` only.
+ */
 export abstract class AmmoBodyComponent<T extends Ammo.btCollisionObject> {
+  /**
+   * Every live body component by its collision object's native pointer (`Ammo.getPointer`), for
+   * turning what Bullet reports (contacts, overlaps, ray hits) back into components. Entries are
+   * added on construction and removed on `dispose()`; a freed pointer can be reused by a later
+   * allocation.
+   */
   public static nativeBodyReverseMap: Map<number, AmmoBodyComponent<any>> = new Map<number, AmmoBodyComponent<any>>();
 
   private static _scratchVector: Ammo.btVector3 | null = null;
@@ -134,6 +146,11 @@ export abstract class AmmoBodyComponent<T extends Ammo.btCollisionObject> {
 
   abstract entity: IEntity | null;
 
+  /**
+   * The underlying Bullet collision object: a `btRigidBody` for a rigid body, a
+   * `btPairCachingGhostObject` for a trigger or character controller. Freed by `dispose()`; its
+   * collision shape is freed only by a character controller, whose capsule is its own.
+   */
   get nativeBody(): T {
     return this._nativeBody;
   }

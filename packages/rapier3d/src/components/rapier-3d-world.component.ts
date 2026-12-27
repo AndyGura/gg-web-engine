@@ -126,6 +126,7 @@ export class Rapier3dWorldComponent implements IPhysicsWorld3dComponent<Rapier3d
   readonly mainCollisionGroup: CollisionGroup = 0;
 
   protected _nativeWorld: World | null = null;
+  /** The underlying Rapier `World`. Throws until `init()` has resolved. */
   public get nativeWorld(): World {
     if (!this._nativeWorld) {
       throw notInitializedError(
@@ -139,6 +140,12 @@ export class Rapier3dWorldComponent implements IPhysicsWorld3dComponent<Rapier3d
   }
 
   private _eventQueue: EventQueue | null = null;
+  /**
+   * The world's one Rapier `EventQueue` (created with `autoDrain`), which every step writes
+   * collision and sensor events to. `simulate()` drains it after each substep and routes the events
+   * to the bodies and triggers; don't drain it elsewhere, or they miss those events. Throws until
+   * `init()` has resolved.
+   */
   public get eventQueue(): EventQueue {
     if (!this._eventQueue) {
       throw notInitializedError(

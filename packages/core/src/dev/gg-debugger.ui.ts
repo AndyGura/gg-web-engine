@@ -47,6 +47,17 @@ const performanceStatsSnapshotEqual = (a: PerformanceStatsSnapshot, b: Performan
   return true;
 };
 
+/**
+ * The stats and debug panels that `GgStatic` shows for its selected world (`showStats`,
+ * `showDebugControls`). A development aid, not part of the engine's public API contract and not
+ * meant for production builds; apps switch the panels through `GgStatic` rather than calling this
+ * class.
+ *
+ * The stats panel is stats.js's frame-rate meter, measuring from the start to the end of each world
+ * tick. The debug panel, fixed to the top right of the page, has a physics debug view switch per
+ * renderer, a time scale slider (0 to 5) and a per-entity frame time breakdown driven by a
+ * `PerformanceMeterEntity` it adds to the world; it redraws when something it shows changes.
+ */
 export class GgDebuggerUI {
   private ui: {
     stats: Stats | null;
@@ -58,12 +69,17 @@ export class GgDebuggerUI {
 
   private statsRemoved$: Subject<void> = new Subject<void>();
 
+  /** Whether the stats panel is on the page. */
   public get showStats(): boolean {
     return !!this.ui.stats;
   }
 
   private currentWorld: GgWorld<any, any> | null = null;
 
+  /**
+   * Shows the stats panel measuring `selectedWorld`'s ticks, or removes it. Showing it for another
+   * world than the one it measures moves it there.
+   */
   public setShowStats(selectedWorld: GgWorld<any, any> | null, value: boolean) {
     if (value === this.showStats) {
       if (value && this.currentWorld !== selectedWorld) {
@@ -101,10 +117,15 @@ export class GgDebuggerUI {
   private debugControlsRemoved$: Subject<void> = new Subject<void>();
   private viewUpdated$: Subject<void> = new Subject<void>();
 
+  /** Whether the debug panel is on the page. */
   public get showDebugControls(): boolean {
     return !!this.ui.debugControlsContainer;
   }
 
+  /**
+   * Shows the debug panel for `selectedWorld`, or removes it. Showing it for another world than the
+   * one it shows rebuilds it for that world.
+   */
   public setShowDebugControls(selectedWorld: GgWorld<any, any> | null, value: boolean) {
     if (value === this.showDebugControls) {
       if (value && this.currentWorld !== selectedWorld) {
@@ -152,7 +173,16 @@ export class GgDebuggerUI {
     performanceStatsPaused: false,
   };
 
+  /**
+   * Which report of the performance meter the panel lists: `'AVG'` (each row as a share of the
+   * average frame time) or `'PEAK'` (each row's longest time in a single frame, in milliseconds).
+   * Set from the panel.
+   */
   perfStatsMode: 'AVG' | 'PEAK' = 'AVG';
+  /**
+   * Whether the panel's performance meter groups entities by hierarchy (see
+   * `PerformanceMeterEntity.hierarchy`). Set from the panel.
+   */
   perfStatsHierarchy: boolean = false;
   private performanceStatsSnapshot: PerformanceStatsSnapshot = null;
 
@@ -184,6 +214,7 @@ export class GgDebuggerUI {
     return null;
   }
 
+  /** The inline `style` attribute of each row of the debug panel. */
   css = "style='display:flex;align-items:center;margin:0.25rem;'";
 
   private renderControls(debugControlsContainer: HTMLDivElement) {

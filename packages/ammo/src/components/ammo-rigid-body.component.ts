@@ -16,6 +16,14 @@ import {
 import { Observable, Subject } from 'rxjs';
 import { AmmoGgWorld, AmmoPhysicsTypeDocRepo } from '../types';
 
+/**
+ * Wraps a Bullet `btRigidBody` (`nativeBody`) as an `IRigidBody3dComponent`. Built by
+ * `AmmoFactory.createRigidBody`. Pose and velocity setters wake a sleeping body. Bullet has no
+ * velocity-driven kinematic body, so a `'kinematic_vel'` body is moved by `AmmoWorldComponent`
+ * once per `simulate()` call from its velocities. Collision events are derived from Bullet's
+ * contact manifolds after each step (see `AmmoWorldComponent.enableCollisionEvents`).
+ * `dispose()` frees the native body but not its collision shape, which bodies may share.
+ */
 export class AmmoRigidBodyComponent
   extends AmmoBodyComponent<Ammo.btRigidBody>
   implements IRigidBody3dComponent<AmmoPhysicsTypeDocRepo>
@@ -238,6 +246,14 @@ export class AmmoRigidBodyComponent
     this.onCollisionEnd$.next(other);
   }
 
+  /**
+   * Wraps an existing native body; `AmmoFactory.createRigidBody` builds one with matching settings.
+   * @param shape - the descriptor of the body's collision shape.
+   * @param bodyType - how the body moves (see `BodyType`). Bullet can't tell `'kinematic_pos'` from
+   * `'kinematic_vel'`, so the component keeps it; it must match the native body's collision flags.
+   * @param ccd - whether continuous collision detection was set up on the native body.
+   * @param canSleep - whether the native body may deactivate when it comes to rest.
+   */
   constructor(
     protected readonly world: AmmoWorldComponent,
     protected _nativeBody: Ammo.btRigidBody,
@@ -249,6 +265,11 @@ export class AmmoRigidBodyComponent
     super(world, _nativeBody, shape);
   }
 
+  /**
+   * Creates a body with the same shape, body type, mass, friction, restitution, `ccd` and
+   * `canSleep`, at this body's current pose, not added to any world. The copy shares this body's
+   * native collision shape. Collision groups are not copied.
+   */
   clone(): AmmoRigidBodyComponent {
     return this.world.factory.createRigidBodyFromShape(
       this._nativeBody.getCollisionShape(),
@@ -284,6 +305,11 @@ export class AmmoRigidBodyComponent
     super.removeFromWorld(world, dispose);
   }
 
+  /**
+   * Removes the body from the Bullet world and adds it again with its current collision group
+   * masks, which Bullet only reads on `addRigidBody`. The collision group setters call it while the
+   * body is in a world.
+   */
   refreshCG(): void {
     this.world.dynamicAmmoWorld?.removeRigidBody(this.nativeBody);
     this.world.dynamicAmmoWorld?.addRigidBody(this.nativeBody, this._ownCGsMask, this._interactWithCGsMask);

@@ -1,0 +1,66 @@
+---
+// Starlight's markdown body, followed by the list of repository files a guide describes (its
+// `sources` front matter) and the commit it was last checked against.
+import Default from '@astrojs/starlight/components/MarkdownContent.astro';
+import { REPO_URL } from '../../../scripts/lib/config.mjs';
+
+const data = Astro.locals.starlightRoute.entry.data as { sources?: string[]; verified?: string };
+const sources = data.sources ?? [];
+---
+
+<Default><slot /></Default>
+{
+  sources.length > 0 && (
+    <aside class="gg-sources not-content" aria-label="Sources">
+      <div>
+        <b>Checked against the code</b>
+        {data.verified && (
+          <>
+            {' '}at <a href={`${REPO_URL}/commit/${data.verified}`}><code>{data.verified.slice(0, 7)}</code></a>
+          </>
+        )}
+        . This page describes:
+      </div>
+      <ul>
+        {sources.map(s => (
+          <li>
+            <a href={`${REPO_URL}/tree/main/${s}`}>
+              <code>{s}</code>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </aside>
+  )
+}
+
+<style>
+  .gg-sources {
+    margin-top: 3rem;
+    padding: 0.9rem 1.1rem;
+    border: 1px dashed var(--gg-line);
+    border-radius: var(--gg-radius);
+    font-size: var(--sl-text-sm);
+    color: var(--gg-muted);
+  }
+  .gg-sources b {
+    color: var(--gg-fg);
+    font-weight: 600;
+  }
+  .gg-sources ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.9rem;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .gg-sources code {
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+  }
+  .gg-sources li {
+    min-width: 0;
+    max-width: 100%;
+  }
+</style>

@@ -17,8 +17,14 @@ export class NetDebugPanel {
   private timer: ReturnType<typeof setInterval> | null = null;
   private previous: { at: number; stats: NetStats } | null = null;
 
+  /** @param read - source of the stats, called on every refresh (e.g. `() => controller.netStats`) */
   constructor(private readonly read: () => NetStats) {}
 
+  /**
+   * Whether the overlay is on screen. Setting `true` adds it to `document.body` and refreshes it
+   * every 500 ms; `false` removes it and stops the refresh. Setting it has no effect without a
+   * `document`.
+   */
   get shown(): boolean {
     return !!this.container;
   }

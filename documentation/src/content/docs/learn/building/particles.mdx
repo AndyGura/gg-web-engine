@@ -1,0 +1,354 @@
+---
+title: Particles
+description: Smoke, sparks, dust and embers with ParticleSystem3dEntity and ParticleSystem2dEntity - units, emitting, rates and bursts, curves and atlas frames, following an entity, fixed steps and drawing.
+sidebar:
+  order: 7
+sources:
+  - packages/core/src/base/particles
+  - packages/core/src/3d/entities/particle-system-3d.entity.ts
+  - packages/core/src/2d/entities/particle-system-2d.entity.ts
+  - packages/core/src/3d/components/rendering/i-particle-system-3d.component.ts
+  - packages/core/src/2d/components/rendering/i-particle-system-2d.component.ts
+  - packages/core/src/3d/gg-3d-world.ts
+  - packages/core/src/2d/gg-2d-world.ts
+  - packages/three/src/components/three-particle-system.component.ts
+  - packages/three/src/components/three-sprite-shader.ts
+  - packages/pixi/src/components/pixi-particle-system.component.ts
+  - examples/3d/raycast-vehicle
+  - examples/3d/portal-room
+  - examples/3d/fly-city/src/app/game-runner.ts
+  - examples/2d/player-character
+  - examples/2d/coin-run
+verified: '35a1eee7'
+---
+import Api from '../../../../components/guides/Api.astro';
+import ExampleCards from '../../../../components/guides/ExampleCards.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+A particle system is one entity holding a pool of small sprites: smoke puffs, sparks, dust, embers.
+`world.addParticleSystem(renderOptions, options)` creates one in either dimension:
+<Api name="ParticleSystem3dEntity" /> in 3D, <Api name="ParticleSystem2dEntity" /> in 2D. The two
+take the same simulation options, callbacks and curves, with `Point3` vectors in 3D and `Point2` in
+2D.
+
+The work is split the usual way. The simulation (<Api name="ParticleSimulation" />: spawning, motion,
+aging, curves, frame animation) runs in core, so a system behaves the same with every renderer. The
+visual adapter only draws the result: three.js in one draw call per system, pixi.js in one particle
+container. The first argument says how particles are drawn, the second what they do.
+
+## Units
+
+<Aside type="caution" title="Seconds and meters">
+Every particle duration is in **seconds**: `lifetime`, `fixedTimeStep`, `frameDuration`, burst times
+and the `dt` callbacks receive. That differs from the world clock and `fixedPhysicsStep`, which are
+in milliseconds. Sizes and positions are in **meters**, speeds in m/s and `gravity` in m/s², in 2D as
+well as in 3D.
+</Aside>
+
+- **3D is Z-up.** `gravity: { x: 0, y: 0, z: -9.8 }` makes sparks fall; a small positive `z` makes
+  smoke rise.
+- **2D is y-down.** `gravity: { x: 0, y: 9 }` pulls particles down the screen, and a negative `y`
+  velocity throws them up.
+- **`size` is the sprite's width and height in meters**: a number for a square, or `{ x, y }` to keep
+  a non-square image's aspect. In 2D the pixi adapter converts with the scene's `pixelsPerMeter`
+  (100 by default), so `size: 0.1` is a 10 px sprite at camera zoom 1, whatever the texture's own
+  resolution.
+- **`rotation`** is in radians, and `angularVelocity` in radians per second. In 3D, positive turns a
+  sprite counter-clockwise as the viewer sees it. In 2D it has the sign of any 2D display object's
+  rotation.
+
+## A first system
+
+The embers rising from the incinerator in `examples/3d/portal-room`: a few glowing sprites per
+second, drifting up and fading out.
+
+```ts
+import { ThreeGgWorld } from '@gg-web-engine/three';
+declare const world: ThreeGgWorld;
+declare const emberCanvas: HTMLCanvasElement;
+// ---cut---
+const embers = world.addParticleSystem(
+  // how they are drawn: up to 300 at once, glowing (additive) on a soft round texture
+  { capacity: 300, texture: world.visualScene.factory.createTextureFromCanvas(emberCanvas), blending: 'additive' },
+  // what they do
+  {
+    rate: 12, // per second, while `emitting`
+    lifetime: [1.5, 2.5], // seconds, random in this range
+    size: 0.07, // meters
+    drag: 0.5,
+    opacityOverLife: [1, 1, 0], // full for the first half of their life, then fading
+    sizeOverLife: [1, 0.3], // shrinking
+    init: (p, ctx) => {
+      // every new particle: somewhere over a 0.5 m panel, rising with a little sideways wander
+      p.position = ctx.pointToSim({ x: ctx.range(-0.25, 0.25), y: ctx.range(-0.25, 0.25), z: 0 });
+      p.velocity = { x: ctx.range(-0.2, 0.2), y: ctx.range(-0.2, 0.2), z: ctx.range(0.5, 1.1) };
+      p.tint = ctx.random() < 0.3 ? 0xffe0a0 : 0xff8c30;
+    },
+  },
+);
+embers.position = { x: 3, y: -2, z: 0.4 }; // the emitter
+```
+
+The system's own `position` and `rotation` are the emitter. A new particle starts at the emitter's
+origin. `ctx.pointToSim` maps a point given in the emitter's frame to where particles live, so the
+panel above turns and moves with the emitter. With no texture, particles draw as plain white quads,
+tinted.
+
+## Spawning: `emit`, `rate` and `bursts`
+
+There are three ways to spawn particles, and all of them go through the same setup. A new particle
+first takes the defaults from the options (`lifetime`, `size`, `opacity`, `tint`, `drag`, frame
+settings), then runs the options' `init`, then the `init` passed to `emit()`, if any.
+
+- **`emit(count, init?)`** spawns now and returns how many it spawned. Use it for one-off effects:
+  a hit, a pickup, a landing.
+- **`rate`** spawns that many particles per second while `emitting` is `true` (the default). It is a
+  live option: change `system.simulation.options.rate` at any time.
+- **`bursts`** spawn `count` particles at `time` seconds of simulation time, then every `interval`
+  seconds, `cycles` times (`Infinity` with a positive `interval` repeats forever).
+  `system.simulation.restart()` sets the time back to `0` and re-arms them.
+
+The second argument of an `init` callback is a <Api name="ParticleEmitContext" />. It has `index` and
+`count` (this particle's number in the emission), `origin`, `time`, `pointToSim`/`directionToSim`,
+and `random()`/`range(min, max)`, which draw from the simulation's random source. Pass `random` in
+the options to make a system reproducible.
+
+The sparks of a collected coin in `examples/2d/coin-run` are a 2D burst from `emit`. Their position
+is set directly, in world meters, because this system's emitter stays at the origin:
+
+```ts
+import { Pnt2, Point2 } from '@gg-web-engine/core';
+import { PixiGgWorld } from '@gg-web-engine/pixi';
+import { Texture } from 'pixi.js';
+declare const world: PixiGgWorld;
+declare const sparkTexture: Texture;
+// ---cut---
+const sparks = world.addParticleSystem(
+  { capacity: 200, texture: sparkTexture, blending: 'additive', zIndex: 5 },
+  { lifetime: [0.3, 0.7], size: 0.1, gravity: { x: 0, y: 9 }, drag: 2, opacityOverLife: [1, 0] },
+);
+
+function burst(at: Point2, color: number): void {
+  sparks.emit(16, (p, ctx) => {
+    p.position = at;
+    // 1.5 to 4 m/s in a random direction
+    p.velocity = Pnt2.rot({ x: ctx.range(1.5, 4), y: 0 }, ctx.random() * Math.PI * 2);
+    p.tint = color;
+  });
+}
+```
+
+The pool never grows past `capacity`. When it is full, a new particle replaces the oldest live one,
+unless `overflow: 'drop'` says to spawn nothing. Particles are pooled objects, so never keep a
+reference to one past its life (check `alive`, or remember its `serial`).
+
+## Over a particle's life: curves, updates and frames
+
+A <Api name="Particle" /> carries its own `position`, `velocity`, `acceleration`, `drag`, `size`,
+`opacity`, `rotation`, `angularVelocity`, `tint`, `frame`, a free `data` field for your own state,
+and `age` and `lifetime`. Each step it ages, then moves: velocity gains `gravity + acceleration`, is
+damped by `drag` (multiplied by `exp(-drag * dt)`), and moves the position. A particle dies on the
+step its age reaches its lifetime.
+
+`sizeOverLife` and `opacityOverLife` are curves (<Api name="ParticleCurve" />) over the normalized age
+(`0` at spawn, `1` at death). They multiply the particle's own `size` and `opacity` when it is drawn, so a
+particle spawned twice as large still grows by the same curve. A curve can be:
+
+- a number: a constant factor;
+- `number[]`: values spread evenly from `0` to `1` and interpolated, so `[1, 0]` fades out and
+  `[0, 1, 0]` rises and falls;
+- `{ t, value }[]` keyframes at given ages, for example a quick fade-in and a slow fade-out;
+- `{ keyframes, interpolation: 'step' }`: each value held until the next one, like an old game's
+  lookup table;
+- a function `(t, particle) => number`, for anything else.
+
+`sizeOverLife` also takes `{ x, y }`, one curve per axis. For behavior the curves can't express,
+`update(particle, dt, simulation)` runs for every live particle on every step, after the built-in
+motion, and may change any field or `kill()` the particle. To reproduce an old effect exactly, leave
+the curves unset and drive everything from `update`.
+
+```ts
+import { ThreeGgWorld } from '@gg-web-engine/three';
+declare const world: ThreeGgWorld;
+// ---cut---
+world.addParticleSystem(
+  { capacity: 200 },
+  {
+    rate: 30,
+    lifetime: 3,
+    size: 0.1,
+    gravity: { x: 0, y: 0, z: -9.8 },
+    opacityOverLife: [{ t: 0, value: 0 }, { t: 0.1, value: 1 }, { t: 1, value: 0 }],
+    update: p => {
+      if (p.position.z < 0) p.kill(); // hit the ground at z = 0
+    },
+  },
+);
+```
+
+**Atlases.** One texture can hold many sprite frames. `frames` lists their regions:
+`ParticleFrames.grid(columns, rows)` cuts a uniform grid, and `ParticleFrames.fromPixels(regions,
+width, height)` takes regions in pixels. A particle draws `frames[particle.frame]`. Set `frame` from
+`init` to give each particle a different sprite, or set `frameSequence` to play an animation:
+`frameDuration` seconds per frame, or spread evenly over the particle's life when it is `0` (the
+default), looping with `frameLoop`. The dust in `examples/2d/player-character` plays a four-frame
+puff on landing:
+
+```ts
+import { CharacterController2dEntity, createInlineTickController, ParticleFrames, Pnt2, TickOrder } from '@gg-web-engine/core';
+import { PixiGgWorld } from '@gg-web-engine/pixi';
+declare const world: PixiGgWorld;
+declare const player: CharacterController2dEntity;
+declare const dustCanvas: HTMLCanvasElement; // four 32 px puffs side by side
+// ---cut---
+const dust = world.addParticleSystem(
+  { capacity: 100, texture: world.visualScene.factory.createTextureFromCanvas(dustCanvas), zIndex: 1 },
+  {
+    lifetime: 0.4,
+    size: 0.2,
+    tint: 0xc9c2b8,
+    drag: 4,
+    frames: ParticleFrames.grid(4, 1),
+    frameSequence: [0, 1, 2, 3], // spread over each puff's life
+    opacityOverLife: [0.8, 0],
+  },
+);
+let wasGrounded = true;
+let fallSpeed = 0;
+// after the character has moved this tick, before the particle system draws
+createInlineTickController(world, TickOrder.RENDERING - 20).subscribe(() => {
+  if (player.isGrounded && !wasGrounded && fallSpeed > 3) {
+    const feet = Pnt2.add(player.position, { x: 0, y: 0.4 }); // y down: below the capsule's center
+    dust.emit(Math.min(12, Math.round(fallSpeed)), (p, ctx) => {
+      p.position = feet;
+      p.velocity = { x: ctx.range(-1.8, 1.8), y: ctx.range(-0.4, 0) };
+    });
+  }
+  wasGrounded = player.isGrounded;
+  fallSpeed = player.actualVelocity.y;
+});
+```
+
+The `anchor` option is the point of each sprite placed at the particle's position, which a rotating
+sprite also turns around, in fractions of the image (`y` down). The default `{ x: 0.5, y: 0.5 }` is
+the center; `{ x: 0.5, y: 1 }` stands smoke, grass or a flame on its base. A frame's own `anchor`
+(`fromPixels` takes one in pixels) overrides it, so sprites with different pivots can share an atlas.
+
+## Following an entity
+
+An emitter often rides on something: smoke from a car's wheels, a trail behind a projectile.
+`attachTo` (an option, or the `attachTo(entity, offset)` method) makes the emitter follow an entity
+at `offset` in that entity's frame. It is read again on every tick and on every `emit()`, so
+`ctx.pointToSim(localPoint)` places particles relative to the entity, offset included.
+`detach()` stops following.
+
+Particles still live in **world space** by default. Once spawned, they stay where they were emitted
+while the car drives on, which is what smoke should do. `space: 'local'` keeps positions, velocities
+and gravity in the emitter's frame instead, so the whole system moves and turns with it: a flame
+stuck to a jet engine.
+
+The tyre smoke of `examples/3d/raycast-vehicle` follows the car and emits from its rear wheels while
+it brakes at speed:
+
+```ts
+import { RaycastVehicle3dEntity } from '@gg-web-engine/core';
+import { Texture } from 'three';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+declare const world: ThreeGgWorld;
+declare const vehicle: RaycastVehicle3dEntity;
+declare const smokeTexture: Texture;
+declare let braking: boolean;
+// ---cut---
+const rearWheels = [
+  { x: -1, y: -1, z: -0.6 }, // wheel contact points in the chassis frame
+  { x: 1, y: -1, z: -0.6 },
+];
+const smoke = world.addParticleSystem(
+  { capacity: 200, texture: smokeTexture },
+  {
+    attachTo: vehicle,
+    fixedTimeStep: 1 / 30, // 30 Hz steps, like an old game
+    lifetime: [0.8, 1.4],
+    tint: 0xdddddd,
+    gravity: { x: 0, y: 0, z: 0.6 }, // smoke rises
+    drag: 1.5,
+    sizeOverLife: [1, 3],
+    opacityOverLife: [0.5, 0],
+    onStep: (dt, simulation) => {
+      const speed = Math.abs(vehicle.getSpeed());
+      if (!braking || speed < 3) return;
+      for (const wheel of rearWheels) {
+        simulation.emit(1, (p, ctx) => {
+          p.position = ctx.pointToSim(wheel);
+          p.velocity = { x: ctx.range(-0.3, 0.3), y: ctx.range(-0.3, 0.3), z: 0.3 };
+          p.size.x = p.size.y = 0.3 + speed * 0.03; // the faster, the bigger the puff
+          p.angularVelocity = ctx.range(-1, 1);
+        });
+      }
+    },
+  },
+);
+vehicle.addChildren(smoke); // removed and disposed with the car
+```
+
+Following an entity doesn't tie the system's lifetime to it. While the followed entity is out of the
+world (removed, or not added yet), the system is hidden and paused, and it carries on when the
+entity comes back. Make the system a child of that entity, as above, to remove and dispose it along
+with it. In `examples/3d/fly-city`, one exhaust system moves from car to car: the game calls
+`attachTo` when the player gets in, `detach()` when they get out, toggles `emitting`, and sets
+`simulation.options.rate` from the engine's rpm.
+
+## Fixed steps
+
+By default a system takes one step per world tick, with that tick's delta. `fixedTimeStep` (seconds)
+switches to steps of a constant length: the simulation runs as many steps as fit in the elapsed time
+and carries the rest over to the next tick. At most `maxStepsPerTick` (default `8`) run per tick, and
+time beyond that is dropped rather than queued. Between steps, particles are drawn interpolated
+between their last two states, so a 30 Hz effect moves smoothly on a 120 Hz screen;
+`interpolate: false` shows each step as it is, stepping like the original. Frames and tint are never
+interpolated.
+
+`onStep(dt, simulation)` runs once per step, after the live particles have moved. Emitting there, as
+the tyre smoke does, spawns in lockstep with the simulation, the way an original game's tick did,
+instead of once per rendered frame. `particle.steps` counts the steps a particle has lived.
+
+## Drawing
+
+The first argument of `addParticleSystem` is the render options. Shared by both dimensions:
+
+- **`capacity`**: the most particles alive at once. The pool and the GPU buffers are sized for it up
+  front.
+- **`texture`**: a sprite or an atlas; it can be swapped later on `system.particleSystem.texture`.
+- **`blending`**: `'normal'` (default), `'additive'` (light, fire, sparks: a black background in the
+  texture adds nothing) or `'multiply'` (soot). 3D also has `'subtractive'` and `'premultiplied'`;
+  see <Api name="ParticleBlendMode" />.
+
+In 3D (<Api name="ParticleSystem3dRenderOptions" />) there is more:
+
+- **`billboard: 'vertical'`** turns sprites only about `Z`, keeping smoke columns and flames upright.
+- **`sort`** (on by default) draws each system's particles back to front for every camera, which
+  `'normal'` blending needs. Turn it off for `'additive'`, where the order doesn't matter.
+- **`depthTest`** (on), **`depthWrite`** (off), **`fog`** (on), **`renderOrder`** among transparent
+  objects, **`alphaTest`**, and `textureAlpha: 'brightness'` for a sprite drawn on opaque black.
+- With three.js, the `material` option receives the built-in shader material and returns the one to
+  use, for custom blending or shaders. To add GLSL to the built-in vertex shader, use
+  <Api name="three:extendThreeParticleVertexShader" /> rather than editing the shader's text.
+
+In 2D (<Api name="ParticleSystem2dRenderOptions" />), `zIndex` places the whole system among the other
+display objects. Within a system, particles are drawn in spawn order, so the newest is on top, and
+the component's `tint` and `opacity` multiply every particle's own. Particles never cast or receive
+shadows.
+
+## Timing and lifetime
+
+A system runs on the world clock: it pauses with the world and follows its time scale. It ticks at
+`TickOrder.RENDERING - 10`, after controllers, physics and animators have moved everything, so an
+attached emitter reads its target's final position for the frame, right before the renderers draw.
+`system.simulation.timeScale` slows or freezes one system on its own, `system.clear()` kills every
+particle, and `world.removeEntity(system, true)` removes and frees it. For what
+`simulation` offers beyond the entity's own members (`restart`, `forEachParticle`, the live
+options), see <Api name="ParticleSimulation" />.
+
+## Examples
+
+<ExampleCards dirs={['3d/raycast-vehicle', '3d/portal-room', '2d/player-character', '2d/coin-run']} />

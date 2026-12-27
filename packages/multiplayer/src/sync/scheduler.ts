@@ -8,12 +8,22 @@ export interface NetScheduler {
   /** Monotonic milliseconds. */
   now(): number;
 
+  /**
+   * Runs `fn` once after `ms` milliseconds.
+   * @returns an opaque handle for {@link clearTimeout}
+   */
   setTimeout(fn: () => void, ms: number): unknown;
 
+  /** Cancels a timer started by {@link setTimeout}; an unknown or already fired handle is ignored. */
   clearTimeout(handle: unknown): void;
 
+  /**
+   * Runs `fn` every `ms` milliseconds until cancelled.
+   * @returns an opaque handle for {@link clearInterval}
+   */
   setInterval(fn: () => void, ms: number): unknown;
 
+  /** Cancels a timer started by {@link setInterval}; an unknown handle is ignored. */
   clearInterval(handle: unknown): void;
 }
 

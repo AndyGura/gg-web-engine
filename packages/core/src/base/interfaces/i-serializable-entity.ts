@@ -23,6 +23,7 @@
  */
 export interface ISerializableEntity {
   /**
+   * Returns the `shape`/`config` part of this entity's `EntityJson`, read from its state now.
    * @returns This entity's own `shape`/`config` contribution to its `EntityJson`, reflecting its
    * current live state. Both are optional - a class with nothing beyond the generic envelope can
    * return `{}`, though at that point it likely doesn't need to implement this interface at all.

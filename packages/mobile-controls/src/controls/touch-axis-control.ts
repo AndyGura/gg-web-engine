@@ -4,7 +4,16 @@ import { DirectionInput, KeyboardInput, MouseInput, Pnt2, Point2 } from '@gg-web
 import { TouchControl, TouchControlOptions } from './touch-control';
 
 /** The key codes a `TouchAxisControl` presses for each direction - see `bindKeys`. */
-export type AxisKeys = { up?: string; down?: string; left?: string; right?: string };
+export type AxisKeys = {
+  /** Key code held while the control points up. */
+  up?: string;
+  /** Key code held while the control points down. */
+  down?: string;
+  /** Key code held while the control points left. */
+  left?: string;
+  /** Key code held while the control points right. */
+  right?: string;
+};
 
 /**
  * The base of the controls that point in a direction (`TouchStick`, `TouchDPad`). `value$` is a
@@ -22,6 +31,7 @@ export abstract class TouchAxisControl extends TouchControl {
     );
   }
 
+  /** The control's direction right now (`{ x: 0, y: 0 }` while untouched), as `value$` emits it. */
   public get value(): Point2 {
     return this._value$.getValue();
   }

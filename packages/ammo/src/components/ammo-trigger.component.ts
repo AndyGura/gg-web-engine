@@ -115,6 +115,16 @@ export function shapeHasConcave(shape: Shape3DDescriptor): boolean {
   return concave;
 }
 
+/**
+ * Wraps a Bullet `btPairCachingGhostObject` with no contact response (`nativeBody`) as an
+ * `ITrigger3dComponent`. Built by `AmmoFactory.createTrigger`. `checkOverlaps()` (called every tick
+ * by `Trigger3dEntity`) keeps only the bodies whose shapes really touch the trigger's, not just its
+ * bounding box: it reads the last physics step's contact manifolds, falling back to a narrowphase
+ * test for pairs the step didn't decide. Bullet can't test two concave shapes against each other,
+ * so a trigger containing a `MESH` or `PLANE` reports a `MESH`/`PLANE` body while their bounding
+ * boxes overlap. A trigger never blocks a character controller or a `raycast()`.
+ * `onEntityLeft` for a body removed from the world while inside is emitted on a microtask.
+ */
 export class AmmoTriggerComponent
   extends AmmoBodyComponent<Ammo.btPairCachingGhostObject>
   implements ITrigger3dComponent<AmmoPhysicsTypeDocRepo>
@@ -431,6 +441,11 @@ export class AmmoTriggerComponent
     super.removeFromWorld(world, dispose);
   }
 
+  /**
+   * Removes the ghost object from the Bullet world and adds it again with its current collision
+   * group masks, which Bullet only reads when adding it. The collision group setters call it while
+   * the trigger is in a world. The re-added object has no contact manifolds until the next step.
+   */
   refreshCG(): void {
     this.world.dynamicAmmoWorld?.removeCollisionObject(this.nativeBody);
     this.world.dynamicAmmoWorld?.addCollisionObject(this.nativeBody, this._ownCGsMask, this._interactWithCGsMask);

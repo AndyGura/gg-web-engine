@@ -6,20 +6,90 @@ import { IWorldComponent } from '../components/i-world-component';
  * Engine's default tick orders: the less value, the earlier tick will be run.
  */
 export enum TickOrder {
+  /** Input controllers (car handling, free/orbit camera): read the player's input first. */
   INPUT_CONTROLLERS = 0,
   /**
    * Where a network layer applies remote input and replica corrections - after local input, and
    * before the movers/vehicles at `PHYSICS_SIMULATION - 5` consume this tick's input and displacement.
    */
   NETWORK_IN = 100,
+  /**
+   * Where the world steps its physics: entities below this order tick before `simulate()`, entities
+   * at or above it after. Something that sets a body's velocity for this tick's step ticks below it
+   * (the character controllers use `PHYSICS_SIMULATION - 5`).
+   */
   PHYSICS_SIMULATION = 200,
+  /**
+   * Right after the physics step, where entities sync their parts to the simulation's result -
+   * `Entity3d`/`Entity2d` copy their body's new pose onto their display object. The order of most
+   * scene entities (objects, triggers, cameras, lights, audio sources, groups).
+   */
   OBJECTS_BINDING = 400,
+  /** Animation drivers (`AnimationMixer`, the character animation controllers). */
   ANIMATION_MIXERS = 600,
+  /** Controllers that follow the settled scene, such as the player character controllers' cameras. */
   CONTROLLERS = 800,
+  /**
+   * Renderers draw the frame. Particle systems, sprites and reflection probes tick just before, at
+   * `RENDERING - 10`.
+   */
   RENDERING = 1000,
+  /** After the frame is drawn (`MapGraph3dEntity` ticks here). */
   POST_RENDERING = 1200,
 }
 
+/**
+ * Base class of everything that lives in a world: objects, cameras, lights, controllers, renderers,
+ * groups. An entity holds a list of components (the adapter objects doing the actual work: physics
+ * bodies, display objects, audio sources), a list of child entities, and a `tick$` on which it
+ * receives the world clock's ticks.
+ *
+ * **Lifecycle.** An entity is created outside any world and spawned with `world.addEntity(entity)`,
+ * which sets {@link IEntity.world}, adds every component to the world (`addToWorld`), spawns every
+ * child and emits {@link IEntity.onSpawned$}. `world.removeEntity(entity)` undoes this - children
+ * first, then components - and emits {@link IEntity.onRemoved$}; the entity can be added again
+ * later. {@link IEntity.dispose} removes the entity if it is spawned and frees its children and
+ * components for good. A subclass hooks into spawning and removal by overriding `onSpawned`/
+ * `onRemoved` and calling `super` first, and makes the subscriptions it sets up in `onSpawned`
+ * through {@link IEntity.whileSpawned}/{@link IEntity.onTick}, so they end on removal.
+ *
+ * **Ticks.** On every world tick, each spawned, {@link IEntity.active} entity gets
+ * `[elapsed, delta]` (milliseconds) on `tick$`, in ascending {@link IEntity.tickOrder}; entities
+ * with the same order tick in the order they were added. The physics step runs between the
+ * entities below `TickOrder.PHYSICS_SIMULATION` and the rest - see {@link TickOrder}.
+ *
+ * **Children.** {@link IEntity.addChildren} makes entities children of this one: they are spawned
+ * and removed with it, disposed with it, and inactive whenever it is. Each child is still an entity
+ * of the world in its own right: `world.children` lists every spawned entity, nested ones included.
+ *
+ * **Names.** Every entity has a {@link IEntity.name}, unique within its world. One that is never
+ * given a name is named after its class's static {@link IEntity.entityTypeName}
+ * (`` `${entityTypeName}_${n}` ``), so every concrete entity class declares
+ * `static readonly entityTypeName: string = 'ClassName';` - a plain string, since a minifier
+ * mangles `constructor.name`. A class without one uses its nearest ancestor's tag; with none at all,
+ * its instances get opaque `e0x...` names.
+ *
+ * @example
+ * ```ts
+ * class Spinner extends IEntity {
+ *   static readonly entityTypeName: string = 'Spinner';
+ *   readonly tickOrder = TickOrder.CONTROLLERS;
+ *
+ *   constructor(private readonly target: Entity3d) {
+ *     super();
+ *   }
+ *
+ *   onSpawned(world: Gg3dWorld) {
+ *     super.onSpawned(world);
+ *     // turn the target around the up axis at 1 rad/s
+ *     this.onTick((_, delta) => {
+ *       const step = Qtrn.fromAngle(Pnt3.Z, delta / 1000);
+ *       this.target.rotation = Qtrn.combineRotations(this.target.rotation, step);
+ *     });
+ *   }
+ * }
+ * ```
+ */
 export abstract class IEntity<D = any, R = any, TypeDoc extends GgWorldTypeDocRepo<D, R> = GgWorldTypeDocRepo<D, R>> {
   private static default_name_counter = 0;
 
@@ -102,23 +172,24 @@ export abstract class IEntity<D = any, R = any, TypeDoc extends GgWorldTypeDocRe
    */
   abstract readonly tickOrder: TickOrder | number;
 
-  /**
-   * a world reference, where this entity was added to
-   */
   protected _world: GgWorld<D, R, TypeDoc> | null = null;
+  /**
+   * The world this entity is spawned in, or `null` while it is not in one. Set at the start of
+   * `onSpawned`, before the components are added, and back to `null` at the start of `onRemoved`.
+   */
   get world(): GgWorld<D, R, TypeDoc> | null {
     return this._world;
   }
 
-  /**
-   * Falls back to an auto-generated default (see {@link entityTypeName} and
-   * {@link useDefaultNameMiddleware}) until explicitly assigned. Must be unique within whichever
-   * `GgWorld` this entity is (or becomes) a member of - the `name` setter validates this itself
-   * once the entity is spawned, and `GgWorld.addEntity` validates it at spawn time otherwise; both
-   * throw on a collision.
-   */
   protected _name: string = this.generateDefaultName();
 
+  /**
+   * The entity's name, unique within its world - what `GgWorld.getEntityByName` and
+   * `IEntity.getChildEntityByName` look up. Falls back to an auto-generated default (see
+   * {@link entityTypeName} and {@link useDefaultNameMiddleware}) until explicitly assigned. The
+   * setter validates uniqueness itself once the entity is spawned, and `GgWorld.addEntity`
+   * validates it at spawn time otherwise; both throw on a collision.
+   */
   public get name(): string {
     return this._name;
   }
@@ -130,11 +201,13 @@ export abstract class IEntity<D = any, R = any, TypeDoc extends GgWorldTypeDocRe
     this._name = value;
   }
 
-  /**
-   * The flag whether entity should listen to ticks. If set to false, ticks will not be propagated to this entity
-   * */
   protected _selfActive: boolean = true;
 
+  /**
+   * Whether this entity receives ticks: while `false`, the world skips its `tick$`. Reads `false`
+   * whenever an ancestor is inactive; setting it changes only this entity's own flag. An inactive
+   * entity stays in the world - its components remain attached. Defaults to `true`.
+   */
   public get active(): boolean {
     return this._selfActive && (!this.parent || this.parent.active);
   }
@@ -143,14 +216,24 @@ export abstract class IEntity<D = any, R = any, TypeDoc extends GgWorldTypeDocRe
     this._selfActive = value;
   }
 
+  /**
+   * The entity this one is a child of, or `null`. Maintained by `addChildren`/`removeChildren` of
+   * the parent.
+   */
   public parent: IEntity | null = null;
 
   private _children: IEntity[] = [];
 
+  /** The direct children of this entity, as a copy of the internal list. */
   public get children(): IEntity[] {
     return [...this._children];
   }
 
+  /**
+   * Makes `entities` children of this entity. An entity that already has a parent is taken from
+   * it first (which removes it from the world, if that parent is spawned). When this entity is
+   * spawned, each new child is added to its world at once; otherwise they are spawned with it.
+   */
   public addChildren(...entities: IEntity[]) {
     for (const item of entities) {
       if (item.parent) {
@@ -166,6 +249,12 @@ export abstract class IEntity<D = any, R = any, TypeDoc extends GgWorldTypeDocRe
     }
   }
 
+  /**
+   * Detaches `entities` from this entity; they become top-level (`parent` is `null`). When this
+   * entity is spawned, they are also removed from its world.
+   * @param dispose - Also dispose the removed entities. Only applied while this entity is spawned:
+   * otherwise they are detached but not disposed.
+   */
   public removeChildren(entities: IEntity[], dispose: boolean = false) {
     this._children = this._children.filter(c => !entities.includes(c));
     for (const item of entities) {
@@ -221,10 +310,16 @@ export abstract class IEntity<D = any, R = any, TypeDoc extends GgWorldTypeDocRe
    */
   private _attachedComponents = new Set<IWorldComponent<D, R, TypeDoc>>();
 
+  /** The components this entity owns, as a copy of the internal list. */
   public get components(): IWorldComponent<D, R, TypeDoc>[] {
     return [...this._components];
   }
 
+  /**
+   * Gives `components` to this entity, setting their `entity`. A component owned by another entity
+   * is taken from it first. When this entity is spawned, each component is added to its world at
+   * once (`addToWorld`); otherwise that happens when the entity spawns.
+   */
   public addComponents(...components: IWorldComponent<D, R, TypeDoc>[]) {
     for (const item of components) {
       if (item.entity) {
@@ -241,6 +336,13 @@ export abstract class IEntity<D = any, R = any, TypeDoc extends GgWorldTypeDocRe
     }
   }
 
+  /**
+   * Takes `components` away from this entity, setting their `entity` to `null`. A component that is
+   * attached to the world gets `removeFromWorld(world, dispose)`.
+   * @param dispose - Passed on to `removeFromWorld`, which then also frees the component's native
+   * resources. Only applied to components attached to a world: a component of an entity that is
+   * not spawned is detached but not disposed.
+   */
   public removeComponents(components: IWorldComponent<D, R, TypeDoc>[], dispose: boolean = false) {
     this._components = this._components.filter(c => !components.includes(c));
     for (const item of components) {
@@ -254,22 +356,32 @@ export abstract class IEntity<D = any, R = any, TypeDoc extends GgWorldTypeDocRe
   protected _onSpawned$: Subject<void> = new Subject<void>();
   protected _onRemoved$: Subject<void> = new Subject<void>();
 
+  /**
+   * Emits each time the entity has been spawned, at the end of `onSpawned`: `world` is set and every
+   * component and child is in the world. Does not emit for a spawn that failed and was rolled back.
+   * Completes on `dispose()`.
+   */
   public get onSpawned$(): Observable<void> {
     return this._onSpawned$.asObservable();
   }
 
+  /**
+   * Emits each time the entity has been removed from its world, at the end of `onRemoved`: `world`
+   * is `null` and its children and components have left the world. Completes on `dispose()`.
+   */
   public get onRemoved$(): Observable<void> {
     return this._onRemoved$.asObservable();
   }
 
   /**
-   * `source`, ending the next time this entity is removed from its world - for a subscription made
-   * in `onSpawned` (after `super.onSpawned(world)`), which has to end in `onRemoved`: an entity can
-   * be removed and added again, and each `onSpawned` then subscribes anew, so one that outlived the
-   * removal would run once more per re-add. Disposing the entity removes it first, so that ends it
-   * too. Called while the entity is not in a world (e.g. in the constructor), the result runs until
-   * the entity is first removed - for a subscription meant to last as long as the entity, subscribe
-   * to `source` directly instead.
+   * Returns `source` cut off the next time this entity is removed from its world.
+   *
+   * Meant for a subscription made in `onSpawned` (after `super.onSpawned(world)`), which has to end
+   * in `onRemoved`: an entity can be removed and added again, and each `onSpawned` then subscribes
+   * anew, so one that outlived the removal would run once more per re-add. Disposing the entity
+   * removes it first, so that ends it too. Called while the entity is not in a world (e.g. in the
+   * constructor), the result runs until the entity is first removed - for a subscription meant to
+   * last as long as the entity, subscribe to `source` directly instead.
    * @param source - Any observable: `tick$`, an input's events, an observable of another entity
    * @returns `source` piped through `takeUntil` of this entity's next removal
    *
@@ -314,6 +426,12 @@ export abstract class IEntity<D = any, R = any, TypeDoc extends GgWorldTypeDocRe
     return this.whileSpawned(this.tick$).subscribe(([elapsed, delta]) => handler(elapsed, delta));
   }
 
+  /**
+   * Called by `GgWorld.addEntity` to spawn the entity; not meant to be called directly. Sets
+   * `world`, adds every component to the world, spawns every child, then emits `onSpawned$`. If a
+   * component or child fails, what was already attached is undone, `world` is reset to `null` and
+   * the error is rethrown. A subclass override calls `super.onSpawned(world)` first.
+   */
   public onSpawned(world: GgWorld<D, R, TypeDoc>) {
     this._world = world;
     try {
@@ -342,6 +460,12 @@ export abstract class IEntity<D = any, R = any, TypeDoc extends GgWorldTypeDocRe
     this._onSpawned$.next();
   }
 
+  /**
+   * Called by `GgWorld.removeEntity` (and by the world's own disposal); not meant to be called
+   * directly. Resets `world` to `null`, removes every child from the world, takes every component
+   * out of it (`removeFromWorld(world, false)` - nothing is disposed), then emits `onRemoved$`. A
+   * subclass override calls `super.onRemoved()` first.
+   */
   public onRemoved() {
     const world = this._world!;
     this._world = null;
@@ -377,6 +501,10 @@ export abstract class IEntity<D = any, R = any, TypeDoc extends GgWorldTypeDocRe
   }
 
   /**
+   * Destroys the entity: removes it from its world if it is spawned, completes `onSpawned$`,
+   * `onRemoved$` and `tick$`, disposes its children and then its components, and finally emits and
+   * completes `disposed$`. A disposed entity can't be added to a world again.
+   *
    * Idempotent: a second call is a no-op. Without this guard, every component's own `dispose()` -
    * several of which (e.g. `AmmoRaycastVehicleComponent`) free multiple native handles with no
    * defensive try/catch of their own, unlike the single-handle case `AmmoBodyComponent.dispose()`

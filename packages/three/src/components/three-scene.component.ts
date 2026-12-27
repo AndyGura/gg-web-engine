@@ -61,6 +61,11 @@ export class ThreeSceneComponent implements IVisualScene3dComponent<ThreeVisualT
   }
 
   private _nativeScene: Scene | null = null;
+  /**
+   * The underlying three.js `Scene`; `null` until `init()` (which `world.init()` calls).
+   * `dispose()` replaces it with a fresh, empty one. Its `onBeforeRender` runs `beforeRenderHooks`
+   * and must not be replaced.
+   */
   public get nativeScene(): Scene | null {
     return this._nativeScene;
   }
@@ -373,6 +378,11 @@ export class ThreeSceneComponent implements IVisualScene3dComponent<ThreeVisualT
     return new ThreeRendererComponent(this, camera, canvas, rendererOptions);
   }
 
+  /**
+   * Like `createRenderer`, but returns a `ThreeComposerRendererComponent`, which draws through an
+   * `EffectComposer` for post-processing. `world.addRenderer` always uses `createRenderer`, so wrap
+   * this one in a `Renderer3dEntity` and add that to the world yourself.
+   */
   createComposerRenderer(
     camera: ThreeCameraComponent,
     canvas?: HTMLCanvasElement,

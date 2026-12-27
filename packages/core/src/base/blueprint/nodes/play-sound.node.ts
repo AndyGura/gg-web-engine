@@ -29,14 +29,16 @@ export interface PlaySoundImpactTier {
  */
 export interface PlaySoundNodeSettings {
   /**
-   * URL of the clip to play, resolved via `audioScene.factory.loadClip` (the adapter's own
-   * fetch+decode caching applies, so triggering this node repeatedly for the same `clip` doesn't
-   * re-fetch/re-decode every time). Used as-is unless {@link impactClips} is set and a tier
+   * URL of the clip to play, loaded through the world's loader (`world.loader.loadClip`, cached and
+   * held by this node's asset scope, so triggering it repeatedly for the same `clip` doesn't
+   * re-fetch/re-decode every time), or through `audioScene.factory.loadClip` in a world without one. Used as-is unless {@link impactClips} is set and a tier
    * matches the triggering payload - see there.
    */
   clip: string;
 
+  /** Linear gain of the sound, `1` being the clip's own level. Defaults to `1`. */
   volume?: number;
+  /** Playback speed factor, which also shifts the pitch. Defaults to `1`. */
   playbackRate?: number;
 
   /** Positional vs. flat/non-positional playback. Defaults to `true`. */

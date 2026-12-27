@@ -19,8 +19,11 @@ export type AudioOneShotDescriptor<Clip = unknown> = Omit<
  * `pause()`/`stop()`/end; `audible + virtual === playing`.
  */
 export interface AudioVoiceCounts {
+  /** Sources currently playing, audible or virtual. */
   playing: number;
+  /** Playing sources inside the voice budget, i.e. actually rendered. */
   audible: number;
+  /** Playing sources outside the voice budget: silent, their playback position still advancing. */
   virtual: number;
 }
 
@@ -47,8 +50,13 @@ export interface IAudioSceneComponent<
    */
   readonly backendName: string;
 
+  /** Factory that loads clips and creates this scene's sources. */
   readonly factory: ATypeDoc['factory'];
 
+  /**
+   * Prepares the native backend. `GgWorld.init()` calls it, together with the visual and physics
+   * scenes' `init()`; a scene used without a world is initialized by the app.
+   */
   init(): Promise<void>;
 
   /**
@@ -69,6 +77,10 @@ export interface IAudioSceneComponent<
    */
   getBusVolume(bus: string): number;
 
+  /**
+   * Sets a bus's own volume, 0-1 (see `getBusVolume`), creating the bus if it doesn't exist yet.
+   * The change is smoothed over a short ramp rather than applied as a jump.
+   */
   setBusVolume(bus: string, volume: number): void;
 
   /**
@@ -145,6 +157,11 @@ export interface IAudioSceneComponent<
   /** Current playing/audible/virtual source counts, for debugging - see {@link AudioVoiceCounts}. */
   readonly voiceCounts: AudioVoiceCounts;
 
+  /**
+   * Sets {@link IAudioSceneComponent.activeListener}: the object whose pose positional sources are
+   * heard from, or `null` for none. A listener set here (other than `null`) is never replaced by
+   * `GgWorld`'s automatic binding of a renderer's camera.
+   */
   setActiveListener(target: IPositionable<D, R> | null): void;
 
   /**
@@ -193,5 +210,9 @@ export interface IAudioSceneComponent<
    */
   update(elapsed: number, delta: number): void;
 
+  /**
+   * Stops and disposes every source of the scene and releases the native backend. `GgWorld.dispose()`
+   * calls it after disposing the world's entities and asset cache.
+   */
   dispose(): void;
 }

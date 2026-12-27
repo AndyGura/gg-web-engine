@@ -267,8 +267,8 @@ export abstract class LevelLoader<D, R, TypeDoc extends GgWorldTypeDocRepo<D, R>
   protected liveSerializers: LiveEntitySerializer<D, R, TypeDoc>[] = [];
 
   /**
-   * What {@link createEntity} built each entity from, so {@link serializeEntity} can echo it back -
-   * see {@link EntitySpawnRecord}.
+   * What {@link createEntity} built each entity from (class alias, `shape`, `config`, `events`), so
+   * {@link serializeEntity} can echo it back.
    */
   private readonly spawnRecords = new WeakMap<IEntity<D, R, TypeDoc>, EntitySpawnRecord>();
 
@@ -615,8 +615,8 @@ export abstract class LevelLoader<D, R, TypeDoc extends GgWorldTypeDocRepo<D, R>
    * this is what makes an entity built this way (or via `loadLevel`) serializable at all.
    *
    * If `entityJson.events` is present, each binding is resolved via the same mechanism `loadLevel`
-   * uses (see {@link bindEvent} and the `gg-engine-level-json` skill's "Blueprints" section) and the
-   * resulting binding entity is parented directly under the just-built entity
+   * uses (see {@link EntityEventBinding} and the `gg-engine-level-json` skill's "Blueprints"
+   * section) and the resulting binding entity is parented directly under the just-built entity
    * (`entity.addChildren(bindingEntity)`) - not under any group, since `createEntity` doesn't have
    * one. This means the binding's subscription/blueprint is torn down whenever the entity itself is
    * (`entity.dispose()`, or removal with `dispose: true` once added to a world), with nothing extra

@@ -63,7 +63,9 @@ export type ParticleUpdate<D extends Point2 | Point3 = Point3, T = any> = (
  * seconds, `cycles` times in all.
  */
 export type ParticleBurst = {
+  /** Simulation time of the first cycle, in seconds (see `ParticleSimulation.time`). */
   readonly time: number;
+  /** Particles spawned by each cycle. */
   readonly count: number;
   /** Seconds between cycles. Default `0`: the cycles all fire at once (an infinite burst then fires once). */
   readonly interval?: number;
@@ -185,6 +187,10 @@ type BurstState = { next: number; remaining: number };
  * next step.
  */
 export class ParticleSimulation<D extends Point2 | Point3 = Point3, T = any> {
+  /**
+   * The render buffers this simulation writes into (`writeRenderBuffers`), allocated once for
+   * `capacity` particles. The same object every call, so an adapter may keep a reference to it.
+   */
   public readonly buffers: ParticleRenderBuffers;
 
   /** Simulated seconds since creation or the last `restart()`. Burst times count from here. */
@@ -221,9 +227,19 @@ export class ParticleSimulation<D extends Point2 | Point3 = Point3, T = any> {
   private bursts: BurstState[] = [];
   private readonly random: () => number;
 
+  /**
+   * Creates the simulation with all `capacity` particles pooled and none alive.
+   * @throws if `capacity` is not a positive integer
+   */
   constructor(
+    /** Most particles alive at once: the size of the pool and of the render buffers. */
     public readonly capacity: number,
+    /** `3` for a 3D system (vectors carry `z`), `2` for a 2D one. */
     public readonly dimensions: 2 | 3,
+    /**
+     * What this system simulates. Fields marked "live" in {@link ParticleSimulationOptions} may be
+     * changed here at any time; the others apply to particles spawned afterwards.
+     */
     public readonly options: ParticleSimulationOptions<D, T> = {},
   ) {
     if (!(capacity > 0) || !Number.isInteger(capacity)) {

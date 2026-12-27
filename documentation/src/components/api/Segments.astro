@@ -1,0 +1,14 @@
+---
+// Doc-comment markdown as rendered by the data build: prose HTML, and fenced code blocks drawn with
+// Starlight's own code component so they look like every other code block on the site.
+import { Code } from '@astrojs/starlight/components';
+import type { Segment } from '../../lib/data';
+
+interface Props {
+  segments: Segment[];
+}
+const { segments } = Astro.props;
+const langOf = (l: string) => (['ts', 'typescript', 'js', 'javascript', 'json', 'bash', 'sh', 'html', 'css'].includes(l) ? l : 'ts');
+---
+
+{segments.map(s => ('code' in s ? <Code code={s.code} lang={langOf(s.lang)} /> : <Fragment set:html={s.html} />))}

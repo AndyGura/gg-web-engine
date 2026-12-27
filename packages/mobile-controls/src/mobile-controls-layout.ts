@@ -2,7 +2,9 @@ import { GgWorld, IEntity } from '@gg-web-engine/core';
 import { ControlPlacement, TouchControl } from './controls/touch-control';
 import type { MobileControls } from './mobile-controls.entity';
 
+/** What a layout factory gets besides its controller: the world and the overlay. */
 export type MobileControlsLayoutContext = {
+  /** The world the overlay and the controller are in. */
   world: GgWorld<any, any>;
   /** The overlay the layout is built for. */
   controls: MobileControls;
@@ -60,6 +62,7 @@ export function mergeControlPlacement(defaults: ControlPlacement, custom?: Contr
  * Applies a `LayoutCustomization` while a built-in layout is put together.
  */
 export class LayoutBuilder<T extends IEntity, Id extends string> {
+  /** The items added so far, in stacking order; {@link finish} appends the app's `extra` ones. */
   public readonly result: MobileControlsLayoutItem[] = [];
 
   constructor(private readonly customization: LayoutCustomization<T, Id>) {}
@@ -69,10 +72,15 @@ export class LayoutBuilder<T extends IEntity, Id extends string> {
     return !(this.customization.hide || []).includes(id);
   }
 
+  /**
+   * The placement of control `id`: the app's placement for it merged over `defaults`, edge by edge
+   * (see `mergeControlPlacement`).
+   */
   placement(id: Id, defaults: ControlPlacement): ControlPlacement {
     return mergeControlPlacement(defaults, this.customization.placements?.[id]);
   }
 
+  /** What control `id` shows: the app's icon for it, else `defaults`. */
   icon(id: Id, defaults: string): string | Node {
     return this.customization.icons?.[id] ?? defaults;
   }
@@ -84,6 +92,10 @@ export class LayoutBuilder<T extends IEntity, Id extends string> {
     }
   }
 
+  /**
+   * Appends the items of the app's `extra` factory, built for `controller`, and returns
+   * {@link result}.
+   */
   finish(controller: T, context: MobileControlsLayoutContext): MobileControlsLayoutItem[] {
     if (this.customization.extra) {
       this.result.push(...this.customization.extra(controller, context));

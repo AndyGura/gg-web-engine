@@ -6,8 +6,14 @@ import { TouchStick } from '../controls/touch-stick';
 import { MobileControlsIcons } from '../icons';
 import { LayoutBuilder, LayoutCustomization, MobileControlsLayoutFactory } from '../mobile-controls-layout';
 
+/**
+ * Ids of the controls `freeCameraLayout` can build, for `placements`, `icons` and `hide`: the drag
+ * area (`'look'`) or look stick, the move stick or d-pad (`'move'`), and the up, down and boost
+ * buttons.
+ */
 export type FreeCameraLayoutControlId = 'look' | 'look-stick' | 'move' | 'ascend' | 'descend' | 'boost';
 
+/** Options of {@link freeCameraLayout}: the shared layout customization plus movement and looking. */
 export type FreeCameraLayoutOptions = LayoutCustomization<FreeCameraController, FreeCameraLayoutControlId> & {
   /** How the camera is moved - see `CharacterLayoutOptions.movement`. `'stick'` by default. */
   movement?: 'stick' | 'dpad';

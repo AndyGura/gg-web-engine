@@ -1,0 +1,35 @@
+---
+// The mobile menu (where the header's tabs don't fit): section links above Starlight's own footer.
+import Default from '@astrojs/starlight/components/MobileMenuFooter.astro';
+import { SECTIONS, activeSection } from '../../lib/nav';
+const active = activeSection(Astro.url.pathname);
+---
+
+<nav class="gg-mobile-sections" aria-label="Sections">
+  {SECTIONS.map(s => <a href={s.href} aria-current={s.label === active ? 'page' : undefined}>{s.label}</a>)}
+</nav>
+<Default />
+
+<style>
+  .gg-mobile-sections {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.4rem;
+    padding-bottom: 1rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--sl-color-hairline);
+  }
+  .gg-mobile-sections a {
+    text-align: center;
+    padding: 0.45rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 8px;
+    color: var(--sl-color-gray-2);
+    text-decoration: none;
+    font-size: var(--sl-text-sm);
+  }
+  .gg-mobile-sections a[aria-current='page'] {
+    border-color: var(--sl-color-accent);
+    color: var(--sl-color-white);
+  }
+</style>

@@ -1,0 +1,117 @@
+---
+// A package's overview: what it is, how to install it, how much of it is documented, the core
+// contracts it implements, and every symbol it exports, grouped by source folder.
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import CopyButton from '../../../components/CopyButton.astro';
+import { api, backends, coverage, KIND_LABEL } from '../../../lib/data';
+import { apiSidebar, groupAnchor } from '../../../lib/api-sidebar';
+import { REPO_URL } from '../../../../scripts/lib/config.mjs';
+
+export function getStaticPaths() {
+  return api().packages.map(p => ({ params: { pkg: p.name } }));
+}
+const { pkg: name } = Astro.params;
+const all = api();
+const pkg = all.packages.find(p => p.name === name)!;
+const cov = coverage().packages[pkg.name];
+const share = cov ? Math.round((cov.documented / cov.public) * 1000) / 10 : null;
+const bundle = backends().bundles.rows.find((r: any) => r.pkg === pkg.name);
+const contracts = backends()
+  .matrices.flatMap((m: any) => m.rows)
+  .filter((r: any) => r.cells[pkg.name])
+  .map((r: any) => ({ label: r.label, contract: r.contract, impl: r.cells[pkg.name] }));
+const install =
+  pkg.role === 'core'
+    ? 'npm install @gg-web-engine/core'
+    : `npm install @gg-web-engine/core ${pkg.npm}`;
+const kb = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(2)} MB` : `${n.toFixed(1)} kB`);
+const headings = [
+  ...(contracts.length ? [{ depth: 2, slug: 'implements', text: 'Core contracts it implements' }] : []),
+  ...pkg.groups
+    .map(g => g.path[0])
+    .filter((v, i, a) => a.indexOf(v) === i)
+    .map(t => ({ depth: 2, slug: t.toLowerCase().replace(/[^a-z0-9]+/g, '-'), text: t })),
+];
+const topGroups = [...new Set(pkg.groups.map(g => g.path[0]))];
+---
+
+<StarlightPage
+  frontmatter={{ title: pkg.npm, description: pkg.description, lastUpdated: false, editUrl: false, tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 2 } }}
+  sidebar={apiSidebar(pkg.name)}
+  headings={headings}
+>
+  <p class="gg-lead">{pkg.description}</p>
+  <div class="gg-importline not-content">
+    <code>{install}</code>
+    <CopyButton text={install} />
+  </div>
+  <div class="gg-stats not-content">
+    <div><b>{pkg.pageCount}</b><span>exported names</span></div>
+    {cov && <div><b>{cov.public.toLocaleString('en-US')}</b><span>public symbols and members</span></div>}
+    {share !== null && <div><b>{share}%</b><span>with a doc comment</span></div>}
+    {bundle && <div><b>{kb(bundle.own)}</b><span>own code, gzipped</span></div>}
+    {bundle?.lib ? <div><b>{kb(bundle.lib)}</b><span>{bundle.libLabel}, gzipped</span></div> : null}
+  </div>
+  <p class="gg-meta-links">
+    <a href={`https://www.npmjs.com/package/${pkg.npm}`}>npm</a> · <a href={`${REPO_URL}/tree/main/packages/${pkg.name}`}>Source</a> ·{' '}
+    <a href={`${REPO_URL}/blob/main/packages/${pkg.name}/README.md`}>README</a>
+    {pkg.library && <> · wraps <b>{pkg.library}</b></>}
+  </p>
+
+  {
+    contracts.length > 0 && (
+      <>
+        <h2 id="implements">Core contracts it implements</h2>
+        <div class="gg-mwrap not-content">
+          <table class="gg-matrix">
+            <thead>
+              <tr>
+                <th>Capability</th>
+                <th>Core contract</th>
+                <th>{pkg.npm}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {contracts.map((c: any) => (
+                <tr>
+                  <td class="cap"><b>{c.label}</b></td>
+                  <td><a class="gg-chip" href={c.contract.url}>{c.contract.name}</a></td>
+                  <td><a class="gg-yes" href={c.impl.url}>{c.impl.name}</a></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </>
+    )
+  }
+
+  {
+    topGroups.map(top => (
+      <>
+        <h2 id={top.toLowerCase().replace(/[^a-z0-9]+/g, '-')}>{top}</h2>
+        {pkg.groups
+          .filter(g => g.path[0] === top)
+          .map(g => (
+            <>
+              {g.path[1] && <h3 id={groupAnchor(g.path)}>{g.path[1]}</h3>}
+              <div class="gg-tbl-wrap not-content"><table class="gg-symbols">
+                <tbody>
+                  {g.pages.map(key => {
+                    const p = all.pages[key];
+                    return (
+                      <tr>
+                        <td class="n"><a href={p.url}>{p.name}</a></td>
+                        <td class="k">{KIND_LABEL[p.kind] ?? p.kind}</td>
+                        <td class="ds">{p.brief ? <Fragment set:html={p.brief} /> : <span class="gg-nodoc-inline">No description</span>}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table></div>
+            </>
+          ))}
+      </>
+    ))
+  }
+</StarlightPage>

@@ -62,8 +62,8 @@ export type PlayerCharacterController2dOptions = {
    */
   lookAheadDistance: number;
   /** How quickly the camera catches up to its target position: the fraction of the remaining
-   * distance closed per 1/60 s (0..1, exponential smoothing, the same at any frame rate - `1` snaps
-   * instantly). Default 0.1. */
+   * distance closed per 1/60 s (exponential smoothing, the same at any frame rate). `1` snaps
+   * instantly, and so does any value outside (0, 1), `0` included. Default 0.1. */
   cameraSmoothing: number;
   /**
    * The gamepad controls, bound on the world's `gamepadInput`: `move` goes to the direction input,
@@ -128,8 +128,17 @@ export class PlayerCharacterController2d<TypeDoc extends Gg2dWorldTypeDocRepo = 
   static readonly entityTypeName: string = 'PlayerCharacterController2d';
   public readonly tickOrder = TickOrder.CONTROLLERS;
 
+  /**
+   * The options in effect, every default filled in. The key and gamepad fields change through
+   * `setKeys`/`setGamepad`; `lookAheadDistance` and `cameraSmoothing` are read on every tick.
+   */
   public readonly options: PlayerCharacterController2dOptions;
 
+  /**
+   * The direction input reading `keymap` (and the gamepad's `move` control); the `x` of its
+   * `direction$` becomes `character.moveDirection`. Public so on-screen controls (e.g.
+   * `@gg-web-engine/mobile-controls`) can feed it.
+   */
   public readonly directionsInput: DirectionInput;
 
   private readonly bindings: ControllerBindings<PlayerCharacterController2dOptions, Character2dGamepadBinding>;
@@ -170,6 +179,13 @@ export class PlayerCharacterController2d<TypeDoc extends Gg2dWorldTypeDocRepo = 
     this.bindings.setGamepad(binding);
   }
 
+  /**
+   * Whether the controller drives its character and camera. Setting it to `false` stops every write
+   * to `character` and the camera, and leaves the character at rest: `moveDirection` back to `0`,
+   * `isRunning` to `false` and, with `crouchMode: 'hold'`, `isCrouching` to `false`. A key still held
+   * when it is set back to `true` acts again from its next press or release. Swapping `character`
+   * or pausing player input (a cutscene, a menu) only needs this, never `character = null`.
+   */
   get active(): boolean {
     return super.active;
   }
@@ -192,6 +208,13 @@ export class PlayerCharacterController2d<TypeDoc extends Gg2dWorldTypeDocRepo = 
     super.active = value;
   }
 
+  /**
+   * @param keyboard - The keyboard to read keys from, usually `world.keyboardInput`. Public so
+   * on-screen buttons can press this controller's keys on it (`emulateKeyDown`)
+   * @param character - The character to drive
+   * @param camera - The renderer whose camera follows the character
+   * @param options - Any subset of the options; the rest are the defaults
+   */
   constructor(
     public readonly keyboard: KeyboardInput,
     /** The character this controller drives. May be swapped/set to `null` at any time. */
@@ -205,6 +228,12 @@ export class PlayerCharacterController2d<TypeDoc extends Gg2dWorldTypeDocRepo = 
     this.bindings = new ControllerBindings(this.options, DEFAULT_CHARACTER_2D_GAMEPAD_BINDING, this._onRemoved$);
   }
 
+  /**
+   * Binds the keys and the world's gamepad input, and starts following the character with the
+   * camera on every tick; the direction input runs while the world's `inputEnabled` is on. Everything
+   * is unbound when the controller is removed. Called by `GgWorld.addEntity`; not meant to be called
+   * directly.
+   */
   async onSpawned(world: Gg2dWorld<TypeDoc>): Promise<void> {
     super.onSpawned(world);
     this.bindings.followKeymap(this.directionsInput, o => o.keymap);
@@ -299,6 +328,10 @@ export class PlayerCharacterController2d<TypeDoc extends Gg2dWorldTypeDocRepo = 
     );
   }
 
+  /**
+   * Stops the direction input; the key and gamepad bindings end with the removal. Called by
+   * `GgWorld.removeEntity`; not meant to be called directly.
+   */
   async onRemoved(): Promise<void> {
     await super.onRemoved();
     await this.directionsInput.stop();

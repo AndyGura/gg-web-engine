@@ -54,6 +54,7 @@ export type OverlayButtonOptions = {
   label?: string;
 };
 
+/** Options of the overlay's pause button (`MobileControlsOptions.pauseButton`). */
 export type PauseButtonOptions = OverlayButtonOptions & {
   /**
    * What the button shows while the world is paused, with the default action (no `onPress`).
@@ -69,6 +70,7 @@ export type PauseButtonOptions = OverlayButtonOptions & {
   onPress?: (controls: MobileControls) => void;
 };
 
+/** Options of the overlay's fullscreen button (`MobileControlsOptions.fullscreenButton`). */
 export type FullscreenButtonOptions = OverlayButtonOptions & {
   /** What the button shows while fullscreen. `MobileControlsIcons.exitFullscreen` by default. */
   exitIcon?: string | Node;
@@ -79,6 +81,10 @@ export type FullscreenButtonOptions = OverlayButtonOptions & {
   element?: Element;
 };
 
+/**
+ * Options of {@link MobileControls}; every field is optional when passed to its constructor, and
+ * each built-in layout is on (with its default options) unless set to `false`.
+ */
 export type MobileControlsOptions = {
   /**
    * `'auto'` (default): the overlay exists only on a touch-first device (`isTouchFirstDevice`).
@@ -175,6 +181,7 @@ export class MobileControls extends IEntity {
   static readonly entityTypeName: string = 'MobileControls';
   public readonly tickOrder = TickOrder.INPUT_CONTROLLERS;
 
+  /** The options in effect: the constructor's, with the defaults filling the rest. */
   public readonly options: MobileControlsOptions;
 
   /** The overlay element. Created up front, attached to the page only while the overlay is shown. */
@@ -352,6 +359,11 @@ export class MobileControls extends IEntity {
     this.sync();
   }
 
+  /**
+   * Called by the world when the overlay is added: starts tracking the world's controllers (and its
+   * `inputEnabled`, and the active state of each controller on every tick), releases every control
+   * when the window loses focus, and shows the overlay if it is enabled and visible.
+   */
   onSpawned(world: GgWorld<any, any>): void {
     super.onSpawned(world);
     world.entityAdded$.pipe(takeUntil(this._onRemoved$)).subscribe(entity => {
@@ -388,6 +400,10 @@ export class MobileControls extends IEntity {
     this.rescan();
   }
 
+  /**
+   * Called by the world when the overlay is removed: takes it off the page and disposes the shown
+   * layouts. Controls added with `addControls` are kept, for the overlay being added again.
+   */
   onRemoved(): void {
     super.onRemoved();
     window.removeEventListener('blur', this.releaseAll);

@@ -4,8 +4,14 @@
  * service worker's 504 while offline) - see {@link isTransientLoadError}.
  */
 export class HttpStatusError extends Error {
+  /** Always `'HttpStatusError'`, so the error can be told apart without `instanceof`. */
   override readonly name = 'HttpStatusError';
 
+  /**
+   * @param url - The URL that was requested.
+   * @param status - The response's HTTP status code (404, 503, ...).
+   * @param statusText - The response's status text as the server sent it; empty over HTTP/2.
+   */
   constructor(
     public readonly url: string,
     public readonly status: number,

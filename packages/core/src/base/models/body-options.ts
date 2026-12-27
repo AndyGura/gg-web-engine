@@ -1,7 +1,33 @@
+/**
+ * Identifier of a collision group, as returned by `IPhysicsWorldComponent.registerCollisionGroup`
+ * (or `mainCollisionGroup`). Its numeric value is adapter-specific.
+ */
 export type CollisionGroup = number;
+
+/**
+ * How a rigid body moves:
+ * - `'dynamic'`: simulated - moved by gravity, forces and collisions, according to its `mass`.
+ * - `'static'`: never moves; other bodies collide with it.
+ * - `'kinematic_pos'`: moved by the app writing `position`/`rotation`; not affected by forces or
+ *   collisions, but pushes the dynamic bodies it moves into.
+ * - `'kinematic_vel'`: moved by the velocity the app sets (`linearVelocity`/`angularVelocity`),
+ *   which it keeps; not affected by forces or collisions.
+ *
+ * An adapter whose engine lacks a kinematic mode falls back to the closest native one and warns
+ * once (matter-js treats both kinematic types as static).
+ */
 export type BodyType = 'dynamic' | 'static' | 'kinematic_pos' | 'kinematic_vel';
 
+/**
+ * Construction settings of a rigid body: how it moves, its mass and surface material, and which
+ * collision groups it belongs to and collides with. Factories take a `Partial` of it and fill in
+ * the rest with the adapter's defaults; `IRigidBodyComponent.bodyOptions` reads the full set back.
+ */
 export interface BodyOptions {
+  /**
+   * How the body moves; see {@link BodyType}. When left out, adapters make a body with a non-zero
+   * `mass` dynamic and one without static.
+   */
   bodyType: BodyType;
   /**
    * Total mass of a dynamic body. In 3D the body's centre of mass is its origin, whatever its shape
@@ -10,10 +36,25 @@ export interface BodyOptions {
    * to each physics adapter.
    */
   mass: number;
+  /** Bounciness of the surface: 0 absorbs an impact, 1 bounces back with no energy loss. */
   restitution: number;
+  /** Sliding friction coefficient of the surface; 0 is frictionless. */
   friction: number;
+  /**
+   * Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own
+   * groups intersect the other's `interactWithCollisionGroups`.
+   */
   ownCollisionGroups: ReadonlyArray<CollisionGroup> | 'all';
+  /**
+   * Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own
+   * groups intersect the other's `interactWithCollisionGroups`.
+   */
   interactWithCollisionGroups: ReadonlyArray<CollisionGroup> | 'all';
+  /**
+   * Continuous collision detection: sweeps a fast dynamic body's motion over each step so it can't
+   * pass through thin geometry. Costs performance; only meaningful for a dynamic body. An adapter
+   * without CCD (matter-js) warns once and ignores it.
+   */
   ccd: boolean;
   /**
    * Whether the physics engine may put this body to sleep once it comes to rest. Default `true`.
@@ -26,22 +67,38 @@ export interface BodyOptions {
   canSleep: boolean;
 }
 
+/**
+ * What kind of body the physics debug view draws, which picks its default color. A trigger and a
+ * dynamic body carry a callback the view polls for their current state.
+ */
 export type DebugBodyType =
   | { type: 'RIGID_KINEMATIC' }
   | { type: 'RIGID_STATIC' }
   | { type: 'TRIGGER'; activated: () => boolean }
   | { type: 'RIGID_DYNAMIC'; sleeping: () => boolean };
 
+/**
+ * What the physics debug view (`IRendererComponent.physicsDebugViewActive`) draws for one body:
+ * its kind, shape and color. Every body component carries one as `debugBodySettings`; the 2D and 3D
+ * subclasses fix the shape type.
+ * @typeParam S - Shape descriptor type (`Shape2DDescriptor`/`Shape3DDescriptor`)
+ */
 export abstract class DebugBodySettings<S> {
   // this value changes on each change inside the settings.
   // Debug view skips updating anything if value stays the same
   private _revision: number = 0;
+  /**
+   * Counter that grows on every change of these settings, including a change of the computed
+   * default `color`. A debug view rebuilds the body's shape when it differs from the value it saw
+   * last.
+   */
   public get revision(): number {
     // force check of color
     let _ = this.color;
     return this._revision;
   }
 
+  /** Kind of body drawn; picks the default color. Setting it bumps `revision`. */
   get type(): DebugBodyType {
     return this._type;
   }
@@ -51,6 +108,7 @@ export abstract class DebugBodySettings<S> {
     this._revision++;
   }
 
+  /** Shape drawn for the body. Setting it bumps `revision`. */
   get shape(): S {
     return this._shape;
   }
@@ -60,6 +118,11 @@ export abstract class DebugBodySettings<S> {
     this._revision++;
   }
 
+  /**
+   * When `true`, the debug view draws `shape` as is instead of placing it at the body's position
+   * and rotation - for a shape already given in world coordinates. Default `false`. Setting it bumps
+   * `revision`.
+   */
   get ignoreTransform(): boolean {
     return this._ignoreTransform;
   }
@@ -71,6 +134,11 @@ export abstract class DebugBodySettings<S> {
 
   private lastRetrievedColorCache: number = 0;
 
+  /**
+   * Color the shape is drawn in, as a `0xRRGGBB` number: the value set, or when none (`undefined`)
+   * a default by `type` - red for an awake dynamic body, blue for a sleeping one, green for static,
+   * purple for kinematic, yellow for a trigger and orange for an activated one.
+   */
   get color(): number {
     let color = 0;
     if (this._color !== undefined) {

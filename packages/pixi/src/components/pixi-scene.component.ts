@@ -49,6 +49,12 @@ export class PixiSceneComponent implements IVisualScene2dComponent<PixiVisualTyp
   public readonly pixelsPerMeter: number;
 
   private _nativeContainer: Container | null = null;
+  /**
+   * The pixi.js `Container` holding the world, with `sortableChildren` on (children draw in
+   * `zIndex` order); `null` until `init()` (which `world.init()` calls) and after `dispose()`. A
+   * renderer puts it on its stage and rewrites its pivot, scale, rotation and position every frame
+   * from the camera, so don't transform it yourself.
+   */
   public get nativeContainer(): Container | null {
     return this._nativeContainer;
   }

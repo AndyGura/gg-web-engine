@@ -11,8 +11,25 @@ import { AudioTypeDocRepo2D } from '../../gg-2d-world';
 export interface IAudioSource2dComponent<
   ATypeDoc extends AudioTypeDocRepo2D = AudioTypeDocRepo2D,
 > extends IAudioSourceComponent<Point2, number, ATypeDoc> {
+  /**
+   * Distance from the listener, in meters, up to which the source plays at full volume; the
+   * `distanceModel` attenuation starts beyond it. `packages/audio` defaults to `1`.
+   */
   refDistance: number;
+  /**
+   * Distance from the listener, in meters, where the `'linear'` model reaches its quietest level
+   * (`1 - rolloffFactor`). `'inverse'` and `'exponential'` keep getting quieter past it, so it is
+   * not a hard cut-off for them. `packages/audio` defaults to `10000`.
+   */
   maxDistance: number;
+  /**
+   * How quickly the volume falls off with distance, a factor in the `distanceModel` formula; `0`
+   * turns distance attenuation off. `packages/audio` defaults to `1`.
+   */
   rolloffFactor: number;
+  /**
+   * The attenuation curve, see `AudioDistanceModel`. `packages/audio` defaults to `'linear'` rather
+   * than the Web Audio default `'inverse'`, for the reason `AudioDistanceModel` gives.
+   */
   distanceModel: AudioDistanceModel;
 }

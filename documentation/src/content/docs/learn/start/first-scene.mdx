@@ -1,0 +1,468 @@
+---
+title: Your first scene
+description: A walkthrough of a minimal 3D scene (world, renderer and camera, a static floor, falling boxes, a loading screen) and the same scene in 2D.
+sidebar:
+  order: 3
+sources:
+  - README.md
+  - templates/3d-character/src/main.ts
+  - templates/2d-platformer/src/main.ts
+  - examples/3d/primitives
+  - examples/2d/primitives
+  - packages/core/src/base/gg-world.ts
+  - packages/core/src/3d/gg-3d-world.ts
+  - packages/core/src/2d/gg-2d-world.ts
+  - packages/core/src/base/entities/i-renderer.entity.ts
+  - packages/core/src/base/entities/i-entity.ts
+  - packages/core/src/3d/entities/entity-3d.ts
+  - packages/core/src/base/screens/loading-screen.ts
+  - packages/core/src/base/components/rendering/i-renderer.component.ts
+  - packages/core/src/3d/factories.ts
+  - packages/core/src/2d/factories.ts
+  - packages/core/src/base/math/quaternion.ts
+  - packages/pixi/src/components/pixi-camera.component.ts
+verified: '6483a582'
+---
+import Api from '../../../../components/guides/Api.astro';
+import ExampleCards from '../../../../components/guides/ExampleCards.astro';
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+
+This page builds a small 3D scene from an empty file: a world, a camera, a static floor and boxes
+that fall onto it, behind the engine's loading screen. Each step explains what the call does and
+why it is there. The same scene in 2D follows at the end.
+
+It assumes a project set up as in [Installation](/learn/start/installation/), with
+`@gg-web-engine/core`, `@gg-web-engine/three` and `@gg-web-engine/rapier3d` installed. With Vite,
+the code goes in `src/main.ts`.
+
+## The page
+
+The renderer draws into a canvas that is already in the document:
+
+```html
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1, maximum-scale=1" />
+    <style>
+      body { margin: 0; overflow: hidden; }
+    </style>
+  </head>
+  <body>
+    <canvas id="gg"></canvas>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
+```
+
+## Create the world
+
+A world is the root object of a game: a clock, one visual scene and one physics world. The visual
+scene comes from the rendering adapter, the physics world from the physics adapter, and the two
+must have the same dimension.
+
+```ts
+import { Gg3dWorld, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld, ThreeSceneComponent } from '@gg-web-engine/three';
+import { Rapier3dGgWorld, Rapier3dWorldComponent } from '@gg-web-engine/rapier3d';
+
+const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld> = new Gg3dWorld({
+  visualScene: new ThreeSceneComponent(),
+  physicsWorld: new Rapier3dWorldComponent(), // or AmmoWorldComponent from '@gg-web-engine/ammo'
+});
+```
+
+The type annotation is optional, but worth writing. Without it, `world.visualScene` and
+`world.physicsWorld` are the engine's abstract interfaces and may be `null`; with
+<Api name="TypedGg3dWorld" /> (visual adapter's world type first, physics second) they are
+`ThreeSceneComponent` and `Rapier3dWorldComponent`, never `null`, and everything created through
+them has the adapters' own types. Switching to Ammo.js later means changing the import, the
+constructor and the type argument; the rest of the code stays as it is.
+
+## Initialize it
+
+```ts
+import { Gg3dWorld, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld, ThreeSceneComponent } from '@gg-web-engine/three';
+import { Rapier3dGgWorld, Rapier3dWorldComponent } from '@gg-web-engine/rapier3d';
+const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld> = new Gg3dWorld({
+  visualScene: new ThreeSceneComponent(),
+  physicsWorld: new Rapier3dWorldComponent(),
+});
+// ---cut---
+await world.init();
+```
+
+<Api name="GgWorld.init" /> initializes the visual scene and the physics world: Rapier, for one,
+loads and compiles its WebAssembly module here, which is asynchronous. Nothing the scenes provide
+(factories, renderers, bodies, the level loader) works before the promise resolves; the adapters
+throw an error that says to `await world.init()`. Calling it twice returns the same promise.
+
+## Add a renderer and a camera
+
+```ts
+import { Gg3dWorld, Pnt3, Qtrn, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld, ThreeSceneComponent } from '@gg-web-engine/three';
+import { Rapier3dGgWorld, Rapier3dWorldComponent } from '@gg-web-engine/rapier3d';
+const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld> = new Gg3dWorld({
+  visualScene: new ThreeSceneComponent(),
+  physicsWorld: new Rapier3dWorldComponent(),
+});
+// ---cut---
+const renderer = world.addRenderer(
+  world.visualScene.factory.createPerspectiveCamera(),
+  document.getElementById('gg') as HTMLCanvasElement,
+);
+renderer.position = { x: 8, y: -10, z: 6 };
+renderer.rotation = Qtrn.lookAt(renderer.position, Pnt3.O);
+```
+
+The visual scene's factory creates the camera (`createPerspectiveCamera({ fov, frustrum })` takes
+optional settings; the Three.js adapter defaults to a 75° vertical field of view).
+<Api name="Gg3dWorld.addRenderer" /> wraps camera and canvas in a <Api name="Renderer3dEntity" /> and adds it to the world. The
+renderer's size defaults to `'fullscreen'`: it follows the visible page, including resizes and
+phone rotations. A fixed size, a resolution setting and other options go in the third argument
+(<Api name="RendererOptions" />).
+
+The renderer's `position` and `rotation` are its camera's. 3D worlds are Z-up, so this camera
+stands 6 m above the ground, 10 m back along `-Y`, and <Api name="Qtrn.lookAt" /> turns it towards
+the origin (its `up` vector defaults to `Pnt3.Z`).
+
+## Add a static floor
+
+```ts
+import { Gg3dWorld, Qtrn, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld, ThreeSceneComponent } from '@gg-web-engine/three';
+import { Rapier3dGgWorld, Rapier3dWorldComponent } from '@gg-web-engine/rapier3d';
+const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld> = new Gg3dWorld({
+  visualScene: new ThreeSceneComponent(),
+  physicsWorld: new Rapier3dWorldComponent(),
+});
+// ---cut---
+world.addPrimitiveRigidBody(
+  { shape: { shape: 'BOX', dimensions: { x: 8, y: 8, z: 1 } }, body: { bodyType: 'static' } },
+  { x: 0, y: 0, z: -0.5 }, // position: the top face at z = 0
+  Qtrn.O, // rotation: none
+  { color: 0x556677 }, // material
+);
+```
+
+<Api name="Gg3dWorld.addPrimitiveRigidBody" /> creates the same shape twice, as a mesh in the
+visual scene and as a rigid body in the physics world, wraps both in an <Api name="Entity3d" />
+and adds it to the world. The descriptor's `shape` is one of the shapes in
+<Api name="Shape3DDescriptor" /> (`BOX` sizes are full lengths in meters, centered on the
+position); `body` takes the options of <Api name="Body3DOptions" />. A `static` body never moves
+and isn't moved by anything.
+
+The fourth argument is the material (<Api name="DisplayObject3dOpts" />). Without a `color`, a mesh
+gets a random one. The default shading is unlit: a flat color that ignores lights, which is why
+this scene needs no lights yet.
+
+## Drop a box
+
+```ts
+import { Gg3dWorld, Qtrn, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld, ThreeSceneComponent } from '@gg-web-engine/three';
+import { Rapier3dGgWorld, Rapier3dWorldComponent } from '@gg-web-engine/rapier3d';
+const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld> = new Gg3dWorld({
+  visualScene: new ThreeSceneComponent(),
+  physicsWorld: new Rapier3dWorldComponent(),
+});
+// ---cut---
+const box = world.addPrimitiveRigidBody(
+  { shape: { shape: 'BOX', dimensions: { x: 1, y: 1, z: 1 } }, body: { mass: 1 } },
+  { x: 0, y: 0, z: 8 },
+  Qtrn.fromEuler({ x: 0.5, y: 0.3, z: 0 }), // tilted, so it lands on an edge
+  { color: 0xff8800 },
+);
+```
+
+A body with a `mass` and no `bodyType` is dynamic (one with neither is static): this one weighs
+1 kg and falls under the default gravity, `-9.82` m/s² along `Z`. <Api name="Qtrn.fromEuler" />
+builds the quaternion from angles in radians. The returned entity is how you move the box later: setting `box.position` or
+`box.rotation` moves the mesh and the body together.
+
+## Start the clock
+
+```ts
+import { Gg3dWorld, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld, ThreeSceneComponent } from '@gg-web-engine/three';
+import { Rapier3dGgWorld, Rapier3dWorldComponent } from '@gg-web-engine/rapier3d';
+const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld> = new Gg3dWorld({
+  visualScene: new ThreeSceneComponent(),
+  physicsWorld: new Rapier3dWorldComponent(),
+});
+// ---cut---
+world.start();
+```
+
+Until <Api name="GgWorld.start" />, nothing moves and nothing is drawn. From then on, every
+animation frame is one world tick, and each tick runs in a fixed order: entities that act before
+physics (input controllers), then one physics step with the frame's time delta, then each
+`Entity3d` copies its body's new position and rotation onto its mesh, and then the renderer draws
+the frame. [Entities and the tick loop](/learn/concepts/entities-and-tick-loop/) covers that order and how to
+put your own code into it. `world.pauseWorld()` and `world.resumeWorld()` stop and continue time.
+
+## Cover the start with the loading screen
+
+Before the first frame, `init()` compiles the physics engine, and a real game loads its level and
+models. <Api name="LoadingScreen" /> covers the page with the engine's loading screen in the
+meantime. Show it before creating the world and hide it once the world runs:
+
+```ts
+import { Gg3dWorld, LoadingScreen, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld, ThreeSceneComponent } from '@gg-web-engine/three';
+import { Rapier3dGgWorld, Rapier3dWorldComponent } from '@gg-web-engine/rapier3d';
+// ---cut---
+const loading = LoadingScreen.show();
+
+const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld> = new Gg3dWorld({
+  visualScene: new ThreeSceneComponent(),
+  physicsWorld: new Rapier3dWorldComponent(),
+});
+await world.init();
+// ... renderer, floor, boxes ...
+world.start();
+loading.hide(); // fades out over 250 ms
+```
+
+When the scene comes from a level file, pass the loader's progress on, and the screen shows a
+progress bar: `world.loader.loadLevel(level, 'Level', { onProgress: p => loading.setProgress(p) })`.
+If startup can fail, call `hide()` in a `finally` block, or the error stays hidden behind the
+loading screen. With a static `import`, the physics engine downloads with the main bundle, before
+any of this code runs; [Production builds](/learn/shipping/production-builds/) shows how a dynamic
+`import()` puts that download behind the loading screen too.
+
+## Make it interactive
+
+One box falls once. To drop a new box at a random spot on every press of Space, keep at most 20 of
+them, and let the camera circle the scene:
+
+```ts
+import { createInlineTickController, Gg3dWorld, Pnt3, Qtrn, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld, ThreeSceneComponent } from '@gg-web-engine/three';
+import { Rapier3dGgWorld, Rapier3dWorldComponent } from '@gg-web-engine/rapier3d';
+const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld> = new Gg3dWorld({
+  visualScene: new ThreeSceneComponent(),
+  physicsWorld: new Rapier3dWorldComponent(),
+});
+const renderer = world.addRenderer(world.visualScene.factory.createPerspectiveCamera());
+// ---cut---
+const dropBox = () =>
+  world.addPrimitiveRigidBody(
+    { shape: { shape: 'BOX', dimensions: { x: 1, y: 1, z: 1 } }, body: { mass: 1 } },
+    { x: Math.random() * 6 - 3, y: Math.random() * 6 - 3, z: 8 },
+    Qtrn.fromEuler({ x: Math.random(), y: Math.random(), z: 0 }),
+    { color: 0xff8800 },
+  );
+const boxes = [dropBox()];
+
+world.keyboardInput.bind('Space').subscribe(pressed => {
+  if (!pressed) return;
+  boxes.push(dropBox());
+  if (boxes.length > 20) {
+    world.removeEntity(boxes.shift()!, true); // true: also dispose its mesh and body
+  }
+});
+
+createInlineTickController(world).subscribe(([elapsed]) => {
+  const angle = elapsed / 4000; // radians; one turn in about 25 s
+  renderer.position = { x: Math.cos(angle) * 13, y: Math.sin(angle) * 13, z: 6 };
+  renderer.rotation = Qtrn.lookAt(renderer.position, Pnt3.O);
+});
+```
+
+`world.keyboardInput.bind(code)` emits `true` when the key (a `KeyboardEvent.code`) goes down and
+`false` when it comes up. <Api name="GgWorld.removeEntity" /> with `true` also disposes what the
+entity holds; the physics engines keep native memory, so remove entities you are done with this
+way. <Api name="createInlineTickController" /> adds a small entity to the world and returns its
+tick stream, `[elapsed, delta]` in milliseconds of world time. It ticks after the physics step and
+before the renderer, so the camera moves every frame, and it stops while the world is paused.
+
+## Light it
+
+Unlit colors are fine for a first test. For light and shadows, add lights and give the materials
+`shading: 'standart'` (the engine's spelling), plus `castShadow`/`receiveShadow`:
+
+```ts
+import { Gg3dWorld, Pnt3, Qtrn, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld, ThreeSceneComponent } from '@gg-web-engine/three';
+import { Rapier3dGgWorld, Rapier3dWorldComponent } from '@gg-web-engine/rapier3d';
+const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld> = new Gg3dWorld({
+  visualScene: new ThreeSceneComponent(),
+  physicsWorld: new Rapier3dWorldComponent(),
+});
+// ---cut---
+world.addLight({ type: 'HEMISPHERE', color: 0xcfe8ff, groundColor: 0x6b5a45, intensity: 1.2 });
+world.addLight({ type: 'DIRECTIONAL', intensity: 1.6, castShadow: true }, { x: 4, y: -6, z: 10 }, Pnt3.O);
+
+world.addPrimitiveRigidBody(
+  { shape: { shape: 'BOX', dimensions: { x: 8, y: 8, z: 1 } }, body: { bodyType: 'static' } },
+  { x: 0, y: 0, z: -0.5 },
+  Qtrn.O,
+  { color: 0x556677, shading: 'standart', receiveShadow: true },
+);
+```
+
+<Api name="Gg3dWorld.addLight" /> takes the light, its position and, for a directional or spot light,
+the point it shines at. Boxes get `{ color: 0xff8800, shading: 'standart', castShadow: true }`.
+[Rendering](/learn/building/rendering/) covers lights, skies and fog.
+
+## The whole program, in 3D and in 2D
+
+<Tabs syncKey="dimension">
+<TabItem label="3D">
+
+```ts
+import { createInlineTickController, Gg3dWorld, LoadingScreen, Pnt3, Qtrn, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld, ThreeSceneComponent } from '@gg-web-engine/three';
+import { Rapier3dGgWorld, Rapier3dWorldComponent } from '@gg-web-engine/rapier3d';
+
+const loading = LoadingScreen.show();
+
+const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld> = new Gg3dWorld({
+  visualScene: new ThreeSceneComponent(),
+  physicsWorld: new Rapier3dWorldComponent(),
+});
+await world.init();
+
+const renderer = world.addRenderer(
+  world.visualScene.factory.createPerspectiveCamera(),
+  document.getElementById('gg') as HTMLCanvasElement,
+);
+renderer.position = { x: 8, y: -10, z: 6 };
+renderer.rotation = Qtrn.lookAt(renderer.position, Pnt3.O);
+
+// a static floor, its top face at z = 0
+world.addPrimitiveRigidBody(
+  { shape: { shape: 'BOX', dimensions: { x: 8, y: 8, z: 1 } }, body: { bodyType: 'static' } },
+  { x: 0, y: 0, z: -0.5 },
+  Qtrn.O,
+  { color: 0x556677 },
+);
+
+// 1 kg boxes, dropped from 8 m: one now, one more on every press of Space, at most 20
+const dropBox = () =>
+  world.addPrimitiveRigidBody(
+    { shape: { shape: 'BOX', dimensions: { x: 1, y: 1, z: 1 } }, body: { mass: 1 } },
+    { x: Math.random() * 6 - 3, y: Math.random() * 6 - 3, z: 8 },
+    Qtrn.fromEuler({ x: Math.random(), y: Math.random(), z: 0 }),
+    { color: 0xff8800 },
+  );
+const boxes = [dropBox()];
+world.keyboardInput.bind('Space').subscribe(pressed => {
+  if (!pressed) return;
+  boxes.push(dropBox());
+  if (boxes.length > 20) {
+    world.removeEntity(boxes.shift()!, true);
+  }
+});
+
+// circle the camera around the scene
+createInlineTickController(world).subscribe(([elapsed]) => {
+  const angle = elapsed / 4000;
+  renderer.position = { x: Math.cos(angle) * 13, y: Math.sin(angle) * 13, z: 6 };
+  renderer.rotation = Qtrn.lookAt(renderer.position, Pnt3.O);
+});
+
+world.start();
+loading.hide();
+```
+
+</TabItem>
+<TabItem label="2D">
+
+```ts
+import { createInlineTickController, Gg2dWorld, LoadingScreen, TypedGg2dWorld } from '@gg-web-engine/core';
+import { PixiGgWorld, PixiSceneComponent } from '@gg-web-engine/pixi';
+import { Rapier2dGgWorld, Rapier2dWorldComponent } from '@gg-web-engine/rapier2d';
+
+const loading = LoadingScreen.show();
+
+const world: TypedGg2dWorld<PixiGgWorld, Rapier2dGgWorld> = new Gg2dWorld({
+  visualScene: new PixiSceneComponent(),
+  physicsWorld: new Rapier2dWorldComponent(), // or MatterWorldComponent from '@gg-web-engine/matter'
+});
+await world.init();
+
+const renderer = world.addRenderer(
+  world.visualScene.factory.createCamera(),
+  document.getElementById('gg') as HTMLCanvasElement,
+);
+renderer.position = { x: 0, y: 0 }; // the world point at the center of the canvas
+// zoom so that 6 m of the world fit the canvas height, whatever its size
+renderer.rendererSize$.subscribe(size => {
+  if (size) renderer.camera.zoom = size.y / (6 * world.visualScene.pixelsPerMeter);
+});
+
+// a static floor 2 m below the origin (y points down)
+world.addPrimitiveRigidBody(
+  { shape: { shape: 'BOX', dimensions: { x: 6, y: 0.5 } }, body: { bodyType: 'static' } },
+  { x: 0, y: 2 },
+  0,
+  { color: 0x556677 },
+);
+
+// 1 kg boxes, dropped from 2 m above the origin: one now, one more on every press of Space,
+// at most 20
+const dropBox = () =>
+  world.addPrimitiveRigidBody(
+    { shape: { shape: 'BOX', dimensions: { x: 0.5, y: 0.5 } }, body: { mass: 1 } },
+    { x: Math.random() * 4 - 2, y: -2 },
+    Math.random(), // rotation: an angle in radians
+    { color: 0xff8800, stroke: { color: 0xffffff, width: 2 } },
+  );
+const boxes = [dropBox()];
+world.keyboardInput.bind('Space').subscribe(pressed => {
+  if (!pressed) return;
+  boxes.push(dropBox());
+  if (boxes.length > 20) {
+    world.removeEntity(boxes.shift()!, true);
+  }
+});
+
+// sway the camera from side to side
+createInlineTickController(world).subscribe(([elapsed]) => {
+  renderer.position = { x: Math.sin(elapsed / 2000), y: 0 };
+});
+
+world.start();
+loading.hide();
+```
+
+</TabItem>
+</Tabs>
+
+The 2D version installs `@gg-web-engine/pixi` and `@gg-web-engine/rapier2d` (or
+`@gg-web-engine/matter`) instead, and differs in a few places:
+
+- **Coordinates.** Positions are `{ x, y }` in meters with `y` pointing down, so the floor at
+  `y: 2` is below the box at `y: -2`, and gravity pulls along `+y`. A rotation is an angle in
+  radians instead of a quaternion.
+- **The camera.** `factory.createCamera()` makes a 2D camera whose `position` is the world point at
+  the center of the canvas. At zoom 1 a meter covers the scene's `pixelsPerMeter` screen pixels
+  (100 by default), so the renderer's size stream (<Api name="IRendererEntity.rendererSize$" />)
+  sets a zoom that keeps 6 m in view on any screen.
+- **Shapes and materials.** 2D shapes are listed in <Api name="Shape2DDescriptor" />; a 2D material
+  (<Api name="DisplayObject2dOpts" />) has a fill `color`, an optional `stroke` outline (its width
+  in pixels) and a `texture`. There is no lighting in 2D.
+
+<Aside type="note">
+The [Primitives examples](/examples/) build a similar scene from a level described as data (a
+`LevelJson` with the floor, and in 3D a kill trigger and the camera) plus a small spawner class,
+registered with the level loader, that drops a random shape every half second. They run on every
+physics backend of their dimension.
+</Aside>
+
+<ExampleCards dirs={['3d/primitives', '2d/primitives']} />
+
+## Next steps
+
+- [Worlds](/learn/concepts/worlds/) and [Entities and the tick loop](/learn/concepts/entities-and-tick-loop/):
+  the model the rest of the engine builds on.
+- [Levels](/learn/building/levels/): describe the scene as JSON instead of code.
+- [Characters](/learn/building/characters/) and [Vehicles](/learn/building/vehicles/): replace the
+  boxes with something to play.
+- [Dev tools](/learn/shipping/dev-tools/): the in-game console, to spawn, move and inspect entities
+  while the scene runs.

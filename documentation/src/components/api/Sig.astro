@@ -1,0 +1,10 @@
+---
+// A declaration or call signature, highlighted by the data build, with linked types.
+interface Props {
+  html: string;
+  class?: string;
+}
+const { html, class: cls } = Astro.props;
+---
+
+<pre class:list={['gg-sig', cls]}><code set:html={html} /></pre>

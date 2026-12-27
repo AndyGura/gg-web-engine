@@ -30,6 +30,10 @@ import { CharacterController3dEntity } from '../../character-controller-3d.entit
 import { Gg3dWorldTypeDocRepo } from '../../../gg-3d-world';
 import { characterControllerSelfHitSkip } from './character-controller-self-hit-skip';
 
+/**
+ * Where a `PlayerCharacterController` puts the camera: at the character's eyes (its own mesh hidden
+ * from that camera), or behind and above it, orbiting with the mouse-look.
+ */
 export type PlayerCharacterControllerViewMode = 'first-person' | 'third-person';
 
 /** Which gamepad controls move, look and act - see `GamepadControl` for the control names */
@@ -89,7 +93,7 @@ export type PlayerCharacterControllerOptions = {
   thirdPersonDistance: number;
   /** Height of the third-person look target above the capsule's center, along `up`. Default 0.6. */
   thirdPersonHeight: number;
-  /** Mouse-look sensitivity, in radians per 1000px of mouse movement. Default 1. */
+  /** Mouse-look sensitivity, in radians per 1000px of mouse movement. Default 2. */
   mouseSensitivity: number;
   /** Minimum look pitch (radians, negative = down). Default ~-89°. */
   minPitch: number;
@@ -190,9 +194,25 @@ export class PlayerCharacterController<TypeDoc extends Gg3dWorldTypeDocRepo = Gg
   static readonly entityTypeName: string = 'PlayerCharacterController';
   public readonly tickOrder = TickOrder.CONTROLLERS;
 
+  /**
+   * The settings in use: the constructor's options over the defaults (`mouseOptions` merged field
+   * by field). Read as they are used, so camera distances, sensitivity and pitch limits can be
+   * changed live; `setKeys`/`setGamepad` write the keys and gamepad controls, change those through
+   * them. `viewMode` here is only the initial mode - see the `viewMode` accessor.
+   */
   public readonly options: PlayerCharacterControllerOptions;
 
+  /**
+   * The mouse (and touch) input driving mouse-look, created from `options.mouseOptions`. Runs
+   * while the controller is in a world whose `inputEnabled` is on; an `ObjectGrabController`
+   * paired with this one should be given this same instance.
+   */
   public readonly mouseInput: MouseInput;
+  /**
+   * The direction input the walk/strafe direction is read from (`x` right, `y` forward), bound to
+   * `keymap` and, when the world has one, to the gamepad. On-screen sticks set analog directions on
+   * it. Runs while the controller is in a world whose `inputEnabled` is on.
+   */
   public readonly directionsInput: DirectionInput;
 
   private readonly bindings: ControllerBindings<PlayerCharacterControllerOptions, CharacterGamepadBinding>;
@@ -254,6 +274,12 @@ export class PlayerCharacterController<TypeDoc extends Gg3dWorldTypeDocRepo = Gg
   // own comment for why it's routed through the setter instead.
   private _viewMode!: PlayerCharacterControllerViewMode;
 
+  /**
+   * The current view mode; starts as `options.viewMode`. Setting it applies at once: first-person
+   * hides the character's mesh from this controller's camera only (`character.hideMesh`, other
+   * cameras still see it), third-person shows it again and restores the camera's field of view to
+   * what it was when the controller was constructed. The camera moves on the next tick.
+   */
   public get viewMode(): PlayerCharacterControllerViewMode {
     return this._viewMode;
   }
@@ -291,10 +317,18 @@ export class PlayerCharacterController<TypeDoc extends Gg3dWorldTypeDocRepo = Gg
     this._spherical.theta += delta.yaw;
   }
 
+  /** Switches `viewMode` between first-person and third-person, as `toggleViewKey` does. */
   public toggleViewMode(): void {
     this.viewMode = this._viewMode === 'first-person' ? 'third-person' : 'first-person';
   }
 
+  /**
+   * Whether the controller drives `character` and the camera; inherited from the parent like any
+   * entity's `active`. Deactivating it leaves the character at rest: `moveDirection` zero,
+   * `isRunning` off and, with `crouchMode: 'hold'`, standing up (its rotation is kept). Activating
+   * it again re-reads the look direction from the camera (`reset()`) and re-applies `viewMode`. A
+   * key still held on reactivation counts from its next press or release.
+   */
   get active(): boolean {
     return super.active;
   }
@@ -322,6 +356,10 @@ export class PlayerCharacterController<TypeDoc extends Gg3dWorldTypeDocRepo = Gg
     super.active = value;
   }
 
+  /**
+   * Re-reads the look direction from the camera's current rotation, after something else turned
+   * the camera. Called on spawn and on reactivation.
+   */
   public reset(): void {
     this._spherical = Pnt3.toSpherical(Pnt3.rot(Pnt3.nZ, this.camera.rotation));
   }
@@ -330,11 +368,8 @@ export class PlayerCharacterController<TypeDoc extends Gg3dWorldTypeDocRepo = Gg
    * `Pnt3.fromSpherical(this._spherical)` - the same world-space look direction `updateCamera()`
    * itself derives every tick from the internal `_spherical` mouse-look state (that state has no
    * other public accessor at all otherwise). Read to get the current view direction; **write** to
-   * nudge it by an arbitrary rotation without waiting for mouse input - most concretely, a future
-   * portal-crossing implementation applying a portal pair's own delta rotation to the view the
-   * instant the character crosses (exactly as `PortalGunController`'s existing
-   * `getOppositePortalPositioning` already reorients a *held* `Grabbable3dEntity`'s rotation, just
-   * with nothing today able to reach in and do the same to the player's own look direction).
+   * nudge it by an arbitrary rotation without waiting for mouse input - for example to turn the
+   * view by a portal's rotation the instant the character crosses it.
    *
    * The written direction's pitch is clamped to `minPitch`/`maxPitch` the same way ordinary
    * mouse-look already is - see `clampPitch`. Only yaw/pitch are ever recovered from `value`
@@ -360,6 +395,13 @@ export class PlayerCharacterController<TypeDoc extends Gg3dWorldTypeDocRepo = Gg
     return Math.max(phiMin, Math.min(phiMax, phi));
   }
 
+  /**
+   * @param keyboard - The keyboard the keys are read from, normally the world's `keyboardInput`.
+   * Gamepad buttons and on-screen buttons press keys on it.
+   * @param character - The character driven; `null` to drive only the camera's look direction
+   * @param camera - The renderer whose camera this controller places and turns on every tick
+   * @param options - Overrides of the defaults
+   */
   constructor(
     public readonly keyboard: KeyboardInput,
     /** The character this controller drives. May be swapped/set to `null` at any time. */
@@ -388,6 +430,12 @@ export class PlayerCharacterController<TypeDoc extends Gg3dWorldTypeDocRepo = Gg
     this.viewMode = this.options.viewMode;
   }
 
+  /**
+   * Reads the look direction from the camera, binds the keys, the mouse and (when the world has a
+   * `gamepadInput`) the gamepad, and starts placing the camera and turning the character on every
+   * tick while `active`. The mouse and direction inputs run while the world's `inputEnabled` is on.
+   * All of it ends when the controller is removed.
+   */
   async onSpawned(world: GgWorld<any, any>): Promise<void> {
     super.onSpawned(world);
     this.reset();
@@ -537,6 +585,7 @@ export class PlayerCharacterController<TypeDoc extends Gg3dWorldTypeDocRepo = Gg
     );
   }
 
+  /** Leaves the world and stops the mouse and direction inputs, releasing pointer lock. */
   async onRemoved(): Promise<void> {
     await super.onRemoved();
     await this.mouseInput.stop(true);

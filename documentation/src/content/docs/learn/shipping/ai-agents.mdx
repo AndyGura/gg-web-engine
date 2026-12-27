@@ -1,0 +1,213 @@
+---
+title: Working with coding agents
+description: The engine guide for coding agents (Claude Code skills, AGENTS.md, llms.txt), the templates' agent notes, and levels as schema-checked JSON an agent can write.
+sidebar:
+  order: 3
+sources:
+  - README.md
+  - .claude/skills/gg-engine-app-development/SKILL.md
+  - .claude/skills/gg-engine-level-json/SKILL.md
+  - etc/generate_agent_docs.mjs
+  - packages/core/AGENTS.md
+  - packages/core/package.json
+  - packages/core/schema
+  - packages/core/src/base/level-loader.ts
+  - packages/core/src/dev/gg-static.ts
+  - templates/3d-character/AGENTS.md
+  - templates/2d-platformer/AGENTS.md
+  - templates/multiplayer-cars/AGENTS.md
+  - examples/3d/prompt-to-level
+verified: '6483a582'
+---
+import Api from '../../../../components/guides/Api.astro';
+import ExampleCards from '../../../../components/guides/ExampleCards.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+A coding agent that guesses at this engine's API writes plausible code that doesn't compile, or
+code that compiles and quietly ties the game to one renderer. The engine ships one guide written
+for agents, in the places agents look: a Claude Code skill, an `AGENTS.md` inside the core package,
+and `llms.txt` files on this site, all built from the same text. The starter templates add notes
+of their own, and levels can be JSON that an agent writes and a schema checks.
+
+## The guide
+
+The guide is the `gg-engine-app-development` skill: the mental model (a world with one visual and
+one physics half, entities, components), the bootstrap code, how to type the world, what the engine
+provides for shapes, materials, lights, input, audio, assets, screens and multiplayer, the dev
+console, and a list of common pitfalls. It is written against the published packages, for code that
+uses the engine, not for changing it.
+
+### Claude Code
+
+The repository's skills install into your own project with [`npx skills`](https://www.skills.sh/):
+
+```bash
+npx skills add AndyGura/gg-web-engine --skill gg-engine-app-development -y
+```
+
+Add the others the same way when the game needs them:
+
+- `gg-engine-level-json`: authoring levels as JSON, the built-in level classes, blueprints wired to
+  entity events, registering your own classes, validating a level against the schema.
+- `gg-engine-multiplayer`: making an entity class network-aware and adding possession to a game.
+  It also covers the networking package's internals.
+
+The remaining skills under
+[`.claude/skills`](https://github.com/AndyGura/gg-web-engine/tree/main/.claude/skills) are for
+working on the engine itself; a game project doesn't need them.
+
+### Any other agent: AGENTS.md
+
+`@gg-web-engine/core` ships the same guide as `node_modules/@gg-web-engine/core/AGENTS.md`,
+generated from the skill and published with every release of core, so the copy in `node_modules`
+describes the version you installed. Point your agent there, or reference it from your project's
+own `AGENTS.md`.
+
+### Before installing: llms.txt
+
+An agent deciding whether the engine fits can read it in one request from this site's root:
+
+- [`llms.txt`](/llms.txt) is an index: what the engine is, the install line, links to the full
+  guide, `AGENTS.md`, the README, these guides, the API reference and the changelog, and every
+  example with a one-line description.
+- [`llms-full.txt`](/llms-full.txt) is everything in one file: the
+  [Introduction](/learn/start/introduction/), the whole app-development guide, and two complete
+  games from the examples, a 3D character game and a 2D platformer, with every source file.
+
+Both are generated from the repository when the site is built, so they follow the released code.
+Their absolute URLs are `https://andygura.github.io/gg-web-engine/llms.txt` and
+`https://andygura.github.io/gg-web-engine/llms-full.txt`.
+
+## The templates' AGENTS.md
+
+Each [starter template](/learn/start/installation/#start-from-a-template) has an `AGENTS.md` at its
+root, for agents working in the project it generates. It points them at the guide (in
+`node_modules`, on this site, and on GitHub), describes the project's files and commands
+(`npm run build` type-checks before building), and lists the conventions that keep the game
+portable and correct:
+
+- 3D is Z-up, 2D is y-down; use the `Pnt3`/`Pnt2` constants for axes.
+- Level content is data in `src/level.ts`; new level classes are registered with
+  `world.loader.registerClass`.
+- Engine code is imported only from `@gg-web-engine/*`: no direct `three`, `pixi.js` or
+  `@dimforge/*` imports, and no adapter `native*` members, which would tie the game to one backend.
+- Every entity class declares `static readonly entityTypeName: string = 'ClassName';`
+  (<Api name="IEntity.entityTypeName" />), which gives its instances readable default names.
+- `GgStatic`, the dev console, stays inside `if (import.meta.env.DEV)`, so production builds leave
+  it out (see [Production builds](/learn/shipping/production-builds/)).
+
+The multiplayer template adds its own rules: identical names for shared content on every peer,
+event consequences gated with `net.hasAuthority(...)`, no `Math.random()` for content every peer
+builds. If you start without a template, these lists are a good base for your own `AGENTS.md`.
+
+## Levels as JSON
+
+Agents are good at writing structured data against a schema. A level for
+<Api name="LevelLoader.loadLevel" /> is a JSON document: a list of entities, each with a `class`
+(`"Primitive"`, `"Trigger"`, `"Camera"`, `"Light"`, `"Player"`, `"GgCar"` and the other built-ins,
+or one your app registers), an optional `name`, a position and a class-specific `config`. A level
+can wire entity events to behavior without code, such as removing whatever falls into a trigger.
+[Levels](/learn/building/levels/) covers the format.
+
+`@gg-web-engine/core` ships a JSON Schema (draft 2020-12) for each dimension:
+
+- `node_modules/@gg-web-engine/core/schema/level-3d.schema.json`
+- `node_modules/@gg-web-engine/core/schema/level-2d.schema.json`
+
+The schema checks what the TypeScript type <Api name="LevelJson" /> can't: `class` and `config` are
+open in the type, while the schema requires each built-in class's own `config` (a `"Primitive"`
+`BOX` needs `dimensions`, a `SPHERE` a `radius`) and rejects unknown fields. Checking a level
+before loading it matters, because the loader is lenient: an entity whose `class` has no registered
+generator is skipped with a console warning, not an error.
+
+A level file that names its schema gets validation and autocompletion in editors; `loadLevel`
+ignores the key:
+
+```json
+{
+  "$schema": "./node_modules/@gg-web-engine/core/schema/level-3d.schema.json",
+  "entities": [
+    {
+      "class": "Primitive",
+      "shape": "BOX",
+      "name": "Floor",
+      "config": { "dimensions": { "x": 20, "y": 20, "z": 1 }, "body": { "bodyType": "static" } }
+    },
+    {
+      "class": "Primitive",
+      "shape": "BOX",
+      "name": "Crate",
+      "position": { "x": 0, "y": 0, "z": 5 },
+      "config": { "dimensions": { "x": 1, "y": 1, "z": 1 }, "body": { "mass": 1 } }
+    }
+  ]
+}
+```
+
+To check a level in code, or in a test the agent can run, any draft 2020-12 validator works. With
+`ajv` it is the `ajv/dist/2020` build:
+
+```ts nocheck
+import Ajv2020 from 'ajv/dist/2020';
+import schema from '@gg-web-engine/core/schema/level-3d.schema.json';
+
+const validate = new Ajv2020({ allErrors: true }).compile(schema);
+if (!validate(levelJson)) {
+  console.error(validate.errors); // each with an instancePath like "/entities/3/config"
+}
+```
+
+From the command line: `npx ajv-cli validate --spec=draft2020 -s
+node_modules/@gg-web-engine/core/schema/level-3d.schema.json -d level.json`.
+
+Classes your app registers pass the engine's schema with any `config`, since it can't know them.
+To check theirs too, write a small schema of your own that references the engine's and adds one
+`if`/`then` per class; the `gg-engine-level-json` skill has the pattern.
+
+### The prompt-to-level example
+
+The [Prompt to level](/examples/) example is a level an agent wrote from a short prompt: a
+one-minute third-person obstacle course floating in the sky at sunset, using only built-in classes.
+The page shows the prompt next to the game, and you can paste a level your own agent wrote and
+play it.
+
+Its files show the approach:
+
+- `PROMPT.md` is the prompt, plus a list of what was changed after the agent's draft. The prompt
+  states the page's contract as entity names: a `"Player"` named `Player`, a `"Camera"` named
+  `MainCamera`, a `"Trigger"` named `Goal`, optional `Checkpoint_1`, `Checkpoint_2`, ... triggers.
+- `level.json` is the agent's level, imported as plain JSON.
+- `index.ts` knows nothing about the level beyond those names: it renders through `MainCamera`,
+  drives `Player` with a `PlayerCharacterController`, and subscribes to the triggers' events. A
+  level that fails to load falls back to the bundled one, with the error shown in the panel.
+
+One change was needed after the draft: the agent lit the level and gave its materials shadows, but
+left out `"shading": "standart"`, and a material without it is unlit. The level rendered in flat
+colors until the shading was added. The `gg-engine-level-json` skill now says so; it is the kind of
+mistake to look for in an agent's first level.
+
+<ExampleCards dirs={['3d/prompt-to-level']} />
+
+## Let the agent look at the running game
+
+An agent driving a browser (through a browser automation tool, or Playwright in a test) can inspect
+and change a running game through the dev console instead of reading minified code. In a
+development build with `GgStatic` referenced, the console is a scriptable object:
+
+```ts
+import { GgStatic } from '@gg-web-engine/core';
+// ---cut---
+const output: string = await GgStatic.instance.console('entities Box');
+// in the page, the same object is window.ggstatic:
+// await window.ggstatic.console('set_position Player 0 0 3')
+```
+
+Each call returns the console's output as HTML. The built-in commands list and dump entities,
+move them, spawn bodies, change the time scale and step a paused world one tick at a time; your app
+can register its own. See [Dev tools](/learn/shipping/dev-tools/).
+
+<Aside type="tip">
+When you ask an agent for a game, name the stack (`three` + `rapier3d`, or `pixi` + `matter`), point
+it at the guide, and ask for the level as JSON validated against the schema. Then review its code
+for the pitfalls the templates' `AGENTS.md` lists.
+</Aside>

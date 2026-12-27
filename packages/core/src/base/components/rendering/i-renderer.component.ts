@@ -32,13 +32,21 @@ const DEFAULT_RENDERER_OPTIONS: RendererOptions = {
   redrawWhenPaused: true,
 };
 
+/**
+ * Base class of an adapter's renderer: draws a visual scene from a camera into a canvas. Created by
+ * the visual scene's `createRenderer` (through the world's `addRenderer`) and wrapped by an
+ * `IRendererEntity`, which draws a frame on every tick at `TickOrder.RENDERING`. Its options are
+ * the defaults of {@link RendererOptions} overridden by those given at creation.
+ */
 export abstract class IRendererComponent<
   D,
   R,
   VTypeDoc extends VisualTypeDocRepo<D, R> = VisualTypeDocRepo<D, R>,
 > implements IWorldComponent<D, R, GgWorldTypeDocVPatch<D, R, VTypeDoc>> {
+  /** The entity this component belongs to, or `null`. Set by `IEntity.addComponents`. */
   entity: IEntity | null = null;
 
+  /** The camera this renderer draws the scene from. */
   abstract camera: VTypeDoc['camera'];
 
   /** Specifies the options for the renderer. */
@@ -49,6 +57,12 @@ export abstract class IRendererComponent<
   /** turns on/off physics debugger view for this renderer */
   abstract set physicsDebugViewActive(value: boolean);
 
+  /**
+   * @param scene - The visual scene this renderer draws.
+   * @param canvas - The canvas to draw into; `undefined` when the adapter creates a canvas of its
+   * own.
+   * @param options - Renderer options, merged over the defaults of {@link RendererOptions}.
+   */
   protected constructor(
     public readonly scene: IVisualSceneComponent<D, R, VTypeDoc>,
     public readonly canvas?: HTMLCanvasElement,

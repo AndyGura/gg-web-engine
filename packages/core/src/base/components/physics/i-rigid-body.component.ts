@@ -4,12 +4,25 @@ import { PhysicsTypeDocRepo } from '../../gg-world';
 import { CollisionEvent } from '../../models/collision-event';
 import { BodyOptions } from '../../models/body-options';
 
+/**
+ * A body the physics world simulates - dynamic, kinematic or static (`BodyOptions.bodyType`) -
+ * created by the physics world factory's `createRigidBody` and usually owned by an
+ * `Entity3d`/`Entity2d`, which copies its pose onto a display object after every physics step.
+ * @template D - The position type
+ * @template R - The rotation type
+ * @template PTypeDoc - The physics type document repository
+ */
 export interface IRigidBodyComponent<
   D,
   R,
   PTypeDoc extends PhysicsTypeDocRepo<D, R> = PhysicsTypeDocRepo<D, R>,
 > extends IBodyComponent<D, R, PTypeDoc> {
+  /** Velocity of the body's center of mass, in m/s. Writing it sets the velocity outright. */
   linearVelocity: D;
+  /**
+   * Angular velocity in rad/s: in 3D an axis vector whose length is the rate of turn, in 2D a signed
+   * scalar. Writing it sets the angular velocity outright.
+   */
   angularVelocity: R | D;
 
   /**
@@ -67,6 +80,10 @@ export interface IRigidBodyComponent<
    */
   applyTorqueImpulse(torqueImpulse: R | D): void;
 
+  /**
+   * Creates a rigid body with the same shape, body type, mass, friction and restitution, not added
+   * to any world.
+   */
   clone(): IRigidBodyComponent<D, R, PTypeDoc>;
 
   /** clear velocities etc. */

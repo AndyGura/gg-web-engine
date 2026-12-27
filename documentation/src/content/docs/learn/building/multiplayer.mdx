@@ -1,0 +1,471 @@
+---
+title: Multiplayer
+description: Share one physics world between 2-8 browsers over peer-to-peer WebRTC, with no game server - rooms, ownership and possession, network-aware entities, late join, the lobby, zoning and testing on one machine.
+sidebar:
+  order: 10
+sources:
+  - packages/multiplayer/src
+  - packages/multiplayer/README.md
+  - packages/core/src/base/interfaces/i-network-syncable.ts
+  - packages/core/src/base/network
+  - packages/core/src/base/gg-world.ts
+  - examples/3d/car-race
+  - examples/3d/fly-city/src/app
+  - examples/2d/coin-run
+  - templates/multiplayer-cars/src
+verified: '35a1eee7'
+---
+import Api from '../../../../components/guides/Api.astro';
+import ApiCards from '../../../../components/guides/ApiCards.astro';
+import ExampleCards from '../../../../components/guides/ExampleCards.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+`@gg-web-engine/multiplayer` shares one world between several browsers, in 2D or 3D, on any physics
+backend. There is no game server: peers connect to each other directly over WebRTC, and a signaling
+channel only introduces them (Firebase Realtime Database, or `BroadcastChannel` between tabs of one
+browser). Most of the game stays single-player code.
+
+```bash
+npm install @gg-web-engine/multiplayer firebase
+```
+
+## How a shared world works
+
+Every peer simulates the whole world. Each networked entity has exactly one **owner**, the peer whose
+copy counts: it broadcasts the entity's state (30 times a second by default, twice a second while the
+state doesn't change), and every other peer's copy, a **replica**, is corrected towards it. Ownership
+decides whose broadcast wins, never who simulates.
+
+A peer **possesses** what its player drives, a character or a car, and owns it until it releases it.
+Every other entity is **Free** and belongs to whoever is near it (<Api name="NearestPeerOwnership" />):
+ownership moves when another player is less than half as far away and the owner is more than 10 m
+away, and a car crashing into a crate claims the crate on contact.
+
+Networked content comes in two kinds:
+
+- **Shared** content is built by every peer from the same source, under the same names: a level
+  loaded with `loadSharedLevel`, or entities passed to `markShared`. Only its state travels.
+- **Runtime spawns** are everything else added to the world. Each one is serialized with the level
+  loader (see [Levels as JSON](/learn/building/levels/)) and rebuilt on every peer.
+
+What takes part: every entity implementing core's <Api name="INetworkSyncable" />. Built in, that is
+`Entity2d`/`Entity3d` with a non-static body, `GgCarEntity` and both character controllers. Children
+of a networked entity travel with it. `net.exclude(entity)` keeps an entity local.
+
+Peers form a full mesh: one `RTCPeerConnection` per pair, each with a reliable ordered channel and an
+unreliable one for state.
+
+## Joining a room
+
+```ts
+import { LevelJson, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+import {
+  BroadcastChannelSignaling,
+  buildRoomUrl,
+  FirebaseSignaling,
+  generateRoomId,
+  getRoomIdFromUrl,
+  Network3dController,
+  WebRtcMeshTransport,
+} from '@gg-web-engine/multiplayer';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+declare const arena: LevelJson;
+declare const carConfig: object;
+// ---cut---
+// `?local` in the URL: tabs of this browser only, no network at all
+const local = new URLSearchParams(location.search).has('local');
+const signaling = local ? new BroadcastChannelSignaling() : new FirebaseSignaling();
+
+// the room id lives in `?room=`; a new one is made locally, nothing needs registering first
+const roomId = getRoomIdFromUrl() ?? generateRoomId();
+history.replaceState(null, '', buildRoomUrl(roomId)); // the address bar is now the invite link
+
+const net = new Network3dController({ transport: new WebRtcMeshTransport({ signaling, roomId }) });
+world.addEntity(net);
+await net.loadSharedLevel(arena, 'arena', 'arena-v1'); // every peer builds the arena itself
+await net.connect();
+
+// a runtime spawn: rebuilt on every peer. Possessing it makes this peer drive it
+const car = await world.loader.createEntity({
+  class: 'GgCar',
+  name: `Car_${net.localPeerId}`,
+  position: { x: 0, y: 0, z: 1 },
+  config: carConfig,
+});
+world.addEntity(car!);
+net.possess(car!);
+```
+
+What happens here:
+
+- `new FirebaseSignaling()` uses the engine maintainer's public Firebase project
+  (<Api name="DEFAULT_FIREBASE_CONFIG" />), fine for trying things out but shared with everyone and
+  without guarantees. A real game passes `{ config }` of its own project: anonymous authentication,
+  the Realtime Database and the rules from the repo's
+  [`packages/multiplayer/firebase`](https://github.com/AndyGura/gg-web-engine/tree/main/packages/multiplayer/firebase),
+  all on Firebase's free plan.
+- `loadSharedLevel`'s third argument names the level document. Levels registered before `connect()`
+  are compared with the room's, and a peer with a different one is refused: `connect()` throws and
+  the controller is back to `'idle'`, ready for another try. Bump the name when the level changes.
+- `connect()` alone in the room just takes ownership of everything. Otherwise it pauses the world
+  while every peer sends a join dump (runtime spawns to build, shared entities to snap to their
+  current state, who owns and possesses what), then resumes it.
+- Spawn through `world.loader.createEntity`: that is what lets other peers rebuild the entity. One
+  the loader can't serialize stays local and is reported on `spawnFailed$`. Give per-player
+  entities names containing the peer id; auto-generated names are prefixed with it anyway.
+- Every peer in a room must run the same physics backend. The multiplayer examples put it in the
+  invite link (`?physics=`) for that reason.
+- A 2D world uses <Api name="Network2dController" /> the same way; its distances are meters too.
+
+## Possession is game logic
+
+What a player may drive is up to the game: possess on entering a car, release on leaving.
+
+```ts
+import { GgCarEntity } from '@gg-web-engine/core';
+import { Network3dController } from '@gg-web-engine/multiplayer';
+declare const net: Network3dController;
+declare const car: GgCarEntity;
+declare function showMessage(text: string): void;
+declare function stepOutOf(car: GgCarEntity): void;
+// ---cut---
+if (!net.possess(car)) showMessage('Somebody else is driving this car');
+
+// leaving the car: it becomes Free again
+net.release(car);
+
+// two players reaching the seat at once: one of them loses the race
+net.possessionChanged$.subscribe(({ entity, to }) => {
+  if (entity === car && to !== null && to !== net.localPeerId) stepOutOf(car);
+});
+
+// where this player is, for Free-entity ownership and zoning; null while spectating
+net.localPosition = () => car.position;
+```
+
+<Api name="NetworkController.possess" /> returns `false` only when another peer possesses the entity.
+Called before `connect()` or while the entity is still being registered, it is queued and taken as
+soon as it can be. `localPosition` defaults to the position of the first entity this peer possesses.
+
+## Consequences happen once
+
+Every peer sees every collision and every trigger overlap, so a pickup handled naively would be
+collected once per peer. <Api name="NetworkController.hasAuthority" /> is `true` on at most one peer:
+the owner of the entity that entered a trigger, or, for a collision between two networked entities,
+the owner with the smaller peer id. (An event involving an entity whose owner isn't known yet runs
+nowhere rather than everywhere.) Run the consequence there and broadcast the result:
+
+```ts
+import { Trigger2dEntity } from '@gg-web-engine/core';
+import { Network2dController } from '@gg-web-engine/multiplayer';
+declare const net: Network2dController;
+declare const coin: Trigger2dEntity;
+declare const scores: Record<string, number>;
+// ---cut---
+type CoinMessage = { type: 'coin'; by: string };
+const onCoin = (msg: CoinMessage) => (scores[msg.by] = (scores[msg.by] ?? 0) + 1);
+
+coin.onEntityEntered.subscribe(entity => {
+  if (!entity || !net.hasAuthority(coin, 'onEntityEntered', entity)) return;
+  const msg: CoinMessage = { type: 'coin', by: net.ownerOf(entity) };
+  net.despawn(coin); // removed on every peer, and for peers joining later
+  net.send(msg); // reliable, to every other peer
+  onCoin(msg); // send() doesn't come back to the sender
+});
+net.appMessages$.subscribe(({ data }) => onCoin(data as CoinMessage));
+
+// game state for late joiners: the most senior peer's value arrives on their net.joinState$
+net.joinState = () => ({ scores });
+```
+
+While a session is joined, `hasAuthority` is installed as the world's
+<Api name="GgWorld.eventAuthority" />, so a level's `events` bindings run on one peer without any
+code. Removing things needs care: `world.removeEntity` on shared content is only a local unload, and
+`net.despawn` removes it everywhere. A runtime spawn removed by its owner (a `RemoveEntity` binding
+on a kill floor, say) is removed everywhere, because the owner broadcasts it.
+
+## How replicas are corrected
+
+The owner's snapshots are extrapolated along their velocity (up to 250 ms) to the moment they apply,
+using clocks synchronized between peers. Then the built-in helpers correct a replica:
+
+- an error under the deadzone (2 cm, 1°) is left alone;
+- above `snapDistance` (2 m), or right after a join or a takeover, the replica is set to the state;
+- in between, a dynamic body's velocity is steered towards the target, so the body converges without
+  fighting its own momentum; a kinematic body is moved part of the way each tick; a static body is
+  never corrected;
+- a character (<Api name="MoverCorrection" />) is never teleported below the snap distance: the error
+  is added to its next move.
+
+When the owner's stream stalls, a moving replica keeps simulating on its own for up to a second
+instead of being pulled back. The numbers are a <Api name="CorrectionTuning" />: the controller's
+`tuning` option, an entity's `networkTuning`, or the `net_tuning` console command while you watch.
+
+## Making your own entity network-aware
+
+Most games never implement anything here. A class does when it has state of its own to share, or
+input a player drives. Extending `Entity3d` gives the rigid-body part for free:
+
+```ts
+import {
+  CorrectionOutcome,
+  Entity3d,
+  Gg3dWorld,
+  IEntity,
+  INetworkInputDriven,
+  INetworkSyncable,
+  NetworkApplyContext,
+  Pnt3,
+  Point3,
+  Point4,
+  RigidBodyNetState,
+  TickOrder,
+} from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+declare const world: ThreeGgWorld;
+// ---cut---
+type BoatState = RigidBodyNetState<Point3, Point4> & { lights: boolean };
+type BoatInput = { throttle: number; steer: number };
+const NEUTRAL: BoatInput = { throttle: 0, steer: 0 };
+
+class Boat extends Entity3d implements INetworkSyncable<BoatState>, INetworkInputDriven<BoatInput> {
+  static readonly entityTypeName: string = 'Boat';
+  lights = false; // state: part of every snapshot the owner sends
+  input: BoatInput = NEUTRAL; // input: written by a controller on the possessing peer
+
+  constructor(options: ConstructorParameters<typeof Entity3d>[0]) {
+    super(options);
+    this.addChildren(new BoatEngine(this)); // a child travels with its parent, never on its own
+  }
+
+  captureNetworkState(): BoatState {
+    return { ...super.captureNetworkState(), lights: this.lights };
+  }
+
+  applyNetworkState(target: BoatState, ctx: NetworkApplyContext): CorrectionOutcome {
+    this.lights = target.lights;
+    return super.applyNetworkState(target, ctx); // the body, through RigidBodyCorrection
+  }
+
+  captureLocalInput(): BoatInput {
+    return this.input;
+  }
+
+  applyRemoteInput(input: BoatInput | null): void {
+    this.input = input ?? NEUTRAL; // null: the possessor left or released the boat
+  }
+}
+
+/** Pushes the boat by its input before each physics step, on every peer. */
+class BoatEngine extends IEntity {
+  static readonly entityTypeName: string = 'BoatEngine';
+  public readonly tickOrder = TickOrder.PHYSICS_SIMULATION - 5;
+
+  constructor(boat: Boat) {
+    super();
+    this.tick$.subscribe(() => {
+      boat.objectBody?.applyForce(Pnt3.rot({ x: 0, y: boat.input.throttle * 4000, z: 0 }, boat.rotation));
+      boat.objectBody?.applyTorque({ x: 0, y: 0, z: -boat.input.steer * 3000 });
+    });
+  }
+}
+
+// other peers rebuild a spawned boat from its JSON: register the class on every peer
+world.loader.registerClass('Boat', (w: Gg3dWorld, settings: { position?: Point3 }) => {
+  const size = { x: 2, y: 5, z: 1 };
+  const boat = new Boat({
+    object3D: w.visualScene!.factory.createBox(size, { color: 0xffffff, shading: 'standart' }),
+    objectBody: w.physicsWorld!.factory.createRigidBody({ shape: { shape: 'BOX', dimensions: size }, body: { mass: 800 } }),
+  });
+  if (settings.position) boat.position = settings.position;
+  return boat;
+});
+```
+
+Input is what makes replicas of driven things look right. Each replica runs the same `BoatEngine`
+with the possessor's last input, so it predicts the boat's motion between snapshots, and a released
+throttle shows up at once instead of after the velocity runs out. `applyRemoteInput(null)` must mean
+"neutral": it arrives when the possessor leaves or releases the entity.
+
+For a class built from scratch, delegate to the helpers: `RigidBodyCorrection.capture(body, frame)`
+and `RigidBodyCorrection.correct(body, target, ctx, undefined, frame)`, or `MoverCorrection` for
+something moved by a character controller. State on the wire is in global coordinates: in a 3D world
+with a `frame` (an open world in sections), pass `world.frame` to the helpers, or convert your own
+fields with `world.toGlobalPoint`/`toLocalPoint` and the direction and rotation variants. Round
+what you send with `quantizeNetPosition`, `quantizeNetVelocity` and `quantizeNetRotation`. Without a
+frame, and in every 2D world, local is global.
+
+## Leaving, hidden tabs and reconnecting
+
+Peers send a heartbeat every second. A peer that leaves the room, or is silent for 4 seconds, is
+taken over: the nearest remaining peer becomes owner of what it owned. That includes what it
+possessed, with the possession cleared; pass `takeoverPossessed: false` (on every peer) to keep a
+possessed entity with its player instead, frozen with neutral input until the player is back.
+
+The departed player's character stays in the world; removing it is the game's call. The usual rule,
+from the multiplayer-cars template: the peer that took it over despawns it.
+
+```ts
+import { GgCarEntity, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+import { Network3dController } from '@gg-web-engine/multiplayer';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+declare const net: Network3dController;
+// ---cut---
+const despawnDepartedCars = () => {
+  const present = new Set([net.localPeerId, ...net.peerInfos.map(p => p.peerId)]);
+  for (const entity of [...world.children]) {
+    if (!(entity instanceof GgCarEntity) || !entity.name.startsWith('Car_')) continue;
+    const player = entity.name.slice('Car_'.length);
+    if (!present.has(player) && net.isNetworked(entity) && net.isLocallyOwned(entity)) net.despawn(entity);
+  }
+};
+net.peers$.subscribe(despawnDepartedCars);
+net.ownershipChanged$.subscribe(despawnDepartedCars);
+```
+
+Check presence, not possession: a hidden tab triggers the same takeover while its player stays
+in `peerInfos` (with `away: true`). When a tab is hidden, the controller hands everything over and
+only sends heartbeats; when it is visible again, it resyncs like a late joiner, takes back what it
+possessed and emits `resynced$`. A game that removed the player's character meanwhile respawns it
+there. `takeoverOnHidden: false` turns this off.
+
+A WebRTC connection that fails while the other peer is still in the room is retried with exponential
+backoff, from 1 s up to 30 s. `net.leave()` leaves the room (this peer owns everything again);
+a later `connect()` rejoins. While joined, a pause menu pushed on a `ScreenManager` doesn't pause the
+world (the others keep playing), only this player's input.
+
+## Room list and lobby
+
+A game with a room list, a lobby and a synchronized start builds it on <Api name="RoomDirectory" />
+and <Api name="Lobby" /> rather than its own database code. The backend is `FirebaseLobbyBackend`, or
+`BroadcastChannelLobbyBackend` for tabs of one browser.
+
+```ts
+import { filter, firstValueFrom } from 'rxjs';
+import { TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+import {
+  FirebaseLobbyBackend,
+  FirebaseSignaling,
+  LobbyMatch,
+  Network3dController,
+  RoomDirectory,
+  WebRtcMeshTransport,
+} from '@gg-web-engine/multiplayer';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+// ---cut---
+const directory = new RoomDirectory<{ name: string }>(new FirebaseLobbyBackend());
+directory.rooms$.subscribe(rooms => console.table(rooms)); // name, capacity, memberCount, joinable, ...
+
+const lobby = await directory.createRoom({ name: 'Night race', capacity: 4, member: { name: 'Ann' } });
+// the others: await directory.joinRoom(roomId, { member: { name: 'Bob' } })
+
+if (lobby.isHost) await lobby.startMatch(); // locks the roster; the room admits nobody until endMatch()
+const match = await firstValueFrom(lobby.match$.pipe(filter((m): m is LobbyMatch => m !== null)));
+
+const transport = new WebRtcMeshTransport({
+  signaling: new FirebaseSignaling(),
+  roomId: lobby.roomId,
+  localPeerId: lobby.localPeerId,
+});
+const net = new Network3dController({ transport });
+world.addEntity(net);
+await net.connect();
+await net.waitForPeers(match.roster, 15_000); // links open seconds after connect()
+
+const round = `${match.id}:0`;
+await lobby.setReady(round);
+if (lobby.isHost) {
+  await lobby.waitForReady(round, 30_000);
+  await lobby.scheduleStart(round, lobby.serverNow() + 5000);
+}
+lobby.startsAt$(round).subscribe(at => at !== null && console.log(`go in ${at - lobby.serverNow()} ms`));
+```
+
+- Joining is atomic within the room's capacity (1 to 32); a full or started room rejects with a
+  `LobbyJoinError`. A closed tab or a lost connection removes its member.
+- The host is the senior member, computed the same way on every peer; when it leaves, the next one
+  takes over. Only the host writes the shared `state$`.
+- Build the game from `match.roster`, never from the live member list, which a join or leave racing
+  the start can make differ between peers.
+- Readiness, start times and results (`writeResult`, first write wins) are keyed by a round string,
+  so nothing from the previous race is mistaken for this one. Times are on the backend's clock,
+  `serverNow()`, the same moment for everyone.
+- `lobby.closed$` emits `'lost'` when the connection to the backend dropped: the player is out of
+  the room.
+
+## Zoning for large maps
+
+By default every peer connects to every other and sees everything, which suits a map most players
+see most of. For an open world much larger than one player's view, give the transport a grid:
+
+```ts nocheck
+new WebRtcMeshTransport({ signaling, roomId, zoning: { cellSize: 75 } });
+```
+
+Each peer is placed in a cell of the ground plane by its global position, connects to peers within 2
+cells (the 5×5 ring) and streams state to those within 1 (3×3); see <Api name="ZoningOptions" />. The
+fastest entity's speed times the WebRTC setup time (measured at 71-680 ms on one machine, more across
+networks) must fit in the one-cell margin between the rings, and the stream ring should be at least
+as wide as the view distance. A peer out of range is still in the room: what its player possesses
+disappears until it comes back in range (shared content is only hidden, see
+<Api name="NetworkController.isHidden" />), and Free entities near you become yours. A spectator
+camera that should still see nearby players passes `zonePosition`. Content each peer streams in
+itself, like a city's parked cars, must come out identical everywhere: seed it from the room id and
+the tile, never `Math.random()`, and `markShared` it.
+
+## Limits
+
+- **2-8 players.** Nothing enforces it except a lobby room's capacity, but every peer holds a
+  connection to every other and sends its state to each, so traffic grows with the square of the
+  player count.
+- **Peers see each other's IP addresses.** Where that matters, run a TURN server and pass it in
+  `iceServers` with `iceTransportPolicy: 'relay'`; the same server connects peers behind networks that
+  block direct connections.
+- **Same build everywhere**: the same physics backend and the same shared levels.
+- **Owners are trusted.** With no server to check them, a modified client can broadcast any state
+  for what it owns. While joined, the dev console's editing commands (`spawn`, `set_position`,
+  `remove`, ...) are refused, since a local-only edit would desync the peers.
+
+## Testing two players on one machine
+
+`BroadcastChannelSignaling` needs no backend: open the same `?room=` URL twice in one browser
+(`?local` in the templates). Put the two tabs in **separate windows side by side**: a tab in the
+background is hidden, so the browser stops its frames and the controller hands its entities over
+until it is visible again.
+
+{/* known-bug: NetworkController registers its net_* commands only if the dev tools already exist. Drop "before adding the controller" with the fix: https://trello.com/c/9MJwRMQK */}
+
+Enable the dev console (`GgStatic.instance.devConsoleEnabled = true`) before adding the controller,
+then try:
+
+- `net_status`: session, peers, round trip times and clock offsets;
+- `net_panel`: a live overlay of traffic, snapshot age, loss and replica snaps per peer;
+- `net_owners`: who owns and possesses what;
+- `net_lag 40 2 15 300 5000 400 5`: a bad incoming link (latency, loss, jitter, stalls, delayed
+  reliable messages) on a link that is otherwise perfect; `net_lag 0` turns it off;
+- `debug_view 1`: the physics wireframe, with replicas tinted.
+
+See [Dev tools](/learn/shipping/dev-tools/) for the console itself.
+
+<Aside type="caution">
+Two windows on one machine connect in milliseconds and never lose a packet. Test on real networks
+and with `net_lag` before trusting the feel.
+</Aside>
+
+## Examples
+
+<ExampleCards dirs={['3d/car-race', '3d/fly-city', '2d/coin-run']} />
+
+The [multiplayer-cars template](https://github.com/AndyGura/gg-web-engine/tree/main/templates/multiplayer-cars)
+is the smallest complete game: a shared arena, a car per player, takeover cleanup.
+`npx degit AndyGura/gg-web-engine/templates/multiplayer-cars my-game` starts a project from it.
+`coin-run` adds rounds directed by one peer and join state; `fly-city` adds possession of parked
+cars, zoning over streamed city tiles and seeded per-tile content.
+
+<ApiCards names={['Network3dController', 'Network2dController', 'WebRtcMeshTransport', 'FirebaseSignaling', 'BroadcastChannelSignaling', 'RoomDirectory', 'Lobby', 'INetworkSyncable', 'INetworkInputDriven', 'RigidBodyCorrection']} />

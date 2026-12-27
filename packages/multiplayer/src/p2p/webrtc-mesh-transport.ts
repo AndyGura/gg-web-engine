@@ -7,8 +7,14 @@ import { ISignalingChannel, PresenceEntry, SdpOrIce } from './signaling';
 import { DEFAULT_ZONING, withinRing, ZoneTracker, ZoningOptions } from './zoning';
 import { generatePeerId } from './room-url';
 
+/** Options of {@link WebRtcMeshTransport}. */
 export interface WebRtcMeshTransportOptions {
+  /**
+   * The rendezvous used to find the room's peers and relay SDP/ICE between them
+   * (`FirebaseSignaling`, `BroadcastChannelSignaling`, or your own).
+   */
   signaling: ISignalingChannel;
+  /** Id of the room to join on `signaling` (a UUID v4, e.g. from `getRoomIdFromUrl` or a `Lobby`). */
   roomId: string;
   /** Default: a random 8-character id. */
   localPeerId?: string;
@@ -40,10 +46,14 @@ export interface WebRtcMeshTransportOptions {
   unreliableBufferLimit?: number;
   /** a failed connection to a still-present peer is retried with exponential backoff from this. Default 1000. */
   reconnectBaseDelayMs?: number;
-  /** Default 30000. */
+  /** Longest delay between two reconnect attempts, ms (the backoff stops doubling). Default 30000. */
   reconnectMaxDelayMs?: number;
   /** `RTCPeerConnection` implementation, for non-browser hosts (e.g. node with a WebRTC package). */
   rtcPeerConnection?: typeof RTCPeerConnection;
+  /**
+   * Time source and timers for connect timeouts, reconnect backoff and link aging. Default
+   * {@link realScheduler}; tests pass a {@link VirtualScheduler}.
+   */
   scheduler?: NetScheduler;
 }
 

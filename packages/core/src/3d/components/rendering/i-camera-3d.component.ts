@@ -17,8 +17,16 @@ import { VisualTypeDocRepo3D } from '../../gg-3d-world';
 export interface ICamera3dComponent<
   VTypeDoc extends VisualTypeDocRepo3D = VisualTypeDocRepo3D,
 > extends IDisplayObject3dComponent<VTypeDoc> {
+  /**
+   * Whether this camera has a field of view, i.e. is a perspective camera. On any other camera,
+   * setting `fov` has no effect.
+   */
   get supportsFov(): boolean;
 
+  /**
+   * Vertical field of view, in degrees. Setting it updates the projection at once. Only meaningful
+   * when `supportsFov` is `true`.
+   */
   get fov(): number;
 
   set fov(f: number);

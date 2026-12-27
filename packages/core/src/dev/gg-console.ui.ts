@@ -1,5 +1,16 @@
 import { VERSION } from '../version';
 
+/**
+ * The dev console window that `GgStatic` opens: a draggable panel with an output log and a command
+ * line, running each entered line through `window.ggstatic.console`. A development aid, not part of
+ * the engine's public API contract and not meant for production builds; apps reach it through
+ * `GgStatic` (`devConsoleEnabled`, `toggleDevConsole`) rather than directly.
+ *
+ * While typing, the command line completes to the shortest command starting with the text so far
+ * (the added part selected, so typing on replaces it); the up and down arrows step through the
+ * commands entered since the page loaded. Output is shown as HTML, and is kept while the window is
+ * closed.
+ */
 export class GgConsoleUI {
   private output: string =
     `
@@ -23,16 +34,22 @@ List of available commands: `.replace(/ /g, '&nbsp;') + `<span style='color:yell
   private commandHistory: string[] = [];
   private currentCommandIndex = 0; // for repeating command using up/down arrow keys
 
+  /** The window's DOM elements while it is open, `null` while it is closed. */
   elements: {
     main: HTMLDivElement;
     input: HTMLInputElement;
     output: HTMLDivElement;
   } | null = null;
 
+  /** Whether the console window is open. */
   public get isUIShown(): boolean {
     return !!this.elements;
   }
 
+  /**
+   * Opens the console window: appends it to `document.body`, shows the output so far and focuses the
+   * command line. Does nothing while it is already open.
+   */
   public createUI() {
     if (this.elements) {
       return;
@@ -113,6 +130,7 @@ List of available commands: `.replace(/ /g, '&nbsp;') + `<span style='color:yell
     setTimeout(() => this.elements!.input.focus(), 20);
   }
 
+  /** Closes the console window, removing it from the page. Its output and history are kept. */
   public destroyUI() {
     if (!this.elements) {
       return;
@@ -121,6 +139,7 @@ List of available commands: `.replace(/ /g, '&nbsp;') + `<span style='color:yell
     this.elements = null;
   }
 
+  /** Puts the previous command of the history into the command line (up arrow), wrapping around. */
   onUsePreviousCommand() {
     if (this.commandHistory.length === 0) {
       return;
@@ -132,6 +151,7 @@ List of available commands: `.replace(/ /g, '&nbsp;') + `<span style='color:yell
     this.elements!.input.value = this.commandHistory[this.currentCommandIndex % this.commandHistory.length];
   }
 
+  /** Puts the next command of the history into the command line (down arrow), wrapping around. */
   onUseNextCommand() {
     if (this.commandHistory.length === 0) {
       return;
@@ -140,6 +160,10 @@ List of available commands: `.replace(/ /g, '&nbsp;') + `<span style='color:yell
     this.elements!.input.value = this.commandHistory[this.currentCommandIndex % this.commandHistory.length];
   }
 
+  /**
+   * Runs the command line's text (the Enter key): echoes it, prints the output of
+   * `window.ggstatic.console` and adds it to the history. Does nothing for an empty line.
+   */
   async onInput() {
     const command = this.elements!.input.value;
     if (command.length === 0) {
@@ -158,6 +182,7 @@ List of available commands: `.replace(/ /g, '&nbsp;') + `<span style='color:yell
     this.elements!.output.scrollTop = this.elements!.output.scrollHeight;
   }
 
+  /** Makes the window draggable by its header. Called by `createUI`. */
   setupDragging() {
     let x = 0,
       y = 0;

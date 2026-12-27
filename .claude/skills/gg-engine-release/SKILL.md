@@ -104,27 +104,40 @@ BSD/GNU-portable — plain `grep`/`awk`, no `sed -i`).
 After the script, the workflow rewrites the README's bundle-size table (`npm run bundle-sizes --
 --write`, i.e. `etc/bundle_sizes.mjs`: esbuild-minified, gzipped sizes of every package, the
 library it wraps and each starter template, between the `<!-- bundle-sizes:start/end -->` markers),
-regenerates API docs (`documentation/` via `npm run
-generate`; its home page is the hand-written `documentation/landing.md`, which `generate.sh` copies
-over docs-ts's empty stub together with the banner, then writes `llms.txt`/`llms-full.txt` into the
-site root with `node ../etc/generate_agent_docs.mjs --llms docs`), and commits the version bump back to `main`, tags the release, and deploys
-`documentation/site` to GitHub Pages.
+builds the docs site (`npm ci && npm run generate -- --release X.Y.Z` in `documentation/`, see
+`gg-engine-docs`): TypeDoc over every package, the Astro build into `documentation/site` and
+`llms.txt`/`llms-full.txt`, with source links pointing at the `X.Y.Z` tag. `--release` also writes
+`documentation/data/api-changes/X.Y.Z.json` (the API diff against the previous release's
+`data/api-snapshot.json`), appends X.Y.Z's row to `data/api-history.json` (the baseline PR CI's
+doc-coverage check compares against) and replaces the snapshot. The workflow then commits the
+version bump, the rolled changelog and `documentation/data` back to `main`, tags the release, copies
+`gh-pages`'s `blender-extensions/` into `documentation/site` and deploys the site with
+`keep_files: false`, so the previous site's pages (symbols that no longer exist) are removed while
+the Blender extensions repository stays. The job checks out the full history (`fetch-depth: 0`):
+each guide's "Last updated" date is its file's last commit, and a shallow clone would give every
+guide the release commit's date.
+
+The copy clones `gh-pages` (three attempts). When every attempt fails, the job stops there, before
+the deploy, because deploying without the copy would delete every published add-on version. npm,
+the release commit and the tag are done by then; the site still shows the previous release and
+the add-on isn't published. Don't rerun the job (it would fail at `npm publish`). Check out the
+`X.Y.Z` tag, `npm install` at the root and `npm ci` in `documentation/`, then run
+`DOCS_SOURCE_REF=X.Y.Z bash documentation/generate.sh` (no `--release`: the release's `data/` is
+already committed). In a `gh-pages` clone, replace everything except `blender-extensions/` with
+`documentation/site`, commit and push. Then publish the add-on by hand as described below.
 
 ## The runner image is pinned
 
 `release_action.yml` runs on an explicit `ubuntu-24.04`, never `ubuntu-latest`, like every other
-workflow here. Its "Setup python" step pins an exact Python patch version (for the docs build's
-mkdocs), and `actions/setup-python` only finds a version that has a build for the runner's Ubuntu
-release. When `ubuntu-latest` moves to a newer Ubuntu, an old patch version has no build there and
-the job fails within seconds (`The version 'X.Y.Z' with architecture 'x64' was not found for
-Ubuntu NN.04`). Nothing is published by then, so the same version number can be retried with a new
-trigger commit. Before changing the runner, check the Python version is listed for it in
-`https://raw.githubusercontent.com/actions/python-versions/main/versions-manifest.json`.
+workflow here, so a runner-image change never lands in the middle of a release. The docs build
+needs only Node (no Python since the site moved off mkdocs).
 
 ## The Blender add-on steps run last
 
 `release_action.yml` builds and deploys the Blender add-on after everything else: npm publishing,
-the `X.Y.Z release` commit and tag, and the docs deploy. If only those steps fail, the engine
+the `X.Y.Z release` commit and tag, and the docs deploy. The docs deploy already carried the
+existing `blender-extensions/` over, so a failed add-on step leaves the old add-on versions
+installable. If only those steps fail, the engine
 release is complete. Don't cut a new version, and don't rerun the job: it would start again from
 `npm publish`, which rejects the existing version. The runner downloads Blender from
 `download.blender.org` in "Install Blender". That server can answer the runner with a 403 while
@@ -238,14 +251,24 @@ When asked to release, pushing the trigger commit is only the start. Without ask
      the tarball itself can 404 for several minutes after publishing. Check with
      `curl -s -o /dev/null -w '%{http_code}' https://registry.npmjs.org/@gg-web-engine/<pkg>/-/<pkg>-X.Y.Z.tgz`,
      and rerun the build once it returns 200.
-4. Only after the build succeeds, deploy it: `bash examples/deploy.sh`. It syncs the gallery page,
+4. Smoke-test the builds: `node documentation/scripts/capture-banners.mjs --check` (after
+   `npm install` in `documentation/`) loads every built example in headless Chromium and fails on
+   one that throws a page error or draws a blank frame - the kind of break a green build hides
+   (webpack 5.114.0-5.114.2's minifier shipped every 2D demo blank). `--check` writes nothing.
+   `--force` instead re-captures the docs gallery's screenshots in
+   `documentation/public/examples/`, replacing hand-picked ones too; only use it to refresh them,
+   then keep the ones that improved and commit them in a follow-up PR (they reach the site with the
+   next release).
+   Locally a cached Playwright Chromium can stand in for the version Playwright expects:
+   `PLAYWRIGHT_CHROMIUM=<path to the cached chrome binary>`.
+5. Only after the build and the smoke test succeed, deploy it: `bash examples/deploy.sh`. It syncs the gallery page,
    `examples.json`, the shared assets and every example's `dist/` to the `gg-web-engine-demos` S3
    bucket under the `andygura` AWS profile, then invalidates the CloudFront distribution.
 
 ## Manual follow-ups (the script prints these — don't skip them)
 
 1. Double-check the code sample in the root `README.md` quickstart still matches the current API.
-2. Rebuild and redeploy the examples gallery (steps 3–4 above).
+2. Rebuild, smoke-test and redeploy the examples gallery (steps 3–5 above).
 3. Spot-check the StackBlitz links for all examples still open correctly at the new tag.
 
 ## Things not to do

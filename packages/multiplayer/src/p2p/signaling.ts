@@ -6,7 +6,9 @@ export type SdpOrIce =
 
 /** One peer present in a room, with the zoning cell it last published ('' = no cell). */
 export interface PresenceEntry {
+  /** The present peer's id. */
   peerId: string;
+  /** The zoning cell id the peer last published (see `cellId`), `''` when it has none. */
   cell: string;
 }
 

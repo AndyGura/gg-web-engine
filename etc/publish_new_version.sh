@@ -189,5 +189,5 @@ sedi 's/"version": "[0-9.]*",/"version": "'$1'",/' ./examples/examples.json
 
 echo "Reminder: "
 echo "1) double-check readme code example"
-echo "2) deploy examples"
+echo "2) build examples, smoke-test them (documentation/scripts/capture-banners.mjs --check), deploy them"
 echo "3) check stackblitz of all examples"

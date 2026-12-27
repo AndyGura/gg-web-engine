@@ -1,21 +1,43 @@
 import { GgBox, GgWorld, GgWorldTypeDocVPatch, VisualTypeDocRepo } from '../../../base';
 import { IWorldComponent } from '../i-world-component';
 
+/**
+ * Something a visual adapter draws - a mesh, a sprite, a loaded model, a group of them - created by
+ * the visual scene's factory. An entity owning it (`Entity3d`/`Entity2d` and the like) adds it to
+ * the world's visual scene and, when the entity has a physics body, keeps it in sync with it.
+ * @template D - The position type
+ * @template R - The rotation type
+ * @template VTypeDoc - The visual type document repository
+ */
 export interface IDisplayObjectComponent<
   D,
   R,
   VTypeDoc extends VisualTypeDocRepo<D, R> = VisualTypeDocRepo<D, R>,
 > extends IWorldComponent<D, R, GgWorldTypeDocVPatch<D, R, VTypeDoc>> {
+  /** Position in world coordinates, or relative to the parent object when nested with `addChild`. */
   position: D;
+  /** Rotation, in world space - or relative to the parent object when nested with `addChild`. */
   rotation: R;
+  /** Scale factor per axis, `1` being the size the object was built or loaded at. */
   scale: D;
 
+  /** Whether the object is drawn. An `IRenderableEntity` owning it sets it to its `worldVisible`. */
   visible: boolean;
 
+  /** Name of the native object: `''` unless it was named, e.g. by the model file it came from. */
   name: string;
 
+  /**
+   * Whether the object is an empty container: a group with no children left. An object that draws
+   * something itself (a mesh, a sprite) is never empty.
+   */
   isEmpty(): boolean;
 
+  /**
+   * Detaches the direct child named `name` and returns it as a display object of its own, or `null`
+   * when there is no such child. The child keeps its transform values, which are no longer relative
+   * to this object. The loader uses it to take each physics-bound part out of a loaded model.
+   */
   popChild(name: string): IDisplayObjectComponent<D, R, VTypeDoc> | null;
 
   /**
@@ -60,6 +82,10 @@ export interface IDisplayObjectComponent<
    */
   clone(): IDisplayObjectComponent<D, R, VTypeDoc>;
 
+  /**
+   * Adds the object to the world's visual scene (in 3D, to the scene of an owning backdrop instead
+   * - see `resolveVisualScene`). Called when the owning entity is spawned.
+   */
   addToWorld(world: GgWorld<D, R, GgWorldTypeDocVPatch<D, R, VTypeDoc>>): void;
 
   removeFromWorld(world: GgWorld<D, R, GgWorldTypeDocVPatch<D, R, VTypeDoc>>, dispose?: boolean): void;

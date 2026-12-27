@@ -55,69 +55,145 @@ import { Backdrop3dEntity } from './entities/backdrop-3d.entity';
 import { Backdrop3dOpts } from './models/backdrop';
 import { findSceneOwner } from './interfaces/i-scene-owner';
 
+/**
+ * The types a 3D visual adapter supplies, by role. Every 3D visual interface is generic over this
+ * map; an adapter declares its own with its concrete classes (`ThreeVisualTypeDocRepo` in
+ * `packages/three`), so code typed with it gets those classes back instead of the interfaces
+ * listed here.
+ */
 export type VisualTypeDocRepo3D = {
+  /** The scene's factory (`visualScene.factory`), see `IDisplayObject3dComponentFactory`. */
   factory: IDisplayObject3dComponentFactory;
+  /** The scene's loader (`visualScene.loader`), see `IDisplayObject3dComponentLoader`. */
   loader: IDisplayObject3dComponentLoader;
+  /** The adapter's display object: what the factory and loader return for meshes and models. */
   displayObject: IDisplayObject3dComponent;
+  /** The adapter's renderer, see `IRenderer3dComponent`. */
   renderer: IRenderer3dComponent;
+  /**
+   * Adapter-specific renderer options, accepted by `Gg3dWorld.addRenderer` next to
+   * `Renderer3dOptions` (three's `WebGLRendererParameters`, for example).
+   */
   rendererExtraOpts: {};
+  /** The adapter's camera, see `ICamera3dComponent`. */
   camera: ICamera3dComponent;
+  /** The adapter's light, see `ILight3dComponent`. */
   light: ILight3dComponent;
+  /** The adapter's particle system (the drawing half), see `IParticleSystem3dComponent`. */
   particleSystem: IParticleSystem3dComponent;
   /** Adapter-specific particle system options, merged into `ParticleSystem3dRenderOptions` (e.g. a custom material). */
   particleSystemExtraOpts: {};
+  /** The adapter's sprite, see `ISprite3dComponent`. */
   sprite: ISprite3dComponent;
+  /** The adapter's sprite batch, see `ISpriteBatch3dComponent`. */
   spriteBatch: ISpriteBatch3dComponent;
+  /** The adapter's ground-projected sky, see `IGroundProjectedSky3dComponent`. */
   groundProjectedSky: IGroundProjectedSky3dComponent;
+  /** The adapter's reflection probe, see `IReflectionProbe3dComponent`. */
   reflectionProbe: IReflectionProbe3dComponent;
+  /**
+   * The adapter's texture (three's `Texture`): what the loader's `loadTexture` returns and what
+   * materials, sprites and environments take.
+   */
   texture: unknown;
 };
 
+/**
+ * The types a 3D physics adapter supplies, by role. Every 3D physics interface is generic over
+ * this map; an adapter declares its own with its concrete classes (`AmmoPhysicsTypeDocRepo`,
+ * `Rapier3dPhysicsTypeDocRepo`), so code typed with it gets those classes back.
+ */
 export type PhysicsTypeDocRepo3D = {
+  /** The world's factory (`physicsWorld.factory`), see `IPhysicsBody3dComponentFactory`. */
   factory: IPhysicsBody3dComponentFactory;
+  /** The world's loader (`physicsWorld.loader`), see `IPhysicsBody3dComponentLoader`. */
   loader: IPhysicsBody3dComponentLoader;
+  /** The adapter's rigid body, see `IRigidBody3dComponent`. */
   rigidBody: IRigidBody3dComponent;
+  /** The adapter's trigger, see `ITrigger3dComponent`. */
   trigger: ITrigger3dComponent;
+  /** The adapter's raycast vehicle, see `IRaycastVehicleComponent`. */
   raycastVehicle: IRaycastVehicleComponent;
+  /** The adapter's character controller, see `ICharacterController3dComponent`. */
   characterController: ICharacterController3dComponent;
 };
 
+/**
+ * The types a 3D audio adapter supplies, by role (`WebAudioTypeDocRepo3D` in `packages/audio`).
+ * Every 3D audio interface is generic over this map.
+ */
 export type AudioTypeDocRepo3D = {
+  /** The audio scene's source factory (`audioScene.factory`), see `IAudioSource3dComponentFactory`. */
   factory: IAudioSource3dComponentFactory;
+  /** The adapter's audio source, see `IAudioSource3dComponent`. */
   source: IAudioSource3dComponent;
+  /**
+   * The adapter's decoded clip (a Web Audio `AudioBuffer` in `packages/audio`): what
+   * `factory.loadClip` returns.
+   */
   clip: unknown;
 };
 
+/**
+ * The visual, physics and audio type maps of a 3D world together - the first type parameter of
+ * `Gg3dWorld`. Build one from a single adapter's map with `Gg3dWorldTypeDocVPatch`/`PPatch`/`APatch`.
+ */
 export type Gg3dWorldTypeDocRepo = {
+  /** The visual adapter's types. */
   vTypeDoc: VisualTypeDocRepo3D;
+  /** The physics adapter's types. */
   pTypeDoc: PhysicsTypeDocRepo3D;
+  /** The audio adapter's types. */
   aTypeDoc: AudioTypeDocRepo3D;
 };
 // utility types to create world type doc by defining either vTypeDoc, pTypeDoc or aTypeDoc only
+/**
+ * `Gg3dWorldTypeDocRepo` with the visual types replaced by `VTypeDoc`; what a visual adapter's
+ * world type uses.
+ */
 export type Gg3dWorldTypeDocVPatch<VTypeDoc extends VisualTypeDocRepo3D> = Omit<Gg3dWorldTypeDocRepo, 'vTypeDoc'> & {
   vTypeDoc: VTypeDoc;
 };
+/**
+ * `Gg3dWorldTypeDocRepo` with the physics types replaced by `PTypeDoc`; what a physics adapter's
+ * world type uses.
+ */
 export type Gg3dWorldTypeDocPPatch<PTypeDoc extends PhysicsTypeDocRepo3D> = Omit<Gg3dWorldTypeDocRepo, 'pTypeDoc'> & {
   pTypeDoc: PTypeDoc;
 };
+/**
+ * `Gg3dWorldTypeDocRepo` with the audio types replaced by `ATypeDoc`; what an audio adapter's
+ * world type uses.
+ */
 export type Gg3dWorldTypeDocAPatch<ATypeDoc extends AudioTypeDocRepo3D> = Omit<Gg3dWorldTypeDocRepo, 'aTypeDoc'> & {
   aTypeDoc: ATypeDoc;
 };
 
+/**
+ * The types of a 3D world's three scenes - the second type parameter of `Gg3dWorld`, giving
+ * `world.visualScene`, `physicsWorld` and `audioScene` their types. Each is `null` in a world built
+ * without it; an adapter's world type narrows its own scene to the adapter's class, never `null`.
+ */
 export type Gg3dWorldSceneTypeRepo<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTypeDocRepo> = {
+  /** Type of `Gg3dWorld.visualScene`. */
   visualScene: IVisualScene3dComponent<TypeDoc['vTypeDoc']> | null;
+  /** Type of `Gg3dWorld.physicsWorld`. */
   physicsWorld: IPhysicsWorld3dComponent<TypeDoc['pTypeDoc']> | null;
+  /** Type of `Gg3dWorld.audioScene`. */
   audioScene: IAudioScene3dComponent<TypeDoc['aTypeDoc']> | null;
 };
 // utility types to create world scene type doc by defining either visualScene, physicsWorld or audioScene only
+/** `Gg3dWorldSceneTypeRepo` with the visual scene's type replaced by `VS`. */
 export type Gg3dWorldSceneTypeDocVPatch<
   VTypeDoc extends VisualTypeDocRepo3D,
   VS extends IVisualScene3dComponent<VTypeDoc> | null,
 > = Omit<Gg3dWorldSceneTypeRepo, 'visualScene'> & { visualScene: VS };
+/** `Gg3dWorldSceneTypeRepo` with the physics world's type replaced by `PW`. */
 export type Gg3dWorldSceneTypeDocPPatch<
   PTypeDoc extends PhysicsTypeDocRepo3D,
   PW extends IPhysicsWorld3dComponent<PTypeDoc> | null,
 > = Omit<Gg3dWorldSceneTypeRepo, 'physicsWorld'> & { physicsWorld: PW };
+/** `Gg3dWorldSceneTypeRepo` with the audio scene's type replaced by `AS`. */
 export type Gg3dWorldSceneTypeDocAPatch<
   ATypeDoc extends AudioTypeDocRepo3D,
   AS extends IAudioScene3dComponent<ATypeDoc> | null,
@@ -132,6 +208,21 @@ export type Gg3dWorldSceneTypeDocAPatch<
 // `ASTD['audioScene']` is provably assignable against `ATD['aTypeDoc']` by Gg3dWorld's own generic
 // constraint - inferring them from two independent conditional expressions doesn't type-check,
 // since TS has no way to know two separately-inferred type variables came from the same AW.
+/**
+ * The full type of a 3D world composed from adapters, built from each adapter's own world type:
+ * the visual adapter's first, then the physics adapter's, then optionally the audio adapter's
+ * (left out, the audio scene keeps core's `IAudioScene3dComponent | null`). With it,
+ * `world.visualScene`/`physicsWorld` are the adapters' own classes, never `null`.
+ *
+ * @example
+ * ```ts
+ * const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld, WebAudioGgWorld3D> = new Gg3dWorld({
+ *   visualScene: new ThreeSceneComponent(),
+ *   physicsWorld: new Rapier3dWorldComponent(),
+ *   audioScene: new WebAudioScene3dComponent(),
+ * });
+ * ```
+ */
 export type TypedGg3dWorld<
   VW extends Gg3dWorld<any> | null,
   PW extends Gg3dWorld<any> | null,

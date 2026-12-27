@@ -15,6 +15,31 @@ import { IPositionable2d } from '../interfaces/i-positionable-2d';
 import { IRenderable2dEntity } from './i-renderable-2d.entity';
 import { Gg2dWorldTypeDocPPatch, Gg2dWorldTypeDocRepo, PhysicsTypeDocRepo2D } from '../gg-2d-world';
 
+/**
+ * The basic 2D world object: a display object, a rigid body, or both, kept in sync. With a body, the
+ * body leads: on every tick (at `TickOrder.OBJECTS_BINDING`, after the physics step) its position
+ * and rotation are copied to the display object and to this entity. Setting `position`/`rotation`
+ * moves both, which teleports the body. Positions are in meters, `+y` pointing down on screen;
+ * rotations in radians, positive turning clockwise on screen.
+ *
+ * Created by `Gg2dWorld.addPrimitiveRigidBody` and the level loader's `"Primitive"` class, or by
+ * hand. The entity takes its `name` from the body (or, without one, the display object) when that
+ * native name is non-empty.
+ *
+ * @example
+ * ```ts
+ * const ball = new Entity2d({
+ *   object2D: world.visualScene.factory.createCircle(0.25, { color: 0xff8800 }),
+ *   objectBody: world.physicsWorld.factory.createRigidBody({
+ *     shape: { shape: 'CIRCLE', radius: 0.25 },
+ *     body: { mass: 0.5, restitution: 0.6 },
+ *   }),
+ * });
+ * ball.position = { x: 0, y: -3 }; // 3 m above the origin
+ * world.addEntity(ball);
+ * ```
+ * @typeParam TypeDoc - The world type document repository
+ */
 export class Entity2d<TypeDoc extends Gg2dWorldTypeDocRepo = Gg2dWorldTypeDocRepo>
   extends IRenderable2dEntity<TypeDoc>
   implements IPositionable2d, INetworkSyncable<RigidBodyNetState<Point2, number>>
@@ -99,9 +124,16 @@ export class Entity2d<TypeDoc extends Gg2dWorldTypeDocRepo = Gg2dWorldTypeDocRep
     this._rotation = value;
   }
 
+  /** The display object drawn for this entity, or `null` for a physics-only entity. */
   public readonly object2D: TypeDoc['vTypeDoc']['displayObject'] | null = null;
+  /** The rigid body simulated for this entity, or `null` for a purely visual entity. */
   public readonly objectBody: TypeDoc['pTypeDoc']['rigidBody'] | null = null;
 
+  /**
+   * Shows or hides `object2D` according to `worldVisible` (this entity's `visible` and every
+   * ancestor's), then updates the children. Called whenever `visible` changes here or on an
+   * ancestor; app code sets `visible` instead.
+   */
   public updateVisibility(): void {
     if (this.object2D) {
       this.object2D.visible = this.worldVisible;
@@ -126,6 +158,11 @@ export class Entity2d<TypeDoc extends Gg2dWorldTypeDocRepo = Gg2dWorldTypeDocRep
     this._rotation = quat;
   }
 
+  /**
+   * @param options - `object2D` and/or `objectBody`, both added to the world and disposed with this
+   * entity. With a body, the entity starts at the body's pose and moves the display object there;
+   * without one, it starts at the display object's pose
+   */
   constructor(options: {
     object2D?: TypeDoc['vTypeDoc']['displayObject'];
     objectBody?: TypeDoc['pTypeDoc']['rigidBody'];

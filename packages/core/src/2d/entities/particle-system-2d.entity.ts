@@ -39,8 +39,8 @@ export type ParticleSystem2dOptions<T = any> = ParticleSimulationOptions<Point2,
  * Runs on the world clock (it pauses with the world), once per world tick right before rendering,
  * or in fixed steps with `fixedTimeStep`. The emitter is this entity's `position`/`rotation`, or
  * follows another entity (`attachTo`) with a local `offset`; particles are spawned in world space
- * and stay there (or move with the emitter, with `space: 'local'`). Sizes and speeds are in world
- * units, and a particle's `rotation` uses the 2D world's own rotation sign.
+ * and stay there (or move with the emitter, with `space: 'local'`). Sizes are in meters and speeds in
+ * m/s, like every other 2D length, and a particle's `rotation` uses the 2D world's own rotation sign.
  *
  * Following an entity doesn't tie the particle system's lifetime to it: while the target is outside
  * any world (removed, or not added yet) the system is hidden and paused (no particle moves, ages or
@@ -51,11 +51,11 @@ export type ParticleSystem2dOptions<T = any> = ParticleSimulationOptions<Point2,
  * ```ts
  * const sparks = world.addParticleSystem(
  *   { capacity: 100, texture, blending: 'additive', zIndex: 5 },
- *   { lifetime: [0.3, 0.6], size: 6, gravity: { x: 0, y: 600 }, opacityOverLife: [1, 0] },
+ *   { lifetime: [0.3, 0.6], size: 0.06, gravity: { x: 0, y: 6 }, opacityOverLife: [1, 0] },
  * );
  * sparks.emit(12, (p, ctx) => {
  *   p.position = coin.position;
- *   p.velocity = Pnt2.rot({ x: ctx.range(100, 200), y: 0 }, ctx.random() * Math.PI * 2);
+ *   p.velocity = Pnt2.rot({ x: ctx.range(1, 2), y: 0 }, ctx.random() * Math.PI * 2);
  * });
  * ```
  * @template VTypeDoc - The visual type document repository (as the app's world is parametrized)
@@ -70,6 +70,11 @@ export class ParticleSystem2dEntity<VTypeDoc extends VisualTypeDocRepo2D = Visua
   // target's final transform, and right before the renderers draw what was simulated
   public readonly tickOrder = TickOrder.RENDERING - 10;
 
+  /**
+   * The particle simulation this entity ticks: pool, emission, motion and its options. Reach for it
+   * for what the entity doesn't forward: `timeScale`, `restart()`, the live fields of its `options`
+   * (`rate`, `update`, ...).
+   */
   public readonly simulation: ParticleSimulation<Point2, T>;
 
   private readonly attachment = new Attachment<Point2, number>(
@@ -113,6 +118,12 @@ export class ParticleSystem2dEntity<VTypeDoc extends VisualTypeDocRepo2D = Visua
     return this.simulation.options.space === 'local';
   }
 
+  /**
+   * @param particleSystem - The visual component that draws the particles, from
+   * `visualScene.factory.createParticleSystem`: added to the world and disposed with this entity.
+   * Its `capacity` sizes the simulation's pool
+   * @param options - The simulation settings and the emitter's attachment
+   */
   constructor(
     public readonly particleSystem: VTypeDoc['particleSystem'],
     options: ParticleSystem2dOptions<T> = {},
@@ -212,6 +223,11 @@ export class ParticleSystem2dEntity<VTypeDoc extends VisualTypeDocRepo2D = Visua
     this.particleSystem.setParticles(this.simulation.writeRenderBuffers());
   }
 
+  /**
+   * Shows the particles while `worldVisible` is `true` and the followed target (if any) is in a
+   * world, hides them otherwise, then updates the children. Called whenever `visible` changes here or
+   * on an ancestor and when the target leaves or rejoins a world; app code sets `visible` instead.
+   */
   public updateVisibility(): void {
     this.particleSystem.visible = this.worldVisible && !this.attachment.away;
     super.updateVisibility();

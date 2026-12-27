@@ -1,0 +1,276 @@
+---
+title: Components and backends
+description: How the engine core talks to three.js, Pixi.js, Rapier, Ammo.js and Matter.js - world and entity components, factories and loaders, switching the physics backend, and reaching the native library objects.
+sidebar:
+  order: 3
+sources:
+  - packages/core/src/base/components
+  - packages/core/src/base/gg-world.ts
+  - packages/core/src/3d/gg-3d-world.ts
+  - packages/core/src/3d/factories.ts
+  - packages/core/src/3d/loaders.ts
+  - packages/core/src/2d/factories.ts
+  - packages/three/src/types.ts
+  - packages/three/src/components/three-scene.component.ts
+  - packages/ammo/src/types.ts
+  - packages/ammo/src/components/ammo-world.component.ts
+  - packages/rapier3d/src/types.ts
+  - packages/rapier3d/src/components/rapier-3d-rigid-body.component.ts
+  - packages/pixi/src/components/pixi-scene.component.ts
+  - packages/matter/src/components/matter-world.component.ts
+verified: '35a1eee7'
+---
+import Api from '../../../../components/guides/Api.astro';
+import ApiCards from '../../../../components/guides/ApiCards.astro';
+import BackendMatrix from '../../../../components/guides/BackendMatrix.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+`@gg-web-engine/core` contains no renderer and no physics engine. It defines interfaces - what a
+scene, a mesh, a body, a camera must be able to do - and the adapter packages implement them with a
+real library: `@gg-web-engine/three` with three.js, `@gg-web-engine/rapier3d` with Rapier, and so on.
+Everything the engine builds on top (entities, controllers, cars, levels, networking) talks only to
+the interfaces, which is why one renderer and one physics engine can be swapped for others.
+
+The objects implementing those interfaces are called components. There are two kinds.
+
+## World components and entity components
+
+| | World components | Entity components |
+|---|---|---|
+| What | The visual scene, the physics world, the audio scene | Display objects, cameras, renderers, lights, rigid bodies, triggers, character controllers, raycast vehicles, audio sources |
+| How many | At most one of each per world | As many as the game needs |
+| Created by | Your code, passed to the world's constructor | The world components' factories |
+| Lifetime | `world.init()` to `world.dispose()` | Owned by an entity: in the world while it is spawned, freed when it is disposed |
+| Core interface | <Api name="IVisualSceneComponent" />, <Api name="IPhysicsWorldComponent" />, <Api name="IAudioSceneComponent" /> | <Api name="IWorldComponent" /> and its subtypes |
+
+A world component wraps the library's root object: the three.js `Scene`, the Rapier `World`, the
+`AudioContext`. It holds a `factory` for that library's entity components, a `backendName`
+(`'three'`, `'rapier3d'`, `'ammo'`, ... - shown by the dev console, never meant for branching
+gameplay on), and in 3D a `loader` for decoding models and bodies.
+
+An entity component wraps the library's object - a mesh, a body, a sound source - adds it to the
+world component of its kind in `addToWorld(world)` and takes it out in
+`removeFromWorld(world, dispose)`. Its owning entity calls
+both (see [Entities and the tick loop](/learn/concepts/entities-and-tick-loop/#components)), and
+`dispose()` frees the native object.
+
+## Factories
+
+After `await world.init()`, each world component's factory creates entity components of its
+library, outside any world:
+
+- `world.visualScene.factory`: primitives (`createPrimitive`, `createBox`, `createSphere`, ...),
+  cameras (`createPerspectiveCamera` in 3D, `createCamera` in 2D), particle systems, textures drawn
+  on a canvas, plus lights and sprites in 3D, text and parallax layers in 2D.
+- `world.physicsWorld.factory`: `createRigidBody`, `createTrigger`, `createCharacterController`, and
+  in 3D `createRaycastVehicle`.
+- `world.audioScene.factory`: `loadClip` and `createSource`.
+
+Shapes, materials and body options are the engine's own types (see
+[Physics](/learn/building/physics/) and [Rendering](/learn/building/rendering/)), so the same call
+builds a box on Rapier or Ammo.js. An entity takes ownership of what the factories made:
+
+```ts
+import { Entity3d, Gg3dWorld, Trigger3dEntity } from '@gg-web-engine/core';
+
+declare const world: Gg3dWorld;
+// ---cut---
+const visual = world.visualScene!.factory;
+const physics = world.physicsWorld!.factory;
+
+const ball = new Entity3d({
+  object3D: visual.createSphere(0.5, { color: 0xff8800, shading: 'standart' }),
+  objectBody: physics.createRigidBody({ shape: { shape: 'SPHERE', radius: 0.5 }, body: { mass: 1 } }),
+});
+ball.position = { x: 0, y: 0, z: 10 };
+world.addEntity(ball);
+
+const goal = new Trigger3dEntity(physics.createTrigger({ shape: 'BOX', dimensions: { x: 2, y: 2, z: 2 } }));
+goal.position = { x: 5, y: 0, z: 1 };
+goal.onEntityEntered.subscribe(entity => console.log(entity?.name, 'scored'));
+world.addEntity(goal);
+```
+
+World helpers wrap the common cases: `addPrimitiveRigidBody`, `addRenderer`, `addLight`,
+`addParticleSystem`, `addSprite` build the components, wrap them in an entity and add it in one
+call.
+
+A component doesn't need an entity. For a one-off object with no gameplay identity - a placement
+preview, a debug marker - call its `addToWorld(world)` and `removeFromWorld(world, true)` yourself.
+It then has no owning entity, so a raycast or collision that hits it reports `entity: null`.
+
+```ts
+import { Gg3dWorld } from '@gg-web-engine/core';
+
+declare const world: Gg3dWorld;
+// ---cut---
+const ghost = world.visualScene!.factory.createBox({ x: 1, y: 1, z: 1 }, { color: 0x44ff44, opacity: 0.4 });
+ghost.addToWorld(world);
+// ... follow the mouse, then:
+ghost.removeFromWorld(world, true); // true also frees the native mesh
+```
+
+## Loaders
+
+Assets have two layers of loaders. `world.loader` is the one an app uses: it loads levels, models,
+textures, cube textures and audio clips from URLs, reports progress, caches each asset once per
+world and frees it when nothing holds it any more (see [Assets](/learn/building/assets/) and
+[Levels](/learn/building/levels/)). Underneath, the 3D scenes have loaders of their own -
+`world.visualScene.loader` decodes `.glb` models and textures into display objects,
+`world.physicsWorld.loader` turns a `.meta` file's body list into rigid bodies - which `world.loader`
+calls after fetching the files.
+
+## How an adapter implements core
+
+Each adapter package implements core's interfaces with classes of its own: `ThreeSceneComponent
+implements IVisualScene3dComponent`, `AmmoRigidBodyComponent implements IRigidBody3dComponent`, and
+so on. The tables below are generated from the TypeScript sources: each row is a core contract, each
+cell the class implementing it.
+
+<BackendMatrix group="physics-3d" />
+
+<BackendMatrix group="physics-2d" />
+
+The rendering and audio matrices, download sizes and known behavior differences are on the
+[Backends](/backends/) page.
+
+Each adapter also declares a type map naming its classes by role - `ThreeVisualTypeDocRepo`
+(display object: `ThreeDisplayObjectComponent`, camera: `ThreeCameraComponent`, texture: three's
+`Texture`, ...), `AmmoPhysicsTypeDocRepo`, `Rapier3dPhysicsTypeDocRepo` - and a world type built
+from it (`ThreeGgWorld`, `AmmoGgWorld`, ...). Core's worlds, entities and interfaces are generic
+over these maps, which is how a typed world hands back an adapter's classes instead of core's
+interfaces.
+
+## Switching the physics backend
+
+The physics engine is the object passed as `physicsWorld`. Switching is that one line:
+
+```ts
+import { Gg3dWorld } from '@gg-web-engine/core';
+import { ThreeSceneComponent } from '@gg-web-engine/three';
+import { AmmoWorldComponent } from '@gg-web-engine/ammo';
+import { Rapier3dWorldComponent } from '@gg-web-engine/rapier3d';
+
+// ---cut---
+const world = new Gg3dWorld({
+  visualScene: new ThreeSceneComponent(),
+  physicsWorld: new Rapier3dWorldComponent(), // was: new AmmoWorldComponent()
+});
+```
+
+Shapes, body options, forces, raycasts, triggers, collision events, character controllers and raycast
+vehicles keep working, with the same units and the same Z-up convention: a contract test suite runs
+every backend of a dimension against the same expectations. What changes:
+
+- **How things move.** Each library simulates in its own way. Character controllers step and slide
+  differently, vehicles handle differently, continuous collision detection and sleeping differ,
+  and Matter.js has no continuous collision detection and no kinematic bodies. Retune masses,
+  friction, cars and characters on the backend you ship.
+- **Backend-only options.** A few settings exist on one engine only, and the others ignore them:
+  `rollInfluence` of a raycast vehicle wheel is Ammo.js's, `sideFrictionStiffness` is Rapier's.
+- **Download size and startup.** Rapier brings WebAssembly and Ammo.js a large JavaScript build of
+  Bullet, both set up by `world.init()`; Matter.js is plain JavaScript and the smallest. {/* known-bug: Ammo ships Bullet's JavaScript build, not its WebAssembly build. Rewrite this item with the fix: https://trello.com/c/3GJBmHUD */}
+- **Types.** Code typed with `AmmoGgWorld` that touches Ammo.js-only members stops compiling when
+  the type changes to `Rapier3dGgWorld` - a list of exactly the places to look at.
+
+The [Backends](/backends/) page lists the known behavior differences per pair. To let players or
+testers choose at runtime, load the adapter with a dynamic `import()` and type the world with
+`Gg3dWorldWithPhysics` (see [Worlds](/learn/concepts/worlds/#typed-worlds)); every example in this
+repository works this way through a `?physics=` URL parameter.
+
+## Reaching the native library objects
+
+Adapter components expose the library objects they wrap, for features the engine doesn't cover:
+
+| Package | Native objects |
+|---|---|
+| three | `ThreeSceneComponent.nativeScene` (`Scene`), `ThreeDisplayObjectComponent.nativeMesh` (`Object3D`), `ThreeCameraComponent.nativeCamera`, `ThreeRendererComponent.nativeRenderer` (`WebGLRenderer`) |
+| pixi | `PixiSceneComponent.nativeContainer`, `PixiDisplayObjectComponent.nativeSprite`, `PixiRendererComponent.application` |
+| rapier3d, rapier2d | `nativeWorld` (`World`) on the world component, `nativeBody` (`RigidBody`) on a rigid body |
+| ammo | `AmmoWorldComponent.dynamicAmmoWorld` (`btDiscreteDynamicsWorld`), `nativeBody` (`btRigidBody`) on a rigid body |
+| matter | `MatterWorldComponent.matterEngine` (`Engine`), `MatterRigidBodyComponent.nativeBody` (`Body`), both in Matter.js's own units of 100 per meter |
+
+Scene-level objects exist only after `world.init()`: `nativeScene` is `null` before, and Rapier's
+`nativeWorld` throws.
+
+<Aside type="caution">
+Every native call ties that part of the game to one library, and the engine doesn't know about
+changes made behind its back. Prefer the engine's API where it has one: `component.addToWorld(world)`
+rather than `nativeScene.add(...)`, `setEnvironment` rather than `nativeScene.background`,
+`applyForce` rather than the library's own force call. Reach for native objects for what is
+genuinely missing, and keep that code in one place.
+</Aside>
+
+## Typed worlds and native types
+
+The native members are on the adapters' classes, not on core's interfaces. A world typed with
+`TypedGg3dWorld` (see [Worlds](/learn/concepts/worlds/#typed-worlds)) returns those classes
+everywhere, so no cast is needed:
+
+```ts
+import { Gg3dWorld, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld, ThreeSceneComponent } from '@gg-web-engine/three';
+import { Rapier3dGgWorld, Rapier3dWorldComponent } from '@gg-web-engine/rapier3d';
+import { AxesHelper } from 'three';
+
+// ---cut---
+const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld> = new Gg3dWorld({
+  visualScene: new ThreeSceneComponent(),
+  physicsWorld: new Rapier3dWorldComponent(),
+});
+await world.init();
+
+const crate = world.addPrimitiveRigidBody({
+  shape: { shape: 'BOX', dimensions: { x: 1, y: 1, z: 1 } },
+  body: { mass: 2 },
+});
+// crate.objectBody is a Rapier3dRigidBodyComponent, crate.object3D a ThreeDisplayObjectComponent
+crate.objectBody!.nativeBody?.setLinearDamping(0.5); // Rapier: the engine has no damping option
+crate.object3D!.nativeMesh.renderOrder = 1; // three.js
+
+// a three.js helper the engine has no equivalent for: three's X, Y and Z axes are the world's
+world.visualScene.nativeScene!.add(new AxesHelper(5));
+```
+
+For a larger app, name the types once and reuse them in every class and function signature.
+<Api name="TypeDocOf" /> recovers the type map from the world type, ready for entity generics:
+
+```ts
+import { Entity3d, Gg3dWorld, TypeDocOf, TypedGg3dWorld } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { AmmoGgWorld } from '@gg-web-engine/ammo';
+
+// ---cut---
+export type AppWorld = TypedGg3dWorld<ThreeGgWorld, AmmoGgWorld>;
+export type AppTypeDoc = TypeDocOf<AppWorld>;
+
+export class Barrel extends Entity3d<AppTypeDoc> {
+  static readonly entityTypeName: string = 'Barrel';
+
+  // this.objectBody is an AmmoRigidBodyComponent, this.object3D a ThreeDisplayObjectComponent
+  get bulletBody() {
+    return this.objectBody?.nativeBody; // Ammo.btRigidBody, no cast
+  }
+}
+
+export function spawnBarrel(world: AppWorld): Barrel {
+  const barrel = new Barrel({
+    object3D: world.visualScene.factory.createCylinder(0.4, 1.2, { color: 0x3366aa }),
+    objectBody: world.physicsWorld.factory.createRigidBody({
+      shape: { shape: 'CYLINDER', radius: 0.4, height: 1.2 },
+      body: { mass: 20 },
+    }),
+  });
+  world.addEntity(barrel);
+  return barrel;
+}
+```
+
+A single adapter's world type (`ThreeGgWorld` alone, `AmmoGgWorld` alone) is the right type for code
+that must stay agnostic on the other side - a visual effect that works under any physics engine.
+Typing a world that uses both sides concretely with one of them compiles, but turns the other side
+back into core's interfaces, so its native members disappear.
+
+## Related API
+
+<ApiCards names={['IWorldComponent', 'IVisualSceneComponent', 'IPhysicsWorldComponent', 'IAudioSceneComponent', 'IDisplayObject3dComponentFactory', 'IPhysicsBody3dComponentFactory', 'TypedGg3dWorld', 'TypeDocOf']} />

@@ -2,18 +2,63 @@ import { Pnt3, Point3, Point4, Qtrn } from '../../../base';
 import { IRigidBody3dComponent } from './i-rigid-body-3d.component';
 import { PhysicsTypeDocRepo3D } from '../../gg-3d-world';
 
+/**
+ * Suspension of one raycast-vehicle wheel, given to `IRaycastVehicleComponent.addWheel`. The
+ * fields map onto the raycast-vehicle model both 3D adapters share (Bullet's `btRaycastVehicle`,
+ * which Rapier's vehicle controller follows), so the same values give a similar, but not identical,
+ * ride on each.
+ */
 export type SuspensionOptions = {
+  /**
+   * Spring stiffness. As in Bullet, the spring force is `stiffness × compression length × chassis
+   * mass`, so the value is per kilogram of chassis and keeps its feel when the mass changes.
+   */
   stiffness: number;
+  /** Damping while the suspension extends (Bullet's `wheelsDampingRelaxation`). */
   damping: number;
+  /** Damping while the suspension compresses (Bullet's `wheelsDampingCompression`). */
   compression: number;
+  /**
+   * Length of the unloaded suspension, in meters: how far below its connection point
+   * (`WheelOptions.position`) the wheel's center rests with no load on it. The wheel's ray reaches
+   * `restLength + tyreRadius` below the connection point.
+   */
   restLength: number;
 };
 
+/**
+ * One wheel of a raycast vehicle, given to `IRaycastVehicleComponent.addWheel`. In the chassis'
+ * local space (the car faces `+Y`, `+Z` is up), the wheel's ray points along `-Z` and its axle
+ * along `+X`.
+ */
 export type WheelOptions = {
+  /**
+   * Which side the wheel is on. The physics adapters don't read it; `RaycastVehicle3dEntity` uses
+   * it to name the wheel's entity and to mirror its mesh (see `WheelDisplayOptions
+   * .wheelObjectDirection`), and its `wheelBase` layout marks the wheels on the chassis' `+X` side
+   * as left.
+   */
   isLeft: boolean;
+  /**
+   * Whether the wheel is on the front axle: `RaycastVehicle3dEntity` steers the front wheels and
+   * drives and brakes each axle on its own (`GgCarEntity` splits its drive force between them by
+   * `tractionBias`).
+   */
   isFront: boolean;
+  /**
+   * Width of the tyre, in meters. A raycast wheel has no width, so the physics adapters ignore it;
+   * `RaycastVehicle3dEntity` sizes the wheel's mesh with it (`autoScaleMesh`).
+   */
   tyreWidth: number;
+  /**
+   * Radius of the tyre, in meters: the wheel rolls on a circle of this radius, and its ray reaches
+   * `SuspensionOptions.restLength + tyreRadius` below the connection point.
+   */
   tyreRadius: number;
+  /**
+   * Connection point of the wheel's suspension, in the chassis' local coordinates (meters). The
+   * wheel's center hangs below it along the chassis' `-Z`, by the current suspension length.
+   */
   position: Point3;
   /**
    * Tyre friction coefficient with the road (μ): the most sideways force a wheel holds is about
@@ -164,12 +209,32 @@ export const buildWheelContact = (wheel: {
   };
 };
 
+/**
+ * A raycast vehicle: a chassis rigid body held up by wheels that are rays cast down from their
+ * connection points, each with its own suspension, steering, drive force and brake - the physics
+ * adapter's native vehicle controller (Bullet's `btRaycastVehicle` in `packages/ammo`, Rapier's
+ * `DynamicRayCastVehicleController` in `packages/rapier3d`), created by
+ * `IPhysicsBody3dComponentFactory.createRaycastVehicle` from a chassis body. The rigid-body members
+ * (pose, velocities, forces, collision events) are the chassis'. Usually driven through
+ * `RaycastVehicle3dEntity` or `GgCarEntity` rather than directly.
+ *
+ * The chassis faces its local `+Y` with `+Z` up. Each engine runs its own tyre model, so the same
+ * settings drive differently on each backend.
+ */
 export interface IRaycastVehicleComponent<
   PTypeDoc extends PhysicsTypeDocRepo3D = PhysicsTypeDocRepo3D,
 > extends IRigidBody3dComponent<PTypeDoc> {
-  /** Return speed in m/s, calculated by car itself (which should be shown on the speedometer) */
+  /**
+   * Speed of the chassis in m/s, as the native vehicle controller reports it (which should be shown
+   * on the speedometer): the length of its velocity, negative while it moves against its forward
+   * `+Y`. It is not derived from the wheels' rotation.
+   */
   get wheelSpeed(): number;
 
+  /**
+   * Adds a wheel. Wheels are numbered in the order they are added: that number is the
+   * `wheelIndex` every other wheel method takes.
+   */
   addWheel(options: WheelOptions, suspensionOptions: SuspensionOptions): void;
 
   /** Set steering value for wheel. The unit of steering is radian */
@@ -201,6 +266,10 @@ export interface IRaycastVehicleComponent<
   /** The wheel's current `WheelOptions.frictionSlip` (see `setWheelFrictionSlip`). */
   getWheelFrictionSlip(wheelIndex: number): number;
 
+  /**
+   * Whether the wheel's ray hit the ground in the last `simulate()` step. Like `getWheelContact`,
+   * `false` from `resetSuspension()` until the next step and while the vehicle is out of a world.
+   */
   isWheelTouchesGround(wheelIndex: number): boolean;
 
   /**
@@ -214,6 +283,11 @@ export interface IRaycastVehicleComponent<
    */
   getWheelContact(wheelIndex: number): WheelContact | null;
 
+  /**
+   * The wheel's pose in world coordinates: its center (below the connection point by the current
+   * suspension length) and its rotation, which includes the steering and the wheel's spin about
+   * its axle. What a wheel mesh is placed with (see `RaycastVehicle3dEntity`).
+   */
   getWheelTransform(wheelIndex: number): {
     position: Point3;
     rotation: Point4;
@@ -225,5 +299,9 @@ export interface IRaycastVehicleComponent<
    */
   resetSuspension(): void;
 
+  /**
+   * A new vehicle on a clone of the chassis body, not added to any world. `packages/rapier3d`
+   * copies the wheels as well; `packages/ammo`'s copy has none, so add them with `addWheel`.
+   */
   clone(): IRaycastVehicleComponent;
 }

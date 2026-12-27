@@ -80,6 +80,15 @@ export class ReflectionProbe3dEntity<VTypeDoc extends VisualTypeDocRepo3D = Visu
     this.probe.rotation = value;
   }
 
+  /**
+   * Wraps `probe` in an entity, starting from the probe's current position and rotation, or
+   * following `placement.attachTo`.
+   * @param probe - The reflection probe component this entity owns, from
+   * `visualScene.factory.createReflectionProbe`; added as the entity's component, so it joins and
+   * leaves the scene with the entity and is disposed with it. Targets are added on it directly
+   * (`probe.addTarget`).
+   * @param placement - What to follow and at which offset; by default nothing
+   */
   constructor(
     public readonly probe: VTypeDoc['reflectionProbe'],
     placement: ReflectionProbe3dPlacement = {},
@@ -128,6 +137,11 @@ export class ReflectionProbe3dEntity<VTypeDoc extends VisualTypeDocRepo3D = Visu
     this._rotation = delta.toGlobalRotation(this._rotation);
   }
 
+  /**
+   * Turns capturing on or off according to `worldVisible`, off also while the entity it follows is
+   * outside any world (a hidden probe captures nothing; its targets keep the last capture), then
+   * updates the children.
+   */
   public updateVisibility(): void {
     this.probe.visible = this.worldVisible && !this.attachment.away;
     super.updateVisibility();

@@ -58,6 +58,7 @@ export type ProceduralSkyCirrus3dOpts = {
  * ```
  */
 export type ProceduralSky3dOpts = {
+  /** Marks the value as a procedural sky (what `isProceduralSky` checks); always `'PROCEDURAL'`. */
   type: 'PROCEDURAL';
   /**
    * `'DYNAMIC'` (default) draws the sky every frame: clouds drift with `clouds.wind` and stars
@@ -164,19 +165,21 @@ function withDefaults<T extends object>(defaults: T, values: object): T {
 }
 
 /**
- * Where the sun, moon and stars of a procedural sky are, and how much sunlight gets through.
- * - `sunDirection`, `moonDirection`: unit vectors from the viewer towards them; below the horizon
- *   their `z` is negative.
- * - `sunLight`: `0xRRGGBB` color of the sunlight reaching the ground (orange near the horizon),
- *   and `intensity`, `0` (night, or the sun hidden by an overcast sky) to `1` (clear noon), for a
- *   directional light that stands for the sun.
- * - `starRotation`: how far the star field has turned around the axis of the sun's path since
- *   sunrise.
+ * Where the sun, moon and stars of a procedural sky are, and how much sunlight gets through - what
+ * `proceduralSkyBodies` returns.
  */
 export type ProceduralSkyBodies = {
+  /** Unit vector from the viewer towards the sun; its `z` is negative while the sun is below the horizon. */
   sunDirection: Point3;
+  /** Unit vector from the viewer towards the moon, always opposite the sun. */
   moonDirection: Point3;
+  /**
+   * The sunlight reaching the ground, for a directional light that stands for the sun: `color`
+   * as `0xRRGGBB` (orange near the horizon), and `intensity` from `0` (night, or the sun hidden by
+   * an overcast sky) to `1` (clear noon).
+   */
   sunLight: { color: number; intensity: number };
+  /** How far the star field has turned around the axis of the sun's path since sunrise. */
   starRotation: Point4;
 };
 

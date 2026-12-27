@@ -1,70 +1,92 @@
 {
-  "$comment": "Registry of every example: the gallery (index.html) renders it, build_examples.sh / deploy.sh / etc/publish_new_version.sh iterate it. `version` is the git tag the StackBlitz links open; the release script bumps it. Order within a dimension is the order the gallery lists; the first entry of `physics` / `visual` is the default backend.",
+  "$comment": "Registry of every example: the gallery (index.html) renders it, build_examples.sh / deploy.sh / etc/publish_new_version.sh iterate it. `version` is the git tag the StackBlitz links open; the release script bumps it. Order within a dimension is the order the gallery lists; the first entry of `physics` / `visual` is the default backend. `tags` is the topic vocabulary of the docs site's examples gallery: an example's own `tags` must come from it (the dimension and the add-on packages it depends on are tagged automatically), and the docs build fails on any other. `banner` (optional) tells documentation/scripts/capture-banners.mjs how to capture the example's gallery image: `waitMs` before the shot, a CSS selector to `click` first (a Play button), keys to `hold` (`{ key, ms }`), selectors to `hide`.",
   "version": "0.0.93",
   "repository": "AndyGura/gg-web-engine",
+  "tags": {
+    "physics": "Physics",
+    "vehicles": "Vehicles",
+    "characters": "Characters",
+    "levels": "Levels as data",
+    "models": "Models & GLB",
+    "rendering": "Rendering",
+    "particles": "Particles",
+    "ui": "UI & screens",
+    "game": "Complete game",
+    "ai": "AI-authored"
+  },
   "examples": [
     {
       "dir": "3d/primitives",
       "title": "Primitives",
       "description": "A level built from JSON: primitive shapes rain onto a floor, with an orbit camera and a kill-floor trigger wired through a blueprint.",
       "visual": ["three"],
-      "physics": ["ammo", "rapier3d"]
+      "physics": ["ammo", "rapier3d"],
+      "tags": ["physics", "levels"]
     },
     {
       "dir": "3d/glb-loader",
       "title": "GLB loader",
       "description": "Loads GLB models carrying physics metadata from the engine's Blender exporter and keeps spawning them into a scene.",
       "visual": ["three"],
-      "physics": ["ammo", "rapier3d"]
+      "physics": ["ammo", "rapier3d"],
+      "tags": ["physics", "models"]
     },
     {
       "dir": "3d/sky",
       "title": "Procedural sky",
       "description": "The engine's shader-drawn sky with sliders for time of day, haze, clouds (up to full overcast), stars and moon, drawn every frame or baked, and lighting the scene; fly around with a free camera.",
       "visual": ["three"],
-      "physics": ["ammo", "rapier3d"]
+      "physics": ["ammo", "rapier3d"],
+      "tags": ["rendering"]
     },
     {
       "dir": "3d/backdrop",
       "title": "Backdrops (3D skybox)",
       "description": "A small island in front of two miniature backdrops - a 1/16 coastline and a 1/256 mountain ring, each with its own fog - drawn behind the world like a Source engine 3D skybox; change the coast's scale live and switch the world frame without the horizon jumping.",
       "visual": ["three"],
-      "physics": ["ammo", "rapier3d"]
+      "physics": ["ammo", "rapier3d"],
+      "tags": ["rendering", "characters"]
     },
     {
       "dir": "3d/raycast-vehicle",
       "title": "Raycast vehicle",
       "description": "A drivable raycast vehicle, ported from the ammo.js vehicle demo to the engine's vehicle API, leaving tyre smoke particles when braking.",
       "visual": ["three"],
-      "physics": ["ammo", "rapier3d"]
+      "physics": ["ammo", "rapier3d"],
+      "tags": ["vehicles", "physics", "particles"]
     },
     {
       "dir": "3d/player-character",
       "title": "Player character",
-      "description": "Animated third-person character controller over a GLB level, with on-screen mobile controls.",
+      "description": "Animated third-person character controller (a GLB model) on a level of primitives, with on-screen mobile controls.",
       "visual": ["three"],
-      "physics": ["ammo", "rapier3d"]
+      "physics": ["ammo", "rapier3d"],
+      "tags": ["characters", "models"]
     },
     {
       "dir": "3d/portal-room",
       "title": "Portal room",
       "description": "First-person character, grabbable props, positional sound and an incinerator spitting embers.",
       "visual": ["three"],
-      "physics": ["ammo", "rapier3d"]
+      "physics": ["ammo", "rapier3d"],
+      "tags": ["characters", "physics", "particles"],
+      "banner": { "hold": [{ "key": "KeyS", "ms": 1800 }] }
     },
     {
       "dir": "3d/shooter",
       "title": "Shooter",
       "description": "Free-fly camera shooting balls through a textured physics scene.",
       "visual": ["three"],
-      "physics": ["ammo", "rapier3d"]
+      "physics": ["ammo", "rapier3d"],
+      "tags": ["physics"]
     },
     {
       "dir": "3d/screens",
       "title": "Screens",
       "description": "Menu, loading, game and pause screens driven by the ScreenManager, with the world owned by the game screen.",
       "visual": ["three"],
-      "physics": ["ammo", "rapier3d"]
+      "physics": ["ammo", "rapier3d"],
+      "tags": ["ui"]
     },
     {
       "dir": "3d/fly-city",
@@ -72,6 +94,7 @@
       "description": "Driving through a streamed city around the clock: a day-night cycle with street lights, car lights and reflections, exhaust smoke, map graph, audio and multiplayer. An Angular app.",
       "visual": ["three"],
       "physics": ["ammo", "rapier3d"],
+      "tags": ["vehicles", "rendering", "models"],
       "entryFile": "src/app/app.component.ts"
     },
     {
@@ -79,49 +102,57 @@
       "title": "Car race",
       "description": "A three-lap multiplayer race on a walled track: countdown on the grid, checkpoints, lap times and results. The page URL is the invite link; alone, press Enter for a time trial.",
       "visual": ["three"],
-      "physics": ["rapier3d", "ammo"]
+      "physics": ["rapier3d", "ammo"],
+      "tags": ["vehicles", "game"]
     },
     {
       "dir": "3d/tower-climb",
       "title": "Tower climb",
       "description": "A complete third-person game: climb a spiral of floating pads, collect six crystals to light the beacon at the top. Title, pause, win and game over screens, three lives and checkpoints.",
       "visual": ["three"],
-      "physics": ["ammo", "rapier3d"]
+      "physics": ["ammo", "rapier3d"],
+      "tags": ["characters", "game"]
     },
     {
       "dir": "3d/prompt-to-level",
       "title": "Prompt to level",
       "description": "An obstacle course an AI agent wrote as level JSON from a short prompt, shown next to it. Play it, or paste a level your own agent wrote.",
       "visual": ["three"],
-      "physics": ["ammo", "rapier3d"]
+      "physics": ["ammo", "rapier3d"],
+      "tags": ["levels", "ai", "characters"]
     },
     {
       "dir": "2d/primitives",
       "title": "Primitives",
       "description": "A level built from JSON: primitive shapes rain onto a floor.",
       "visual": ["pixi"],
-      "physics": ["matter", "rapier2d"]
+      "physics": ["matter", "rapier2d"],
+      "tags": ["physics", "levels"]
     },
     {
       "dir": "2d/player-character",
       "title": "Player character",
       "description": "Animated side-view character controller over a tiled level, kicking up dust, with on-screen mobile controls.",
       "visual": ["pixi"],
-      "physics": ["matter", "rapier2d"]
+      "physics": ["matter", "rapier2d"],
+      "tags": ["characters", "particles"]
     },
     {
       "dir": "2d/coin-run",
       "title": "Coin run",
       "description": "Multiplayer platformer rounds: collect coins against everyone in the room, each pickup bursting into particles. The page URL is the invite link.",
       "visual": ["pixi"],
-      "physics": ["rapier2d", "matter"]
+      "physics": ["rapier2d", "matter"],
+      "tags": ["characters", "game"]
     },
     {
       "dir": "2d/platformer",
       "title": "Platformer",
       "description": "A complete platformer game: run, jump on slimes, dodge spikes and pits, and reach the flag. Title, pause, win and game over screens, three lives, checkpoints and coins.",
       "visual": ["pixi"],
-      "physics": ["rapier2d", "matter"]
+      "physics": ["rapier2d", "matter"],
+      "tags": ["characters", "game"],
+      "banner": { "click": "[data-action='play']", "waitMs": 4000 }
     }
   ]
 }

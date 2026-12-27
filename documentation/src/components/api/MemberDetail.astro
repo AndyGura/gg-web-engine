@@ -1,0 +1,105 @@
+---
+// One member in full: its signature(s), doc, parameters, return value, examples and where it
+// comes from (inherited, overridden, implemented), with a link to its source line.
+import Sig from './Sig.astro';
+import DocBlock from './DocBlock.astro';
+import Badges from './Badges.astro';
+import Segments from './Segments.astro';
+import type { Member, Signature } from '../../lib/data';
+import { marked } from 'marked';
+
+interface Props {
+  m: Member;
+  /** Shown in place of a missing doc comment; null when the page shows the doc elsewhere. */
+  missing?: string | null;
+}
+const { m, missing = 'No doc comment yet.' } = Astro.props;
+const sigs: Signature[] = m.signatures ?? [];
+const returnsDoc = (s: Signature) => (s.returnsDoc ? marked.parseInline(s.returnsDoc.content.map(c => c.text).join('')) : '');
+const editUrl = m.source?.url;
+const missingNote = (!m.doc || m.doc.empty) && missing ? missing : undefined;
+---
+
+<section class="gg-member" id={m.anchor} data-pagefind-ignore={m.inheritedFrom ? 'all' : undefined}>
+  <h3>
+    <a href={`#${m.anchor}`} class="gg-anchor">{m.kind === 'constructor' ? 'constructor' : m.name}</a>
+    <Badges m={m} />
+    <span class="gg-kind-label">{m.kind === 'enum-member' ? 'member' : m.kind}</span>
+  </h3>
+  {
+    sigs.length > 0 ? (
+      sigs.map((s, i) => (
+        <div class="gg-overload">
+          <Sig html={s.html} />
+          {(i > 0 || sigs.length > 1) && s.doc && <DocBlock doc={s.doc} />}
+          {i === 0 && <DocBlock doc={m.doc} missing={missingNote} />}
+          {s.typeParams.some(tp => tp.doc) && (
+            <div class="gg-tbl-wrap"><table class="gg-params">
+              <caption>Type parameters</caption>
+              {s.typeParams.map(tp => (
+                <tr>
+                  <td><code>{tp.name}</code></td>
+                  <td>{tp.doc && <Segments segments={tp.doc.summary} />}</td>
+                </tr>
+              ))}
+            </table></div>
+          )}
+          {s.params.length > 0 && (
+            <div class="gg-tbl-wrap"><table class="gg-params">
+              <caption>Parameters</caption>
+              {s.params.map(p => (
+                <tr>
+                  <td>
+                    <code>
+                      {p.rest ? '...' : ''}
+                      {p.name}
+                      {p.optional ? '?' : ''}
+                    </code>
+                  </td>
+                  <td class="ty">
+                    <code set:html={p.type} />
+                    {p.default && <span class="gg-default">= {p.default}</span>}
+                  </td>
+                  <td>{p.doc ? <Segments segments={p.doc.summary} /> : null}</td>
+                </tr>
+              ))}
+            </table></div>
+          )}
+          {s.returns && m.kind !== 'constructor' && returnsDoc(s) && (
+            <p class="gg-returns">
+              <span class="gg-block-label">Returns</span> <code set:html={s.returns} /> <Fragment set:html={returnsDoc(s)} />
+            </p>
+          )}
+        </div>
+      ))
+    ) : (
+      <>
+        <Sig html={m.typeHtml} />
+        <DocBlock doc={m.doc} missing={missingNote} />
+      </>
+    )
+  }
+  {m.docFrom && <p class="gg-note">Documented on the backing field <code>{m.docFrom}</code>.</p>}
+  <p class="gg-src-line">
+    {
+      m.inheritedFrom && (
+        <span>
+          Inherited from {m.inheritedFrom.url ? <a href={m.inheritedFrom.url}>{m.inheritedFrom.name}</a> : <code>{m.inheritedFrom.name}</code>}
+        </span>
+      )
+    }
+    {
+      !m.inheritedFrom && m.overrides && (
+        <span>Overrides {m.overrides.url ? <a href={m.overrides.url}>{m.overrides.name}</a> : <code>{m.overrides.name}</code>}</span>
+      )
+    }
+    {
+      !m.inheritedFrom && m.implementationOf && (
+        <span>
+          Implements {m.implementationOf.url ? <a href={m.implementationOf.url}>{m.implementationOf.name}</a> : <code>{m.implementationOf.name}</code>}
+        </span>
+      )
+    }
+    {editUrl && <a href={editUrl}>{m.source!.path.replace(/^packages\//, '')}:{m.source!.line}</a>}
+  </p>
+</section>

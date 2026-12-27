@@ -1,0 +1,88 @@
+---
+// Public API size and how much of it has a doc comment, per release, as two lines with a
+// crosshair tooltip. Data: data/api-history.json, one row per release written by the release job.
+import ChartFrame from './ChartFrame.astro';
+import { changelog } from '../../lib/data';
+
+const history: any[] = changelog().history ?? [];
+const W = 760;
+const H = 260;
+const L = 52;
+const R = 16;
+const T = 14;
+const B = 30;
+const maxY = Math.ceil(Math.max(...history.map(h => h.public)) / 500) * 500;
+const minY = Math.floor(Math.min(...history.map(h => h.documented)) / 500) * 500;
+const x = (i: number) => L + (history.length < 2 ? 0 : (i / (history.length - 1)) * (W - L - R));
+const y = (v: number) => T + (1 - (v - minY) / (maxY - minY)) * (H - T - B);
+const line = (key: string) => history.map((h, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(h[key]).toFixed(1)}`).join(' ');
+const ticks: number[] = [];
+for (let v = minY; v <= maxY; v += 500) ticks.push(v);
+const pct = (h: any) => ((h.documented / h.public) * 100).toFixed(1);
+const step = history.length > 1 ? (W - L - R) / (history.length - 1) : W;
+---
+
+{
+  history.length > 1 && (
+    <ChartFrame
+      id="api-growth"
+      title="Public API by release"
+      legend={[
+        { label: 'Public symbols and members', color: 'var(--gg-series-1)' },
+        { label: 'With a doc comment', color: 'var(--gg-series-2)' },
+      ]}
+      caption="Counted from TypeDoc on each release's sources: exported symbols plus the public members their classes declare; re-exports of third-party code excluded. Written to <code>documentation/data/api-history.json</code> by the release job."
+    >
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Line chart of public API size and documented symbols per release">
+        {ticks.map(t => (
+          <g>
+            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="var(--gg-line)" stroke-width="1" />
+            <text x={L - 8} y={y(t) + 4} font-size="11" fill="var(--gg-faint)" text-anchor="end">
+              {t.toLocaleString('en-US')}
+            </text>
+          </g>
+        ))}
+        {history.map((h, i) => (
+          <text x={x(i)} y={H - 8} font-size="11" fill="var(--gg-faint)" text-anchor="middle">
+            {h.version}
+          </text>
+        ))}
+        <path d={`${line('public')} L${x(history.length - 1)},${y(minY)} L${x(0)},${y(minY)} Z`} style="fill:var(--gg-series-1);opacity:.08" />
+        <path d={line('public')} fill="none" style="stroke:var(--gg-series-1)" stroke-width="2" />
+        <path d={line('documented')} fill="none" style="stroke:var(--gg-series-2)" stroke-width="2" />
+        {history.map((h, i) => (
+          <g>
+            <circle cx={x(i)} cy={y(h.public)} r="4" style="fill:var(--gg-series-1);stroke:var(--sl-color-bg)" stroke-width="2" />
+            <circle cx={x(i)} cy={y(h.documented)} r="4" style="fill:var(--gg-series-2);stroke:var(--sl-color-bg)" stroke-width="2" />
+            <rect
+              x={x(i) - step / 2}
+              y={T}
+              width={step}
+              height={H - T - B}
+              class="hit"
+              fill="transparent"
+              tabindex="0"
+              data-tip={`<b>${h.version}</b>${h.date ? ` · ${h.date}` : ''}<br>${h.public.toLocaleString('en-US')} public<br>${h.documented.toLocaleString('en-US')} documented (${pct(h)}%)`}
+            />
+          </g>
+        ))}
+      </svg>
+      <table class="gg-plain" slot="table">
+        <thead>
+          <tr><th>Release</th><th>Date</th><th class="num">Public</th><th class="num">Documented</th><th class="num">Share</th></tr>
+        </thead>
+        <tbody>
+          {history.map(h => (
+            <tr>
+              <td>{h.version}</td>
+              <td>{h.date}</td>
+              <td class="num">{h.public.toLocaleString('en-US')}</td>
+              <td class="num">{h.documented.toLocaleString('en-US')}</td>
+              <td class="num">{pct(h)}%</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </ChartFrame>
+  )
+}

@@ -6,6 +6,7 @@ import { LayoutBuilder, LayoutCustomization, MobileControlsLayoutFactory } from 
 /** `'release'` is not a control of its own: it names the icon the grab button shows while something is held. */
 export type GrabLayoutControlId = 'grab' | 'release' | 'throw';
 
+/** Options of {@link grabLayout}: the shared layout customization plus the throw button switch. */
 export type GrabLayoutOptions = LayoutCustomization<ObjectGrabController<any>, GrabLayoutControlId> & {
   /** Whether a throw button appears while something is held. `true` by default. */
   throw?: boolean;

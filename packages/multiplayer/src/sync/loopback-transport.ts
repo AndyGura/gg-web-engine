@@ -19,6 +19,10 @@ export interface LoopbackConditions {
  * share object references, exactly as over a real wire. Used by tests and the in-process harness.
  */
 export class LoopbackHub {
+  /**
+   * Latency, jitter and loss applied to every message sent through the hub from now on; read at
+   * each send, so it can be changed (or replaced) mid-test.
+   */
   public conditions: LoopbackConditions;
   private readonly transports = new Map<string, LoopbackTransport>();
   // per directed link: when the last reliable message is delivered, so reliable stays ordered
@@ -35,6 +39,13 @@ export class LoopbackHub {
   public interestManagement = false;
   private random: () => number;
 
+  /**
+   * @param scheduler - timeline every delivery is scheduled on; share one {@link VirtualScheduler}
+   * with the peers' controllers to run a whole session deterministically. Default
+   * {@link realScheduler}.
+   * @param conditions - initial {@link conditions}; missing fields are 0
+   * @param random - random source for jitter and loss, in [0, 1)
+   */
   constructor(
     public readonly scheduler: NetScheduler = realScheduler,
     conditions: Partial<LoopbackConditions> = {},

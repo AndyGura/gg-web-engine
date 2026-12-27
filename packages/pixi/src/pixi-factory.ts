@@ -45,6 +45,7 @@ export type PixiGridAtlasOptions = {
   clips: Record<string, PixiGridAtlasClip>;
 };
 
+/** Material options of a pixi.js primitive: core's `DisplayObject2dOpts` with a pixi.js `Texture`. */
 export type PixiDisplayObject3dOpts = DisplayObject2dOpts<Texture>;
 
 /**
@@ -76,6 +77,17 @@ export class PixiFactory extends IDisplayObject2dComponentFactory<PixiVisualType
     return this.scene?.pixelsPerMeter ?? this._pixelsPerMeter;
   }
 
+  /**
+   * Builds the pixi.js object for `descriptor`, centered on its position and sized in meters, wrapped
+   * in a `PixiDisplayObjectComponent` that keeps `material` as its `materialOptions`. An untextured
+   * `'BOX'` without a stroke is a `Texture.WHITE` sprite tinted with `material.color`; every other
+   * untextured shape is a `Graphics` drawn in pixel space, filled with `material.color` and outlined
+   * with `material.stroke` (its width in screen pixels at zoom 1). Without `color` the fill is a
+   * random color. A textured `'BOX'` or `'CIRCLE'` is a `Sprite` stretched over the shape's box (a
+   * circle's texture is not clipped to the circle) and tinted with `color`; `stroke` is ignored
+   * there. A `'COMPOUND'` is a `Container` with its parts placed in meters and `opacity` applied
+   * once, to the container.
+   */
   createPrimitive(descriptor: Shape2DDescriptor, material: PixiDisplayObject3dOpts = {}): PixiDisplayObjectComponent {
     const component = new PixiDisplayObjectComponent(this.createNativePrimitive(descriptor, material), material);
     if (material.opacity !== undefined) {

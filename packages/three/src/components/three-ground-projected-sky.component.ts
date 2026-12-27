@@ -69,6 +69,11 @@ export class ThreeGroundProjectedSkyComponent
   /** Drawn after a procedural sky (`ThreeProceduralSky`, the lowest safe integer), before anything else. */
   static readonly RENDER_ORDER = -Number.MAX_SAFE_INTEGER + 1;
 
+  /**
+   * The sky's three.js `Mesh` (the same object as `nativeMesh`), with a `MeshBasicMaterial` whose
+   * `map` is the panorama. Its geometry is replaced (and the old one disposed) when `height` or
+   * `radius` changes, so don't keep a reference to `nativeSky.geometry`.
+   */
   public readonly nativeSky: Mesh<BufferGeometry, MeshBasicMaterial>;
   private _height: number;
   private _radius: number;

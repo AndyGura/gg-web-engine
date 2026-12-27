@@ -20,6 +20,7 @@ export interface MusicTrack {
   loop?: boolean;
   /** Loop region in seconds, for a track with a lead-in - see `AudioSourceDescriptor.loopStart`/`loopEnd`. */
   loopStart?: number;
+  /** End of the loop region in seconds (`0` or unset: the end of the clip). See `loopStart`. */
   loopEnd?: number;
 }
 

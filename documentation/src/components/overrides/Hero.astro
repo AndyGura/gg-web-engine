@@ -1,0 +1,262 @@
+---
+// The home page's hero (Starlight renders a Hero only for pages with `hero` front matter, i.e.
+// the home page): pitch, install command, a rotating set of example screenshots, and live numbers.
+import StackPicker from '../StackPicker.astro';
+import { api, changelog, coverage, examplesData, meta, url } from '../../lib/data';
+
+const { version } = meta();
+const releases = changelog().releases.filter((r: any) => r.version !== 'Unreleased');
+const latest = releases[0];
+const ex = examplesData();
+const cov = coverage().total;
+const reel = ['3d/fly-city', '3d/tower-climb', '3d/raycast-vehicle', '3d/sky', '3d/prompt-to-level']
+  .map(dir => ex.examples.find((e: any) => e.dir === dir))
+  .filter((e: any) => e?.banner);
+const date = latest?.date ? new Date(latest.date + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '';
+---
+
+<div class="gg-hero not-content">
+  <div class="in">
+    <div>
+      <div class="eyebrow">Open-source TypeScript game engine <a class="v" href={url('/changelog/')}>v{version}{date && ` · ${date}`}</a></div>
+      <h1>Multiplayer physics games in the browser, <em>with no game server.</em></h1>
+      <p class="sub">
+        A small, strictly typed core (worlds, entities, clocks, input, levels, networking) drives proven libraries behind it: <a href="https://threejs.org/">Three.js</a> or <a
+          href="https://pixijs.com/">Pixi.js</a
+        > for rendering, <a href="https://rapier.rs/">Rapier</a>, Ammo.js or Matter.js for physics. Cars and character controllers are built in.
+      </p>
+      <div class="ctas">
+        <a class="gg-btn primary" href={url('/learn/start/introduction/')}>Get started <span aria-hidden="true">→</span></a>
+        <a class="gg-btn hero-ghost" href={url('/examples/')}>Browse {ex.examples.length} examples</a>
+        <a class="gg-btn hero-ghost" href={url('/api/')}>API reference</a>
+      </div>
+      <StackPicker variant="dark" />
+    </div>
+    <div>
+      <div class="demo-card">
+        <div class="chrome"><i></i><i></i><i></i><span data-reel-name>{reel[0]?.dir}</span><a class="live" data-reel-link href={reel[0]?.play}>Play</a></div>
+        <div class="reel" style={`--n:${reel.length}`}>
+          {reel.map((e: any, i: number) => <img src={e.banner} alt={`${e.title} example`} width="640" height="360" data-dir={e.dir} data-play={e.play} class:list={[i === 0 && 'on']} loading={i === 0 ? 'eager' : 'lazy'} />)}
+        </div>
+        <div class="foot"><span>Screenshots of the live examples. Every one runs in the browser.</span><a href={url('/examples/')}>All examples →</a></div>
+      </div>
+    </div>
+  </div>
+  <div class="statband">
+    <span><b>{api().packages.length}</b>packages</span>
+    <span><b>{cov.public.toLocaleString('en-US')}</b>public API symbols</span>
+    <span><b>{Math.round((cov.documented / cov.public) * 100)}%</b>documented</span>
+    <span><b>{ex.examples.length}</b>runnable examples</span>
+    <span><b>{releases.length}</b>releases</span>
+  </div>
+</div>
+
+<script>
+  const reel = document.querySelector('.gg-hero .reel');
+  if (reel && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const imgs = [...reel.querySelectorAll<HTMLImageElement>('img')];
+    const name = document.querySelector<HTMLElement>('[data-reel-name]')!;
+    const link = document.querySelector<HTMLAnchorElement>('[data-reel-link]')!;
+    let i = 0;
+    setInterval(() => {
+      if (document.hidden || imgs.length < 2) return;
+      imgs[i].classList.remove('on');
+      i = (i + 1) % imgs.length;
+      imgs[i].classList.add('on');
+      name.textContent = imgs[i].dataset.dir!;
+      link.href = imgs[i].dataset.play!;
+    }, 4500);
+  }
+</script>
+
+<style>
+  .gg-hero {
+    margin-inline: calc(50% - 50vw);
+    margin-top: -1.5rem;
+    background:
+      radial-gradient(1200px 500px at 85% 0%, color-mix(in srgb, #7c4dff 26%, transparent), transparent 60%),
+      radial-gradient(900px 500px at 0% 100%, color-mix(in srgb, #0ea5e9 22%, transparent), transparent 60%),
+      linear-gradient(160deg, var(--gg-hero-a), var(--gg-hero-b));
+    color: #e8eefb;
+    position: relative;
+    overflow: hidden;
+  }
+  .gg-hero::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: linear-gradient(rgba(120, 170, 255, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(120, 170, 255, 0.07) 1px, transparent 1px);
+    background-size: 40px 40px;
+    mask-image: linear-gradient(to bottom, black, transparent 90%);
+    pointer-events: none;
+  }
+  .in {
+    max-width: 78rem;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: 3rem;
+    padding: 4rem max(1rem, var(--sl-content-pad-x)) 3.5rem;
+    position: relative;
+    z-index: 1;
+    align-items: center;
+  }
+  .eyebrow {
+    font-family: var(--sl-font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    color: #7fd3f7;
+    text-transform: uppercase;
+    margin-bottom: 1.1rem;
+    display: flex;
+    gap: 0.6rem;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .eyebrow .v {
+    color: #c9b8ff;
+    border: 1px solid rgba(201, 184, 255, 0.35);
+    border-radius: 20px;
+    padding: 0.05rem 0.5rem;
+    text-transform: none;
+    letter-spacing: 0;
+    text-decoration: none;
+  }
+  h1 {
+    font-size: clamp(2rem, 4.6vw, 3.25rem);
+    font-weight: 700;
+    line-height: 1.08;
+    letter-spacing: -0.025em;
+    margin: 0 0 1.1rem;
+    color: #f4f7fd;
+  }
+  h1 em {
+    font-style: normal;
+    background: linear-gradient(90deg, #22d3ee, #60a5fa 55%, #a78bfa);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .sub {
+    font-size: 1.06rem;
+    color: #b8c4dc;
+    max-width: 56ch;
+    margin: 0 0 1.6rem;
+  }
+  .sub a {
+    color: #9ad8fa;
+  }
+  .ctas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-bottom: 1.6rem;
+  }
+  .hero-ghost {
+    border-color: rgba(200, 215, 245, 0.28);
+    color: #e3eaf8;
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .hero-ghost:hover {
+    border-color: rgba(200, 215, 245, 0.6);
+    color: #fff;
+  }
+  .demo-card {
+    border-radius: 14px;
+    border: 1px solid rgba(140, 170, 230, 0.22);
+    background: rgba(4, 8, 18, 0.6);
+    overflow: hidden;
+    box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.7);
+  }
+  .chrome {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.55rem 0.75rem;
+    border-bottom: 1px solid rgba(140, 170, 230, 0.14);
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    color: #8d9bb9;
+  }
+  .chrome i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #2a3654;
+    display: inline-block;
+  }
+  .chrome .live {
+    margin-left: auto;
+    color: #6ee7a0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    text-decoration: none;
+  }
+  .chrome .live::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #34d399;
+    box-shadow: 0 0 8px #34d399;
+  }
+  .reel {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    background: #050a16;
+  }
+  .reel img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity 0.9s ease;
+  }
+  .reel img.on {
+    opacity: 1;
+  }
+  .foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    padding: 0.55rem 0.75rem;
+    border-top: 1px solid rgba(140, 170, 230, 0.14);
+    font-size: 0.75rem;
+    color: #8d9bb9;
+  }
+  .foot a {
+    color: #9ad8fa;
+  }
+  .statband {
+    max-width: 78rem;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 2.25rem;
+    padding: 1.2rem max(1rem, var(--sl-content-pad-x));
+    position: relative;
+    z-index: 1;
+    border-top: 1px solid rgba(140, 170, 230, 0.14);
+    font-size: 0.85rem;
+    color: #9eabc6;
+  }
+  .statband b {
+    font-family: var(--gg-font-display);
+    color: #f0f4fc;
+    font-size: 1.12rem;
+    font-weight: 600;
+    margin-right: 0.4rem;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (max-width: 60rem) {
+    .in {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2rem;
+      padding-block: 2.5rem 2rem;
+    }
+  }
+</style>

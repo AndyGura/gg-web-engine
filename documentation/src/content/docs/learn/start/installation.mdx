@@ -1,0 +1,228 @@
+---
+title: Installation
+description: Which packages to install for each renderer and physics pair, the starter templates, and the project setup an app on GG Web Engine needs.
+sidebar:
+  order: 2
+sources:
+  - packages/core/package.json
+  - packages/three/package.json
+  - packages/pixi/package.json
+  - packages/rapier3d/package.json
+  - packages/ammo/package.json
+  - packages/rapier2d/package.json
+  - packages/matter/package.json
+  - packages/audio/package.json
+  - packages/multiplayer/package.json
+  - packages/mobile-controls/package.json
+  - packages/core/src/base/setup-errors.ts
+  - packages/core/src/index.ts
+  - tsconfig.base.json
+  - templates
+  - examples/3d/primitives/tsconfig.json
+  - examples/3d/primitives/package.json
+  - examples/examples.json
+  - CHANGELOG.md
+verified: '35a1eee7'
+---
+import Api from '../../../../components/guides/Api.astro';
+import StackPicker from '../../../../components/StackPicker.astro';
+import { Aside } from '@astrojs/starlight/components';
+
+An app on GG Web Engine installs three packages: `@gg-web-engine/core`, one renderer and one
+physics engine. The renderer and the physics engine must have the same dimension: Three.js goes
+with Rapier or Ammo.js in 3D, Pixi.js goes with Rapier or Matter.js in 2D.
+
+<StackPicker />
+
+## What each package brings
+
+Your code talks to `@gg-web-engine/core`. Each adapter package wraps one library and depends on it
+at the exact version the engine release was built against, so you install only
+`@gg-web-engine/*` packages and the libraries come with them. In release 0.0.93:
+
+| Package | Role | Brings |
+|---|---|---|
+| `@gg-web-engine/core` | Worlds, entities, clocks, input, levels | `rxjs` 7.8.2, `stats.js` 0.17.0 (used only by the dev console) |
+| `@gg-web-engine/three` | 3D rendering | `three` 0.187.0 and `@types/three` 0.187.0 |
+| `@gg-web-engine/rapier3d` | 3D physics | `@dimforge/rapier3d-compat` 0.21.0 |
+| `@gg-web-engine/ammo` | 3D physics | nothing: Bullet's ammo.js build ships inside the package |
+| `@gg-web-engine/pixi` | 2D rendering | `pixi.js` 8.23.0 |
+| `@gg-web-engine/rapier2d` | 2D physics | `@dimforge/rapier2d-compat` 0.21.0 |
+| `@gg-web-engine/matter` | 2D physics | `matter-js` 0.20.0, `@types/matter-js` 0.20.2, `poly-decomp` (concave polygons) |
+
+Three rules follow from the exact pins:
+
+- **Every `@gg-web-engine/*` package in an app has the same version.** Each adapter declares the
+  exact core version it was released with as a peer dependency. If two different versions of core
+  still end up in one page, entities and components from the two copies don't work together; core
+  detects this when it loads and logs an error naming the fix (`npm ls @gg-web-engine/core` should
+  list one version).
+- **If your code imports a wrapped library itself**, for example `three` for a custom shader, pin the
+  version the adapter uses, so the bundle contains one copy.
+- **If your code imports `rxjs`**, use the version core depends on. The starter templates list
+  `rxjs` 7.8.2 next to the engine packages for this reason.
+
+Releases are still `0.0.N`, and the API can change between any two of them: upgrade all
+`@gg-web-engine/*` packages together and read the [changelog](/changelog/) first.
+
+### Optional add-ons
+
+These plug into the same world and work with any renderer and physics pair:
+
+- `@gg-web-engine/audio`: positional 2D and 3D audio on the Web Audio API, no further dependencies.
+  See [Audio](/learn/building/audio/).
+- `@gg-web-engine/multiplayer`: peer-to-peer shared worlds over WebRTC. It needs `firebase` 13.5.1
+  as a peer dependency for its Firebase signaling and lobby. See
+  [Multiplayer](/learn/building/multiplayer/).
+- `@gg-web-engine/mobile-controls`: on-screen sticks and buttons for touch devices, plain DOM. See
+  [Input](/learn/concepts/input/).
+
+Install the ones the game uses, at the same version as the other engine packages:
+
+```bash
+npm install @gg-web-engine/audio @gg-web-engine/multiplayer @gg-web-engine/mobile-controls
+```
+
+## Start from a template
+
+The fastest start is a starter template: a Vite + TypeScript project with a level, controls and a
+camera already wired. [degit](https://github.com/Rich-Harris/degit) copies one folder of the
+repository without its git history:
+
+```bash
+npx degit AndyGura/gg-web-engine/templates/3d-character my-game
+cd my-game
+npm install
+npm run dev
+```
+
+| Template | What you get | Packages |
+|---|---|---|
+| `3d-character` | A third-person character in a small arena: ramp, steps, obstacles, crates to push and a goal trigger | three, rapier3d |
+| `2d-platformer` | A side-view platformer: platforms, coins with a score counter, a kill zone, a parallax background and touch controls | pixi, rapier2d, mobile-controls |
+| `multiplayer-cars` | A peer-to-peer driving arena: share the room link and drive together in one physics world | three, rapier3d, multiplayer |
+
+Each template is a complete project with a few conventions worth keeping:
+
+- `src/main.ts` creates the world and marks where your gameplay goes; `src/level.ts` holds the level
+  as data (a <Api name="LevelJson" />).
+- `npm run build` runs `tsc --noEmit` before `vite build`, so a type error fails the build.
+- The engine's dev console is enabled only in development builds (see
+  [Production builds](/learn/shipping/production-builds/)).
+- Each runs on one physics backend; its README says how to switch to another one.
+- Each has an `AGENTS.md` for coding agents (see [Working with coding agents](/learn/shipping/ai-agents/)).
+
+Templates pin the current engine version; every release bumps it.
+
+## Try it without installing anything
+
+Every demo in the [examples gallery](/examples/) opens as an editable project in StackBlitz, at the
+engine version of the last release. The examples are small webpack projects, one per feature, and
+each runs on every physics backend of its dimension: it reads the backend from the page URL
+(`?physics=rapier3d`) and falls back to a default. Their folders under
+[`examples/`](https://github.com/AndyGura/gg-web-engine/tree/main/examples) are also the reference
+for a webpack setup.
+
+## Project setup
+
+To add the engine to an existing project, or to set one up by hand, these are the requirements.
+The [templates](https://github.com/AndyGura/gg-web-engine/tree/main/templates) (Vite) and the
+examples (webpack) are working references for each of them.
+
+### A bundler, in the browser
+
+The packages are ES modules whose internal imports have no file extensions, so they are loaded
+through a bundler (Vite, webpack, esbuild and the like), not straight from a `<script type="module">`
+or by Node. Importing `@gg-web-engine/core` touches `window`, so create worlds in browser code
+only: in a framework with server-side rendering, import the engine from client-only code.
+
+### TypeScript configuration
+
+The templates use this `tsconfig.json`:
+
+```json
+{
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client"],
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["src"]
+}
+```
+
+The settings that matter:
+
+- **`target` ES2020 or higher**, as in the templates and examples. The packages are compiled with
+  real ES2015+ `class` syntax. Targeting ES5 compiles your own `class Car extends Entity3d` into a
+  helper that calls the engine's constructor without `new`, which fails only at runtime:
+  `TypeError: Class constructor Entity3d cannot be invoked without 'new'`. Neither `tsc` nor the
+  bundler reports it.
+- **`module` ES2022 or ESNext**, for top-level `await` (`await world.init()` at the top of the entry
+  file, as the templates and examples do).
+- **`skipLibCheck: true`.** The Rapier packages' type declarations use `Symbol.dispose`, which
+  doesn't type-check below an `esnext` lib.
+- **`moduleResolution`**: `"bundler"` as above, or `"node"` as the webpack examples use it. With
+  TypeScript 6, `"node"` also needs `"ignoreDeprecations": "6.0"`.
+- `strict` is optional, but the engine's types are written for it.
+
+### The page
+
+The renderer draws into a `<canvas>` that is already in the document when `addRenderer` is called.
+By default it fills the visible page and follows its size. A full-page game needs little more:
+
+```html
+<meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1, maximum-scale=1" />
+<style>
+  body { margin: 0; overflow: hidden; }
+</style>
+<canvas id="gg"></canvas>
+```
+
+The viewport tag keeps the canvas centered and sharp on phones and high-density screens.
+
+## Bundlers
+
+**Vite** is what the templates use, with no Vite config file at all. Neither physics engine needs
+extra setup: the Rapier packages carry their WebAssembly inlined as base64, and the Ammo adapter's
+Bullet build is a JavaScript file inside the package, so there is no `.wasm` file to serve and no
+plugin to add. {/* known-bug: Ammo ships Bullet's JavaScript build, not its WebAssembly build. Rewrite the Ammo part with the fix: https://trello.com/c/3GJBmHUD */}
+
+**webpack** needs version 5.114.3 or newer for production builds. The minifier in 5.114.0 to
+5.114.2 drops values while inlining functions, which breaks pixi.js's color parsing (`ReferenceError:
+names_e is not defined`, a blank 2D game) and Firebase Auth (`SyntaxError: Unexpected token ','`).
+The development server doesn't minify, so the bug only shows in the built bundle. The examples use
+`ts-loader` and `"webpack": "^5.114.3"`.
+
+**Any bundler** has to honor the `browser` field of `package.json`, as Vite, webpack and esbuild do
+for browser builds: ammo.js references Node's `fs` behind a runtime check, and the Ammo package
+maps the Node built-ins to empty modules there. No `resolve.fallback` or polyfill is needed.
+
+[Production builds](/learn/shipping/production-builds/) covers download size, loading the physics
+engine on demand and keeping the dev console out of the shipped game.
+
+## Coordinates: 3D is Z-up
+
+Every 3D world is Z-up: `{x, y}` is the ground plane and `+Z` points to the sky, in core, in every
+adapter and in every example; there is no setting to change it. Gravity defaults to
+`{ x: 0, y: 0, z: -9.82 }`. Where a vector means an axis, the <Api name="Pnt3" /> constants say so:
+`Pnt3.Z` is up, `Pnt3.nZ` down, `Pnt3.X`/`Pnt3.Y` the ground axes, `Pnt3.O` the origin.
+
+The adapters re-orient primitives that their libraries build Y-up (Three.js capsules, cylinders,
+cones), so a `CYLINDER` stands upright on any backend. Models are loaded as they are: the bundled
+Blender exporter writes Z-up files, while a glTF exported Y-up by another tool loads lying on its
+side until you turn it a quarter around X.
+
+2D worlds use the screen's convention: `{x, y}` with `y` pointing down, so gravity is
+`{ x: 0, y: 9.82 }`. Both dimensions measure in meters; in 2D, the scene's `pixelsPerMeter` and the
+camera's zoom decide how many screen pixels a meter covers. See [Coordinates and math](/learn/concepts/coordinates-and-math/).
+
+<Aside type="tip">
+Next: [Your first scene](/learn/start/first-scene/) builds a world with a camera, a floor and
+falling boxes, step by step.
+</Aside>

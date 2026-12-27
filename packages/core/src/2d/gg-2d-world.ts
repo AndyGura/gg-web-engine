@@ -32,63 +32,116 @@ import {
 } from './components/rendering/i-particle-system-2d.component';
 import { ParticleSystem2dEntity, ParticleSystem2dOptions } from './entities/particle-system-2d.entity';
 
+/**
+ * The types a 2D visual adapter supplies, by role: what `world.visualScene.factory` returns, what a
+ * display object or a texture is, and so on. Core interfaces are generic over it, so that with an
+ * adapter's own repo (`PixiVisualTypeDocRepo2D`) they return the adapter's classes instead of these
+ * base interfaces.
+ */
 export type VisualTypeDocRepo2D = {
+  /** The display object factory, `visualScene.factory`. */
   factory: IDisplayObject2dComponentFactory;
+  /** A display object, what `factory.createPrimitive` returns. */
   displayObject: IDisplayObject2dComponent;
+  /** A renderer, what `Gg2dWorld.addRenderer` wraps. */
   renderer: IRenderer2dComponent;
+  /** Adapter-specific renderer options, accepted by `Gg2dWorld.addRenderer` with `RendererOptions`. */
   rendererExtraOpts: {};
+  /** A camera, what `factory.createCamera` returns. */
   camera: ICamera2dComponent;
+  /** A parallax layer, what `factory.createParallaxLayer` returns. */
   parallaxLayer: IParallaxLayer2dComponent;
+  /** A text object, what `factory.createText` returns. */
   text: IText2dComponent;
+  /** The visual half of a particle system, what `factory.createParticleSystem` returns. */
   particleSystem: IParticleSystem2dComponent;
   /** Adapter-specific particle system options, merged into `ParticleSystem2dRenderOptions`. */
   particleSystemExtraOpts: {};
+  /** The adapter's texture type, what `factory.loadTexture` resolves to. */
   texture: unknown;
 };
 
+/**
+ * The types a 2D physics adapter supplies, by role - the physics counterpart of
+ * {@link VisualTypeDocRepo2D} (`MatterPhysicsTypeDocRepo`, `Rapier2dPhysicsTypeDocRepo`).
+ */
 export type PhysicsTypeDocRepo2D = {
+  /** The body factory, `physicsWorld.factory`. */
   factory: IPhysicsBody2dComponentFactory;
+  /** A rigid body, what `factory.createRigidBody` returns. */
   rigidBody: IRigidBody2dComponent;
+  /** A trigger, what `factory.createTrigger` returns. */
   trigger: ITrigger2dComponent;
+  /** A character controller, what `factory.createCharacterController` returns. */
   characterController: ICharacterController2dComponent;
 };
 
+/**
+ * The types a 2D audio adapter supplies, by role - the audio counterpart of
+ * {@link VisualTypeDocRepo2D} (`WebAudioTypeDocRepo2D`).
+ */
 export type AudioTypeDocRepo2D = {
+  /** The audio source factory, `audioScene.factory`. */
   factory: IAudioSource2dComponentFactory;
+  /** An audio source, what `factory.createSource` returns. */
   source: IAudioSource2dComponent;
+  /** The adapter's decoded clip type, what `factory.loadClip` resolves to. */
   clip: unknown;
 };
 
+/**
+ * The visual, physics and audio type repos of a 2D world together - the `TypeDoc` parameter of
+ * `Gg2dWorld`, entities and loaders. An app rarely writes one out: an adapter exports its own patch
+ * (`PixiTypeDoc`, `MatterTypeDoc`), and {@link TypedGg2dWorld} combines them.
+ */
 export type Gg2dWorldTypeDocRepo = {
+  /** The visual adapter's types. */
   vTypeDoc: VisualTypeDocRepo2D;
+  /** The physics adapter's types. */
   pTypeDoc: PhysicsTypeDocRepo2D;
+  /** The audio adapter's types. */
   aTypeDoc: AudioTypeDocRepo2D;
 };
 // utility types to create world type doc by defining either vTypeDoc, pTypeDoc or aTypeDoc only
+/** {@link Gg2dWorldTypeDocRepo} with only the visual types replaced, the others at their base. */
 export type Gg2dWorldTypeDocVPatch<VTypeDoc extends VisualTypeDocRepo2D> = Omit<Gg2dWorldTypeDocRepo, 'vTypeDoc'> & {
   vTypeDoc: VTypeDoc;
 };
+/** {@link Gg2dWorldTypeDocRepo} with only the physics types replaced, the others at their base. */
 export type Gg2dWorldTypeDocPPatch<PTypeDoc extends PhysicsTypeDocRepo2D> = Omit<Gg2dWorldTypeDocRepo, 'pTypeDoc'> & {
   pTypeDoc: PTypeDoc;
 };
+/** {@link Gg2dWorldTypeDocRepo} with only the audio types replaced, the others at their base. */
 export type Gg2dWorldTypeDocAPatch<ATypeDoc extends AudioTypeDocRepo2D> = Omit<Gg2dWorldTypeDocRepo, 'aTypeDoc'> & {
   aTypeDoc: ATypeDoc;
 };
 
+/**
+ * The types of a 2D world's three scenes - the `SceneTypeDoc` parameter of `Gg2dWorld`, which types
+ * `world.visualScene`, `world.physicsWorld` and `world.audioScene`. `null` in a member's type means
+ * the world may lack that scene; an adapter's patch (`PixiSceneTypeDoc`) names its own scene class.
+ * @typeParam TypeDoc - The world type document repository the scenes are typed with
+ */
 export type Gg2dWorldSceneTypeRepo<TypeDoc extends Gg2dWorldTypeDocRepo = Gg2dWorldTypeDocRepo> = {
+  /** The visual scene, `null` for a world without rendering. */
   visualScene: IVisualScene2dComponent<TypeDoc['vTypeDoc']> | null;
+  /** The physics world, `null` for a world without physics. */
   physicsWorld: IPhysicsWorld2dComponent<TypeDoc['pTypeDoc']> | null;
+  /** The audio scene, `null` for a world without audio. */
   audioScene: IAudioScene2dComponent<TypeDoc['aTypeDoc']> | null;
 };
 // utility types to create world scene type doc by defining either visualScene, physicsWorld or audioScene only
+/** {@link Gg2dWorldSceneTypeRepo} with only the visual scene's type replaced by `VS`. */
 export type Gg2dWorldSceneTypeDocVPatch<
   VTypeDoc extends VisualTypeDocRepo2D,
   VS extends IVisualScene2dComponent<VTypeDoc> | null,
 > = Omit<Gg2dWorldSceneTypeRepo, 'visualScene'> & { visualScene: VS };
+/** {@link Gg2dWorldSceneTypeRepo} with only the physics world's type replaced by `PW`. */
 export type Gg2dWorldSceneTypeDocPPatch<
   PTypeDoc extends PhysicsTypeDocRepo2D,
   PW extends IPhysicsWorld2dComponent<PTypeDoc> | null,
 > = Omit<Gg2dWorldSceneTypeRepo, 'physicsWorld'> & { physicsWorld: PW };
+/** {@link Gg2dWorldSceneTypeRepo} with only the audio scene's type replaced by `AS`. */
 export type Gg2dWorldSceneTypeDocAPatch<
   ATypeDoc extends AudioTypeDocRepo2D,
   AS extends IAudioScene2dComponent<ATypeDoc> | null,
@@ -100,6 +153,25 @@ export type Gg2dWorldSceneTypeDocAPatch<
 // Important: visual library world comes first, then physics library, then (optionally) audio library.
 // See TypedGg3dWorld's own comment for why the audio slot needs one combined
 // `AW extends Gg2dWorld<infer ATD, infer ASTD>` check rather than two separate ones.
+/**
+ * The full type of a 2D world built from adapters, each given by the world type it exports: the
+ * visual adapter's first, then the physics adapter's, then (optionally) the audio adapter's. The
+ * result types `world.visualScene`, `world.physicsWorld` and `world.audioScene` as those adapters'
+ * own classes, never `null`; without an audio world type, the audio scene is the base
+ * `IAudioScene2dComponent` or `null`.
+ *
+ * @example
+ * ```ts
+ * const world: TypedGg2dWorld<PixiGgWorld, Rapier2dGgWorld> = new Gg2dWorld({
+ *   visualScene: new PixiSceneComponent(),
+ *   physicsWorld: new Rapier2dWorldComponent(),
+ * });
+ * ```
+ * @typeParam VW - The visual adapter's world type, e.g. `PixiGgWorld`
+ * @typeParam PW - The physics adapter's world type, e.g. `MatterGgWorld` or `Rapier2dGgWorld`
+ * @typeParam AW - The audio adapter's world type, e.g. `WebAudioGgWorld2D`; `null` (the default) for
+ * none
+ */
 export type TypedGg2dWorld<
   VW extends Gg2dWorld<any> | null,
   PW extends Gg2dWorld<any> | null,
@@ -161,9 +233,10 @@ export type Gg2dWorldWithPhysics<W extends Gg2dWorld<any, any>> =
  * );
  * renderer.position = { x: 0, y: 0 }; // the world point shown at the center of the canvas
  *
+ * // a static floor, 8 m wide and 0.4 m thick, 2 m below the origin
  * world.addPrimitiveRigidBody(
- *   { shape: { shape: 'BOX', dimensions: { x: 800, y: 40 } }, body: { bodyType: 'static' } },
- *   { x: 0, y: 200 },
+ *   { shape: { shape: 'BOX', dimensions: { x: 8, y: 0.4 } }, body: { bodyType: 'static' } },
+ *   { x: 0, y: 2 },
  * );
  * world.start();
  * ```

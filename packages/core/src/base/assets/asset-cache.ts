@@ -22,6 +22,7 @@ export class AssetScope {
   /** @internal */
   constructor(private readonly cache: AssetCache) {}
 
+  /** Whether `release()` has been called. A released scope can't load or hold assets any more. */
   public get released(): boolean {
     return this._released;
   }
@@ -66,18 +67,26 @@ export class AssetCache {
     return this.lifetime.signal;
   }
 
+  /** Whether `dispose()` has been called. A disposed cache rejects every new load. */
   public get disposed(): boolean {
     return this.lifetime.signal.aborted;
   }
 
+  /** Number of entries in the cache, loads still in flight included. */
   public get size(): number {
     return this.entries.size;
   }
 
+  /**
+   * Whether an entry exists under `key`, loaded or still loading.
+   * @param key - The cache key the loader built for the asset: its kind and URL (`clip:<url>`),
+   * plus its options where they matter.
+   */
   public has(key: string): boolean {
     return this.entries.has(key);
   }
 
+  /** Creates a new, empty scope of this cache. `world.loader.createAssetScope()` calls this. */
   public createScope(): AssetScope {
     return new AssetScope(this);
   }

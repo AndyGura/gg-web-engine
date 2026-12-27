@@ -27,6 +27,15 @@ const DEFAULT_CHARACTER_CONTROLLER_OPTIONS: Required<Omit<CharacterController2dO
     pushMass: 80,
   };
 
+/**
+ * The Rapier 2D `IPhysicsBody2dComponentFactory` (`Rapier2dWorldComponent.factory`): builds Rapier
+ * body and collider descriptors and wraps them in rigid bodies, triggers and character controllers;
+ * the native objects are created when a component joins the world. Rigid bodies default to friction
+ * 0.5, restitution 0.1 and the world's `mainCollisionGroup`. Character controllers default to
+ * `offset` 0.01, `maxStepHeight` 0.3, `minStepWidth` 0.2, a 50° slope limit, `snapToGroundDistance`
+ * 0.3, `up` along `-Y` (up on screen), `pushMass` 80, owning the main collision group and
+ * interacting with all.
+ */
 export class Rapier2dFactory implements IPhysicsBody2dComponentFactory<Rapier2dPhysicsTypeDocRepo> {
   constructor(protected readonly world: Rapier2dWorldComponent) {}
 
@@ -93,6 +102,13 @@ export class Rapier2dFactory implements IPhysicsBody2dComponentFactory<Rapier2dP
     return new Rapier2dCharacterControllerComponent(this.world, resolvedOptions, bodyDescr);
   }
 
+  /**
+   * Builds the Rapier collider descriptors for a shape: one per part of a `COMPOUND` (nested
+   * compounds flattened, each part's offset and rotation composed into the outer frame), one for
+   * any other shape. A `'POLYGON'` becomes a convex decomposition of its outline, a `'CONVEX_HULL'`
+   * the hull of its vertices. Every descriptor has collision events on.
+   * @throws Error when Rapier can't build the hull or decomposition, or for an unknown shape.
+   */
   public createColliderDescr(descriptor: Shape2DDescriptor): ColliderDesc[] {
     let descrs: ColliderDesc[];
     switch (descriptor.shape) {
@@ -164,6 +180,14 @@ export class Rapier2dFactory implements IPhysicsBody2dComponentFactory<Rapier2dP
     return descrs;
   }
 
+  /**
+   * Builds the Rapier body descriptor for body options at a pose. `bodyType` defaults to
+   * `'dynamic'` when `options.mass` is non-zero, `'static'` otherwise. For a dynamic body the mass
+   * (default 1 kg) is split evenly over `colliderDescr` with `ColliderDesc.setMass`, which also
+   * scales the rotational inertia, and `ccd`/`canSleep` are applied; other body types ignore those
+   * three options.
+   * @param colliderDescr - the body's collider descriptors, which receive the mass.
+   */
   public createRigidBodyDescr(
     options: Partial<Body2DOptions>,
     transform?: { position?: Point2; rotation?: number },

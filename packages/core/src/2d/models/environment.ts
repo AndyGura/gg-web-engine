@@ -24,6 +24,7 @@ export type ParallaxLayer2dRepeat = 'x' | 'y' | 'both' | 'none';
  * @template Tex - The adapter's texture type (`VTypeDoc['texture']`)
  */
 export type ParallaxLayer2dOpts<Tex> = {
+  /** The layer's image, e.g. from `world.loader.loadTexture`. */
   texture: Tex;
   /**
    * How fast the layer moves relative to the world as the camera moves, per axis (a single number
@@ -46,11 +47,17 @@ export type ParallaxLayer2dOpts<Tex> = {
 
 /** `ParallaxLayer2dOpts` with every default filled in and per-axis values spelled out. */
 export type ResolvedParallaxLayer2dOpts<Tex> = {
+  /** The layer's image. */
   texture: Tex;
+  /** How fast the layer moves relative to the world, per axis, see `ParallaxLayer2dOpts.parallax`. */
   parallax: Point2;
+  /** Draw order relative to every other display object; `-1` unless set. */
   zIndex: number;
+  /** Axes the texture repeats along; `'x'` unless set. */
   repeat: ParallaxLayer2dRepeat;
+  /** World position of the texture's top-left corner while the camera is at the origin. */
   offset: Point2;
+  /** Multiplier of the texture's natural world size, per axis (see `ParallaxLayer2dOpts.scale`). */
   scale: Point2;
 };
 

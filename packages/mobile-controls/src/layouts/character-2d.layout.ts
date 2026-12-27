@@ -4,8 +4,16 @@ import { TouchStick } from '../controls/touch-stick';
 import { MobileControlsIcons } from '../icons';
 import { LayoutBuilder, LayoutCustomization, MobileControlsLayoutFactory } from '../mobile-controls-layout';
 
+/**
+ * Ids of the controls `character2dLayout` can build, for `placements`, `icons` and `hide`: the move
+ * buttons (`'move-left'`/`'move-right'`) or stick (`'move'`), and the jump, run and crouch buttons.
+ */
 export type Character2dLayoutControlId = 'move-left' | 'move-right' | 'move' | 'jump' | 'run' | 'crouch';
 
+/**
+ * Options of {@link character2dLayout}: the shared layout customization plus how the character
+ * moves.
+ */
 export type Character2dLayoutOptions = LayoutCustomization<
   PlayerCharacterController2d<any>,
   Character2dLayoutControlId

@@ -1,0 +1,53 @@
+---
+// A doc comment: its summary, then its block tags (@example, @deprecated, @remarks, @see, ...).
+import { Aside } from '@astrojs/starlight/components';
+import Segments from './Segments.astro';
+import type { Doc } from '../../lib/data';
+
+interface Props {
+  doc: Doc | null;
+  missing?: string;
+  headingLevel?: 3 | 4;
+}
+const { doc, missing, headingLevel = 4 } = Astro.props;
+const Heading = `h${headingLevel}` as 'h3' | 'h4';
+const blocks = doc?.blocks ?? [];
+const deprecated = blocks.filter(b => b.tag === 'deprecated');
+const examples = blocks.filter(b => b.tag === 'example');
+const others = blocks.filter(b => !['deprecated', 'example', 'returns'].includes(b.tag));
+const LABELS: Record<string, string> = { remarks: 'Remarks', see: 'See also', default: 'Default', defaultValue: 'Default', throws: 'Throws', since: 'Since', privateRemarks: '' };
+---
+
+{
+  deprecated.map(b => (
+    <Aside type="caution" title="Deprecated">
+      <Segments segments={b.segments} />
+    </Aside>
+  ))
+}
+{doc && doc.summary.length > 0 ? <div class="gg-doc"><Segments segments={doc.summary} /></div> : missing && <p class="gg-nodoc">{missing}</p>}
+{
+  doc?.modifiers.includes('experimental') || doc?.modifiers.includes('beta') ? (
+    <p class="gg-flagline">
+      <span class="gg-flag warn">experimental</span> May change in any release.
+    </p>
+  ) : null
+}
+{
+  others
+    .filter(b => LABELS[b.tag] !== '')
+    .map(b => (
+      <div class="gg-block">
+        <span class="gg-block-label">{LABELS[b.tag] ?? b.tag}</span>
+        <Segments segments={b.segments} />
+      </div>
+    ))
+}
+{
+  examples.map((b, i) => (
+    <div class="gg-example">
+      <Heading class="gg-example-title">{examples.length > 1 ? `Example ${i + 1}` : 'Example'}</Heading>
+      <Segments segments={b.segments} />
+    </div>
+  ))
+}

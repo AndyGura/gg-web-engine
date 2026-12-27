@@ -12,9 +12,13 @@ import { warnOnce } from '../logging';
  * never pushed by a key.
  */
 export type DirectionKeyCodes = {
+  /** Code(s) of the key(s) moving up (forward). */
   up: string | readonly string[];
+  /** Code(s) of the key(s) moving down (backward). */
   down: string | readonly string[];
+  /** Code(s) of the key(s) moving left. */
   left: string | readonly string[];
+  /** Code(s) of the key(s) moving right. */
   right: string | readonly string[];
 };
 
@@ -72,6 +76,9 @@ export function directionKeyCodes(keymap: DirectionKeymap): {
  * the keyboard. An axis is `undefined` while neither of its directions is held, and while both are
  * unless `DirectionOppositeKeys` makes one of them win; `upDown` is `true` for up, `leftRight` for
  * left
+ * @property upDown - `true` for up, `false` for down, `undefined` for neither (or both, cancelled)
+ * @property leftRight - `true` for left, `false` for right, `undefined` for neither (or both,
+ * cancelled)
  */
 export type DirectionHeldOutput = { upDown?: boolean; leftRight?: boolean };
 
@@ -86,7 +93,9 @@ export type DirectionKeyboardOutput = DirectionHeldOutput;
  * contributions (sticks, tilt, a gamepad) are summed whatever it says.
  */
 export type DirectionOppositeKeys = {
+  /** What up and down held together give. Defaults to `'cancel'`. */
   upDown?: 'cancel' | 'up' | 'down';
+  /** What left and right held together give. Defaults to `'cancel'`. */
   leftRight?: 'cancel' | 'left' | 'right';
 };
 
@@ -99,6 +108,8 @@ export type DirectionInputOptions = {
 /**
  * One analog contribution to a `DirectionInput`'s `direction$` - see
  * `DirectionInput.setAnalogDirection`. An omitted axis contributes nothing.
+ * @property x - Push along the left/right axis, from -1 (left) to 1 (right)
+ * @property y - Push along the up/down axis, from -1 (down/backward) to 1 (up/forward)
  */
 export type AnalogDirection = { x?: number; y?: number };
 

@@ -148,6 +148,11 @@ export class Backdrop3dEntity<VTypeDoc extends VisualTypeDocRepo3D = VisualTypeD
     super.addChildren(...entities);
   }
 
+  /**
+   * Checks the whole subtree again (it may have grown since `addChildren`) and spawns the backdrop
+   * with its children. Called by the world from `addEntity`.
+   * @throws when a descendant has a physics or audio component; nothing is spawned then
+   */
   public override onSpawned(world: Gg3dWorld<Gg3dWorldTypeDocVPatch<VTypeDoc>>): void {
     // the subtree may have grown since addChildren checked it
     for (const child of this.children) {

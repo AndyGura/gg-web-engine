@@ -33,6 +33,12 @@ export interface CorrectionTuning {
   coastMaxMs: number;
 }
 
+/**
+ * Default correction tuning (frozen): deadzone 0.02, rotation deadzone 1°, snap distance 2,
+ * position gain 6, velocity gain 4, rotation gain 8, extrapolation up to 250 ms, coasting up to
+ * 1000 ms. A network layer merges its own overrides and each entity's
+ * {@link INetworkSyncable.networkTuning} over it.
+ */
 export const DEFAULT_CORRECTION_TUNING: Readonly<CorrectionTuning> = Object.freeze({
   deadzone: 0.02,
   rotationDeadzone: Math.PI / 180,
@@ -73,11 +79,17 @@ export interface NetworkApplyContext {
  * have no frame: their network state is in world coordinates as is.
  */
 export interface NetworkFrame<D = unknown, R = unknown> {
+  /** Maps a local position to a global one (rotation, then translation). */
   toGlobalPoint(p: D): D;
+  /** Maps a global position to a local one; the inverse of `toGlobalPoint`. */
   toLocalPoint(p: D): D;
+  /** Maps a local vector (velocity, offset, normal) to a global one: rotation only. */
   toGlobalDirection(v: D): D;
+  /** Maps a global vector to a local one: rotation only; the inverse of `toGlobalDirection`. */
   toLocalDirection(v: D): D;
+  /** Maps a local orientation to a global one. */
   toGlobalRotation(r: R): R;
+  /** Maps a global orientation to a local one; the inverse of `toGlobalRotation`. */
   toLocalRotation(r: R): R;
 }
 
@@ -135,6 +147,11 @@ export interface INetworkSyncable<S = unknown> {
   readonly networkTuning?: Partial<CorrectionTuning>;
 }
 
+/**
+ * Returns whether `entity` implements {@link INetworkSyncable}, judged by the presence of both
+ * `captureNetworkState` and `applyNetworkState` methods (duck typing, no `instanceof`). Does not
+ * read `isNetworkSyncEnabled`.
+ */
 export function isNetworkSyncable(entity: unknown): entity is INetworkSyncable {
   return (
     !!entity &&
@@ -161,6 +178,10 @@ export interface INetworkInputDriven<I = unknown> {
   applyRemoteInput(input: I | null): void;
 }
 
+/**
+ * Returns whether `entity` implements {@link INetworkInputDriven}, judged by the presence of both
+ * `captureLocalInput` and `applyRemoteInput` methods (duck typing, no `instanceof`).
+ */
 export function isNetworkInputDriven(entity: unknown): entity is INetworkInputDriven {
   return (
     !!entity &&

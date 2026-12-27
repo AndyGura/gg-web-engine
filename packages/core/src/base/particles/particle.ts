@@ -194,6 +194,10 @@ export class Particle<D extends Point2 | Point3 = Point3, T = any> {
   }
 }
 
+/**
+ * Returns `age / lifetime` clamped to `0`..`1`, or `0` for a lifetime that is not a positive finite
+ * number (an infinite lifetime included) - the `t` that particle curves are evaluated at.
+ */
 export function normalizedAge(age: number, lifetime: number): number {
   if (!(lifetime > 0) || !isFinite(lifetime)) {
     return 0;

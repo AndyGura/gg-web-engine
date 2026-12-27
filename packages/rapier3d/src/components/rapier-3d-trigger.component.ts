@@ -9,6 +9,15 @@ import { Rapier3dGgWorld, Rapier3dPhysicsTypeDocRepo } from '../types';
 // a rigid body or a character controller can overlap this trigger's sensor volume
 type Rapier3dOverlapping = Rapier3dRigidBodyComponent | Rapier3dCharacterControllerComponent;
 
+/**
+ * Wraps a fixed Rapier 3D `RigidBody` with sensor colliders as an `ITrigger3dComponent`. Built by
+ * `Rapier3dFactory.createTrigger`. Overlaps come from Rapier's narrow phase, so they follow the
+ * exact shape, not its bounding box; `Rapier3dWorldComponent.simulate()` routes them here after
+ * each step, and `onEntityEntered`/`onEntityLeft` fire once per body even when several colliders
+ * of the two touch. A body removed from the world while inside gets its `onEntityLeft` at the next
+ * `checkOverlaps()`. A trigger never blocks a character controller, a vehicle's wheels or a
+ * `raycast()`.
+ */
 export class Rapier3dTriggerComponent
   extends Rapier3dRigidBodyComponent
   implements ITrigger3dComponent<Rapier3dPhysicsTypeDocRepo>

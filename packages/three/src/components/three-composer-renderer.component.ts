@@ -18,6 +18,12 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
  * world pass clears and draws its own sky again.
  */
 export class ThreeComposerRendererComponent extends ThreeRendererComponent {
+  /**
+   * The underlying `EffectComposer`, built on `nativeRenderer`. Add post-processing passes to it
+   * with `addPass`; they run after the world pass (and the backdrop passes in front of it), which
+   * the renderer inserts at index 0 when it joins a world. Resized and given the pixel ratio along
+   * with the renderer.
+   */
   public readonly nativeComposer: EffectComposer;
 
   /**
@@ -39,6 +45,10 @@ export class ThreeComposerRendererComponent extends ThreeRendererComponent {
     this.nativeComposer = new EffectComposer(this.nativeRenderer);
   }
 
+  /**
+   * Does what `ThreeRendererComponent.addToWorld` does, then creates the world scene's `RenderPass`
+   * with this renderer's camera and inserts it first in `nativeComposer`.
+   */
   addToWorld(world: ThreeGgWorld) {
     super.addToWorld(world);
     this.mainPass = new RenderPass(

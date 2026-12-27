@@ -5,10 +5,15 @@ import { Lobby } from './lobby';
 
 /** A room as a room list shows it, see {@link RoomDirectory.rooms$}. */
 export interface RoomListing<M = unknown> {
+  /** The room's id (a UUID v4): pass it to {@link RoomDirectory.joinRoom}. */
   roomId: string;
+  /** The name the room was created with. */
   name: string;
+  /** Most members the room admits at once. */
   capacity: number;
+  /** Members admitted right now (a join still in progress is not counted). */
   memberCount: number;
+  /** App data the room was created with, `null` when none was given. */
   meta: M;
   /** backend time the room was created, ms */
   createdAt: number;
@@ -75,6 +80,10 @@ export class RoomDirectory<D = unknown, S = unknown, M = unknown> {
   private current: Lobby<D, S, M> | null = null;
   private queue: Promise<unknown> = Promise.resolve();
 
+  /**
+   * @param backend - storage for rooms and lobbies; the directory uses it but doesn't own it, so
+   * dispose it yourself after {@link dispose}
+   */
   constructor(public readonly backend: ILobbyBackend) {}
 
   /** every room with a member, oldest first */

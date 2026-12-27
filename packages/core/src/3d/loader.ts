@@ -26,21 +26,42 @@ import { first } from 'rxjs';
  * cached default (they used to select what was cached).
  */
 export enum CachingStrategy {
+  /** Fetch and parse the pair for this call alone, outside the cache; the result owns its resources. */
   Nothing,
+  /** Load through the asset cache, the same as leaving `cachingStrategy` out. */
   Files,
+  /** Load through the asset cache, the same as leaving `cachingStrategy` out. */
   Entities,
 }
 
+/**
+ * Options of `Gg3dLoader.loadGgGlb`, which takes a `Partial` of them together with
+ * `LoadTaskOptions` (progress callback, abort signal, asset scope).
+ */
 export type LoadOptions = {
   /** See `CachingStrategy`. Cached when left out. */
   cachingStrategy?: CachingStrategy;
-  // initial position
+  /**
+   * Where the file's origin is placed in the world, in meters: every loaded entity and prop is
+   * moved by it. The world origin when left out.
+   */
   position: Point3;
-  // initial rotation
+  /**
+   * Rotation of the file's origin: every loaded entity's pose (and every prop's) is turned by it
+   * around `position`. No rotation when left out.
+   */
   rotation: Point4;
-  // process dummies with flag is_prop
+  /**
+   * Whether to also load the `.glb`/`.meta` pairs the file's dummies reference, each placed at its
+   * dummy: a dummy with `is_prop` loads `prop_id` from `propsPath`, one with `is_scene` loads the
+   * pair at `scene_id`. A scene's own props are loaded too; a prop's are not. `true` when left out.
+   */
   loadProps: boolean;
-  // path where to find prop scenes
+  /**
+   * URL prefix the props' files are looked up under (`propsPath + prop_id`), so it normally ends
+   * with `/`. Left out: the directory of the loaded file's own path. Applies to this file's props
+   * only, not to those of the scenes it loads.
+   */
   propsPath?: string;
   /**
    * Scope every produced entity's `name` under, so that the same file can be loaded any number of
@@ -82,13 +103,31 @@ const defaultLoadOptions: LoadOptions = {
   loadProps: true,
 };
 
+/**
+ * What `Gg3dLoader.loadGgGlbResources` returns: a GG `.glb`/`.meta` pair as display objects and
+ * bodies, not yet wrapped in entities or added to a world.
+ */
 export type LoadResourcesResult<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTypeDocRepo> = {
+  /**
+   * The pairs that become one `Entity3d` each. With no rigid body in the `.meta`, one entry holds
+   * the whole model; with one, the whole model goes with that body. With several, each body gets
+   * the part of the model named like it (`null` when there is none), and whatever is left of the
+   * model comes last, without a body. Empty when the visual loader gave no model (a world without
+   * a visual scene).
+   */
   resources: { object3D: TypeDoc['vTypeDoc']['displayObject'] | null; body: TypeDoc['pTypeDoc']['rigidBody'] | null }[];
+  /** The parsed `.meta` file; every call gets a copy of its own. */
   meta: GgMeta;
 };
 
+/** What loading one GG `.glb`/`.meta` pair produced: its entities and its `.meta`. */
 export type LoadResult<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTypeDocRepo> = {
+  /**
+   * One `Entity3d` per entry of `LoadResourcesResult.resources`, placed by `LoadOptions.position`
+   * and `rotation` and named under `LoadOptions.nameScope`; not yet added to a world.
+   */
   entities: Entity3d<TypeDoc>[];
+  /** The parsed `.meta` file as written: its poses are not moved by `LoadOptions.position`/`rotation`. */
   meta: GgMeta;
 };
 
@@ -119,6 +158,11 @@ const cloneLoadResourcesResult = <TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWor
   })),
 });
 
+/**
+ * What `Gg3dLoader.loadGgGlb` returns: the file's own `LoadResult`, plus in `props` (when
+ * `LoadOptions.loadProps` was on) one result per prop or scene dummy of its `.meta`, already placed
+ * at its dummy. A scene's result carries its own `props` in turn.
+ */
 export type LoadResultWithProps<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorldTypeDocRepo> = LoadResult<TypeDoc> & {
   props?: LoadResult<TypeDoc>[];
 };

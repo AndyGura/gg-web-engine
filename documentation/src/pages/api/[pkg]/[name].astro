@@ -1,0 +1,251 @@
+---
+// One API page per exported name per package, generated from the TypeDoc model: what it is, its
+// doc, where it sits in the hierarchy, every member, and the examples that use it.
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { Aside } from '@astrojs/starlight/components';
+import Sig from '../../../components/api/Sig.astro';
+import DocBlock from '../../../components/api/DocBlock.astro';
+import MemberTable from '../../../components/api/MemberTable.astro';
+import MemberDetail from '../../../components/api/MemberDetail.astro';
+import Hierarchy from '../../../components/api/Hierarchy.astro';
+import Segments from '../../../components/api/Segments.astro';
+import ExampleCard from '../../../components/ExampleCard.astro';
+import CopyButton from '../../../components/CopyButton.astro';
+import { api, examplesData, KIND_LABEL, type ApiPage, type Decl, type Member } from '../../../lib/data';
+import { apiSidebar } from '../../../lib/api-sidebar';
+import { REPO_URL } from '../../../../scripts/lib/config.mjs';
+
+export function getStaticPaths() {
+  return Object.values(api().pages).map(page => ({ params: { pkg: page.pkg, name: page.slug }, props: { key: page.key } }));
+}
+
+const page: ApiPage = api().pages[Astro.props.key];
+const pkg = api().packages.find(p => p.name === page.pkg)!;
+const ex = examplesData();
+const tagLabels = Object.fromEntries(ex.tags.map((t: any) => [t.id, t]));
+const usedIn = page.usedIn.map(dir => ex.examples.find((e: any) => e.dir === dir)).filter(Boolean);
+const primary: Decl = page.decls.find(d => d.kind !== 'variable') ?? page.decls[0];
+const source = page.decls.find(d => d.source)?.source;
+const isDev = page.folder[0] === 'dev';
+const external = page.external;
+const plain = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&[a-z#0-9]+;/g, ' ');
+
+const GROUPS: [string, string][] = [
+  ['constructor', 'Constructors'],
+  ['property', 'Properties'],
+  ['accessor', 'Accessors'],
+  ['method', 'Methods'],
+  ['enum-member', 'Members'],
+];
+
+/** `abstract class Foo<T> extends Bar implements Baz` for the page's main declaration. */
+function header(d: Decl): string {
+  const k = (s: string) => `<span class="tk-k">${s}</span>`;
+  const name = `<span class="tk-fn">${d.name}</span>${d.typeParams}`;
+  if (d.kind === 'class' || d.kind === 'interface') {
+    let s = `${d.abstract ? k('abstract') + ' ' : ''}${k(d.kind)} ${name}`;
+    if (d.extends?.length) s += `\n  ${k('extends')} ${d.extends.map(e => e.html).join(', ')}`;
+    if (d.implements?.length) s += `\n  ${k('implements')} ${d.implements.map(e => e.html).join(',\n    ')}`;
+    return s;
+  }
+  if (d.kind === 'enum') return `${k('enum')} ${name}`;
+  if (d.kind === 'namespace') return `${k('namespace')} ${name}`;
+  return d.typeHtml ?? name;
+}
+
+const hasHierarchy = (d: Decl) => (d.kind === 'class' || d.kind === 'interface') && !!(d.extends?.length || d.implements?.length || d.extendedBy?.length || d.implementedBy?.length);
+
+type Heading = { depth: number; slug: string; text: string };
+const headings: Heading[] = [];
+const memberDecls = page.decls.filter(d => d.members?.length);
+if (page.decls.some(hasHierarchy)) headings.push({ depth: 2, slug: 'hierarchy', text: 'Hierarchy' });
+for (const d of page.decls.filter(d => d.signatures?.length && !d.members?.length)) headings.push({ depth: 2, slug: 'signature', text: d.signatures!.length > 1 ? 'Overloads' : 'Signature' });
+for (const d of memberDecls) {
+  headings.push({ depth: 2, slug: 'members', text: 'Members' });
+  if (!external) {
+    for (const [kind, label] of GROUPS) {
+      const ms = d.members!.filter(m => m.kind === kind);
+      if (!ms.length) continue;
+      headings.push({ depth: 2, slug: `${kind}s`, text: label });
+      for (const m of ms) headings.push({ depth: 3, slug: m.anchor, text: m.name });
+    }
+  }
+}
+if (usedIn.length) headings.push({ depth: 2, slug: 'examples', text: 'Used in examples' });
+const seenSlugs = new Set<string>();
+const uniqueHeadings = headings.filter(h => (seenSlugs.has(h.slug) ? false : (seenSlugs.add(h.slug), true)));
+
+const importLine = `import { ${page.name} } from '${pkg.npm}';`;
+const kindLabel = (d: Decl) => `${d.abstract ? 'abstract ' : ''}${KIND_LABEL[d.kind] ?? d.kind}`;
+---
+
+<StarlightPage
+  frontmatter={{
+    title: page.name,
+    description: plain(page.brief) || `${page.name}: ${kindLabel(primary)} in ${pkg.npm}`,
+    editUrl: source?.url ? `${REPO_URL}/edit/main/${source.path}` : false,
+    lastUpdated: false,
+    pagefind: true,
+    tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 },
+  }}
+  sidebar={apiSidebar(page.pkg, page.key)}
+  headings={uniqueHeadings}
+>
+  <div class="gg-api-head not-content">
+    <nav class="gg-crumbs" aria-label="Breadcrumbs">
+      <a href={`${import.meta.env.BASE_URL}api/`}>API</a>
+      <span>/</span>
+      <a href={pkg.url}>{pkg.npm}</a>
+      {
+        page.folder[0] !== '__external' &&
+          page.folder.slice(0, 2).map(f => (
+            <>
+              <span>/</span>
+              <span>{f}</span>
+            </>
+          ))
+      }
+    </nav>
+    <div class="gg-tags">
+      {page.decls.map(d => <span class="gg-tag k">{kindLabel(d)}</span>)}
+      <a class="gg-tag" href={pkg.url}>{pkg.npm}</a>
+      {page.deprecated && <span class="gg-tag bad">deprecated</span>}
+      {external && <span class="gg-tag">re-exported from {external.library}</span>}
+      {isDev && <span class="gg-tag warn">debug only</span>}
+      {page.tickOrder && <span class="gg-tag" title="Default tickOrder">tick order: {page.tickOrder.replace('TickOrder.', '')}</span>}
+      {usedIn.length > 0 && <a class="gg-tag" href="#examples">used in {usedIn.length} example{usedIn.length > 1 ? 's' : ''}</a>}
+      {
+        source?.url && (
+          <a class="gg-tag src" href={source.url}>
+            {source.path.replace(/^packages\//, '')}:{source.line}
+          </a>
+        )
+      }
+    </div>
+    <div class="gg-importline">
+      <code>{importLine}</code>
+      <CopyButton text={importLine} />
+    </div>
+  </div>
+
+  {
+    isDev && (
+      <Aside type="caution" title="Debug-only API">
+        Everything under <code>core/src/dev</code> is a development aid (dev console, debugger panel, stats). Engine code never depends on it, and it isn't
+        meant for a production build: the console can spawn, teleport and retune anything.
+      </Aside>
+    )
+  }
+  {
+    external && (
+      <Aside type="note" title={`Re-exported from ${external.library}`}>
+        <code>{pkg.npm}</code> re-exports <code>{page.name}</code> unchanged from <code>{external.library}</code> so an app can use it without its own
+        import. Its documentation lives with {external.library}
+        {external.library === 'three' && (
+          <>
+            {' '}
+            (<a href={`https://threejs.org/docs/index.html?q=${encodeURIComponent(page.name)}`}>three.js docs</a>)
+          </>
+        )}
+        .
+      </Aside>
+    )
+  }
+
+  {
+    page.decls.map(d => (
+      <>
+        <DocBlock doc={d.doc} headingLevel={3} missing={!external && (!d.doc || d.doc.empty) ? 'No doc comment yet.' : undefined} />
+        {!(d.signatures?.length && !d.members?.length) && <Sig html={header(d)} class="gg-decl" />}
+        {d.typeParamDocs.length > 0 && (
+          <table class="gg-params">
+            <caption>Type parameters</caption>
+            {d.typeParamDocs.map(tp => (
+              <tr>
+                <td>
+                  <code>{tp.name}</code>
+                </td>
+                <td>{tp.doc && <Segments segments={tp.doc.summary} />}</td>
+              </tr>
+            ))}
+          </table>
+        )}
+      </>
+    ))
+  }
+
+  {
+    page.decls.some(hasHierarchy) && !external && (
+      <>
+        <h2 id="hierarchy">Hierarchy</h2>
+        <Hierarchy page={page} />
+      </>
+    )
+  }
+
+  {
+    page.decls
+      .filter(d => d.signatures?.length && !d.members?.length)
+      .map(d => (
+        <>
+          <h2 id="signature">{d.signatures!.length > 1 ? 'Overloads' : 'Signature'}</h2>
+          {d.signatures!.map(s => (
+            <MemberDetail
+              m={
+                {
+                  name: d.name,
+                  anchor: 'signature-' + d.signatures!.indexOf(s),
+                  kind: 'function',
+                  static: false,
+                  protected: false,
+                  abstract: false,
+                  optional: false,
+                  readonly: false,
+                  doc: d.signatures!.length > 1 ? s.doc : null,
+                  source: null,
+                  deprecated: false,
+                  typeHtml: s.html,
+                  signatures: [{ ...s, doc: null }],
+                } as Member
+              }
+              missing={null}
+            />
+          ))}
+        </>
+      ))
+  }
+
+  {
+    memberDecls.map(d => (
+      <>
+        <h2 id="members">Members</h2>
+        <MemberTable members={d.members!} linked={!external && d.kind !== 'namespace'} />
+        {!external &&
+          GROUPS.map(([kind, label]) => {
+            const ms = d.members!.filter(m => m.kind === kind);
+            return ms.length ? (
+              <>
+                <h2 id={`${kind}s`}>{label}</h2>
+                {ms.map(m => (
+                  <MemberDetail m={m} />
+                ))}
+              </>
+            ) : null;
+          })}
+      </>
+    ))
+  }
+
+  {
+    usedIn.length > 0 && (
+      <>
+        <h2 id="examples">Used in examples</h2>
+        <div class="gg-exgrid compact not-content">
+          {usedIn.map((e: any) => (
+            <ExampleCard ex={e} tagLabels={tagLabels} compact />
+          ))}
+        </div>
+      </>
+    )
+  }
+</StarlightPage>

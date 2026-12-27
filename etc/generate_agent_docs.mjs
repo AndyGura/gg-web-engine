@@ -6,8 +6,9 @@
 //   coding agent (not only Claude Code) finds it in node_modules. It is committed: edit the skill,
 //   rerun this script and commit both files.
 // - llms.txt (an index) and llms-full.txt (pitch, install lines, the whole guide and one complete
-//   example per dimension) are written into the docs site by documentation/generate.sh at release
-//   time, so agents can read the engine in one request before deciding to use it. Not committed.
+//   example per dimension) are written into the docs site by documentation/generate.sh, so agents
+//   can read the engine in one request before deciding to use it. Not committed. The pitch is the
+//   docs site's Introduction guide, which therefore stays plain Markdown.
 //
 // Usage:
 //   node etc/generate_agent_docs.mjs              write packages/core/AGENTS.md
@@ -22,7 +23,7 @@ const TARGET = 'packages/core/AGENTS.md';
 const REPO_URL = 'https://github.com/AndyGura/gg-web-engine';
 const SITE_URL = 'https://andygura.github.io/gg-web-engine';
 const DEMOS_URL = 'https://gg-web-demos.guraklgames.com';
-const LANDING = 'documentation/landing.md';
+const LANDING = 'documentation/src/content/docs/learn/start/introduction.md';
 // One complete, runnable game per dimension, embedded in llms-full.txt straight from examples/ so it
 // can't drift from the code that CI builds.
 const FULL_EXAMPLES = [
@@ -58,11 +59,11 @@ function renderAgentsMd() {
   return header + '\n' + readSkillBody();
 }
 
-/** The docs site's landing page, with images dropped and site-relative links made absolute. */
+/** The docs site's Introduction guide, with images dropped and site-relative links made absolute. */
 function renderLanding() {
   return stripFrontmatter(LANDING)
     .replace(/^!\[.*\]\(.*\)\n+/gm, '')
-    .replace(/\]\((?!https?:|#)([^)]+)\)/g, (_, path) => `](${SITE_URL}/${path.replace(/(index)?\.md$/, '')})`);
+    .replace(/\]\((?!https?:|#)\/?([^)]+)\)/g, (_, path) => `](${SITE_URL}/${path})`);
 }
 
 function renderExample({ dir, title }) {
@@ -87,7 +88,7 @@ function renderLlmsFull() {
   return [
     '# GG Web Engine: full guide for AI coding agents',
     '',
-    `> Generated from the repository (${REPO_URL}) at release time: the docs landing page, the`,
+    `> Generated from the repository (${REPO_URL}) at release time: the docs Introduction page, the`,
     '> app-development guide (also shipped as `node_modules/@gg-web-engine/core/AGENTS.md`), and one',
     '> complete example game per dimension.',
     '',
@@ -126,8 +127,9 @@ function renderLlmsIndex() {
     `- [Full guide (llms-full.txt)](${SITE_URL}/llms-full.txt): pitch, install lines, mental model, bootstrap, capabilities, pitfalls and one complete game per dimension, in one file`,
     `- [AGENTS.md](${REPO_URL}/blob/main/packages/core/AGENTS.md): the app-development guide alone; also at \`node_modules/@gg-web-engine/core/AGENTS.md\` after install`,
     `- [README](${REPO_URL}#readme): features, quickstart, when to use it and when not to`,
-    `- [API reference](${SITE_URL}/modules/): every package, generated from the TypeScript sources`,
-    `- [Changelog](${REPO_URL}/blob/main/CHANGELOG.md)`,
+    `- [Guides](${SITE_URL}/learn/start/introduction/): worlds, entities and the tick loop, physics, characters, vehicles, levels, multiplayer and more`,
+    `- [API reference](${SITE_URL}/api/): every package, generated from the TypeScript sources`,
+    `- [Changelog](${SITE_URL}/changelog/): release notes with the API changes of each release`,
     '',
     '## Examples',
     '',
@@ -146,7 +148,7 @@ const llmsIndex = process.argv.indexOf('--llms');
 if (llmsIndex !== -1) {
   const dir = process.argv[llmsIndex + 1];
   if (!dir) {
-    console.error('--llms needs a target directory, e.g. --llms documentation/docs');
+    console.error('--llms needs a target directory, e.g. --llms documentation/site');
     process.exit(1);
   }
   writeFileSync(`${dir}/llms.txt`, renderLlmsIndex());

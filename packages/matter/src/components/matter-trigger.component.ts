@@ -7,6 +7,15 @@ import { DebugBody2DSettings, ITrigger2dComponent, Shape2DDescriptor } from '@gg
 import { MatterWorldComponent } from './matter-world.component';
 import { MatterGgWorld, MatterPhysicsTypeDocRepo } from '../types';
 
+/**
+ * Wraps a static, sensor matter-js `Body` as an `ITrigger2dComponent`. Built by
+ * `MatterFactory.createTrigger`. Awake dynamic bodies are reported from matter-js's native
+ * `collisionStart`/`collisionEnd` events; kinematic and sleeping bodies (which matter-js never pairs
+ * with a static body) and character controllers are polled in `checkOverlaps()`, which
+ * `Trigger2dEntity` calls every tick. `onEntityEntered`/`onEntityLeft` fire once per body even when
+ * several parts of the two touch. A body removed from the world while inside gets its
+ * `onEntityLeft` on a microtask.
+ */
 export class MatterTriggerComponent
   extends MatterRigidBodyComponent
   implements ITrigger2dComponent<MatterPhysicsTypeDocRepo>

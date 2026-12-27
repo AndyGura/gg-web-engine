@@ -32,6 +32,9 @@ type WheelEntry = {
 };
 
 /**
+ * Wraps a Rapier `DynamicRayCastVehicleController` on a chassis body of its own as an
+ * `IRaycastVehicleComponent`. Built by `Rapier3dFactory.createRaycastVehicle`.
+ *
  * Rapier's `DynamicRayCastVehicleController` (`world.createVehicleController`) is a thin wrapper
  * around wheel raycasting only - nothing steps it automatically as part of `World.step()`.
  * Instead, `updateVehicle(dt, ...)` must be called once per tick *before* `world.step()` - it directly writes the chassis's own
@@ -61,6 +64,11 @@ export class Rapier3dRaycastVehicleComponent
 {
   protected _nativeVehicle: DynamicRayCastVehicleController | null = null;
 
+  /**
+   * The Rapier `DynamicRayCastVehicleController` driving the chassis, with `Z` as its up axis and
+   * `Y` forward; `null` while the vehicle is not in a world (`addToWorld` creates it from the stored
+   * wheels, `removeFromWorld` frees it).
+   */
   public get nativeVehicle(): DynamicRayCastVehicleController | null {
     return this._nativeVehicle;
   }
@@ -82,6 +90,11 @@ export class Rapier3dRaycastVehicleComponent
    */
   private castFrameDelta: Frame3d | null = null;
 
+  /**
+   * @param chassisBody - the rigid body the vehicle's own chassis body is built from (its
+   * `factoryProps`: shape, mass, pose, friction). That component itself is never added to a world;
+   * use the vehicle instead.
+   */
   constructor(
     protected readonly world: Rapier3dWorldComponent,
     private chassisBody: Rapier3dRigidBodyComponent,

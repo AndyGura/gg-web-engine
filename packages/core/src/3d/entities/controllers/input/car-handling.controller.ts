@@ -19,7 +19,9 @@ import { ControllerBindings } from '../../../../base/inputs/rebindable-keys';
 export type CarGamepadBinding = {
   /** The steering axis, `negative` to the left */
   steer: GamepadAxisBinding;
+  /** The throttle control(s); an analog trigger gives a partial throttle */
   throttle: GamepadControls;
+  /** The brake control(s); an analog trigger gives a partial brake */
   brake: GamepadControls;
 };
 
@@ -30,12 +32,22 @@ export const DEFAULT_CAR_GAMEPAD_BINDING: CarGamepadBinding = {
   brake: 'b6',
 };
 
+/**
+ * Settings of a `CarHandlingController`. A copy is kept as the controller's `options`, which
+ * `setKeys`/`setGamepad` write to.
+ */
 export type CarHandlingControllerOptions = {
   /**
    * Steering (`left`/`right`) and pedal (`up` throttle, `down` brake) keys: `'arrows'` by default,
    * custom codes per direction, or `null` for none. `setKeys` changes it while the game runs.
    */
   readonly keymap: DirectionKeymap | null;
+  /**
+   * How fast the steering output (`leftRight`, -1 to 1) may change, per second: each tick moves it
+   * towards the steering input by at most `maxSteerDeltaPerSecond * delta / 1000`, so a key press
+   * turns the wheel in over `1 / maxSteerDeltaPerSecond` seconds instead of at once. Applies to
+   * centering too. `12` in the constructor's default options. Read on every tick.
+   */
   readonly maxSteerDeltaPerSecond: number;
   /**
    * What both keys of a pair held give: both pedals (`upDown`), both steering keys (`leftRight`).
@@ -56,13 +68,46 @@ export type CarHandlingControllerOptions = {
  */
 export type CarHandlingControllerKeys = Pick<CarHandlingControllerOptions, 'keymap'>;
 
-export type CarHandlingOutput = { upDown: number; leftRight: number };
+/** What a `CarHandlingController` emits on every tick: the pedal and steering input, each -1 to 1. */
+export type CarHandlingOutput = {
+  /** Throttle (positive) or brake (negative); `0` with neither, or both held while they cancel out. */
+  upDown: number;
+  /** Steering, positive to the left; rate-limited by `maxSteerDeltaPerSecond`. */
+  leftRight: number;
+};
 
+/**
+ * Turns steering and pedal input - keys (`keymap`), a gamepad, on-screen controls feeding
+ * `directionsInput` - into a `CarHandlingOutput` on every tick (`output$`), with the steering
+ * rate-limited by `maxSteerDeltaPerSecond`. It drives nothing itself: `GgCarHandlingController`
+ * wraps one to drive a `GgCarEntity`; an app's own vehicle can subscribe to `output$` the same way.
+ * Ticks at `TickOrder.INPUT_CONTROLLERS`, before anything driven by its output.
+ *
+ * @example
+ * ```ts
+ * const handling = new CarHandlingController(world.keyboardInput);
+ * handling.output$.subscribe(({ upDown, leftRight }) => {
+ *   myVehicle.throttle = Math.max(upDown, 0);
+ *   myVehicle.steering = leftRight;
+ * });
+ * world.addEntity(handling);
+ * ```
+ */
 export class CarHandlingController extends IEntity implements IRebindableController {
   static readonly entityTypeName: string = 'CarHandlingController';
   public readonly tickOrder = TickOrder.INPUT_CONTROLLERS;
 
+  /**
+   * The direction input the steering (`x`) and pedals (`y`) are read from: bound to `keymap` and,
+   * when the world has one, to the gamepad. On-screen controls press directions or set analog
+   * directions on it. Runs while the controller is in a world whose `inputEnabled` is on.
+   */
   public readonly directionsInput: DirectionInput;
+  /**
+   * The settings in use: a copy of the constructor's options, with `gamepad` filled in
+   * (`DEFAULT_CAR_GAMEPAD_BINDING` when it was left out). `setKeys`/`setGamepad` write to it;
+   * change keys and controls through them, not by writing here.
+   */
   public readonly options: CarHandlingControllerOptions;
 
   private readonly bindings: ControllerBindings<CarHandlingControllerOptions, CarGamepadBinding>;
@@ -103,10 +148,20 @@ export class CarHandlingController extends IEntity implements IRebindableControl
   }
 
   private _output$: Subject<CarHandlingOutput> = new Subject<CarHandlingOutput>();
+  /**
+   * Emits the current pedal and steering input on every tick of this controller while it is in a
+   * world and `active`, neutral input included.
+   */
   public get output$(): Observable<CarHandlingOutput> {
     return this._output$.asObservable();
   }
 
+  /**
+   * @param keyboard - The keyboard the keys are read from, normally the world's `keyboardInput`.
+   * Gamepad buttons and on-screen buttons press keys on it.
+   * @param options - Default: the arrow keys, `maxSteerDeltaPerSecond` 12 and the default gamepad
+   * binding
+   */
   constructor(
     public readonly keyboard: KeyboardInput,
     options: CarHandlingControllerOptions = {
@@ -124,6 +179,11 @@ export class CarHandlingController extends IEntity implements IRebindableControl
     this.bindings = new ControllerBindings(this.options, DEFAULT_CAR_GAMEPAD_BINDING, this._onRemoved$);
   }
 
+  /**
+   * Binds the keys and, when the world has a `gamepadInput`, the gamepad, and starts emitting
+   * `output$` on every tick; `directionsInput` runs while the world's `inputEnabled` is on. All of
+   * it ends when the controller is removed.
+   */
   async onSpawned(world: GgWorld<any, any>): Promise<void> {
     super.onSpawned(world);
     this.bindings.followKeymap(this.directionsInput, o => o.keymap);
@@ -166,6 +226,7 @@ export class CarHandlingController extends IEntity implements IRebindableControl
     }
   }
 
+  /** Leaves the world and stops `directionsInput`, releasing whatever direction was held. */
   async onRemoved(): Promise<void> {
     await super.onRemoved();
     await this.directionsInput.stop();

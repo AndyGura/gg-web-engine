@@ -1,0 +1,231 @@
+---
+// Release notes from CHANGELOG.md, each release with the API change it made (computed from TypeDoc
+// snapshots, see scripts/lib/snapshot.mjs), and the API's growth over releases.
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import ApiGrowthChart from '../components/charts/ApiGrowthChart.astro';
+import { api, changelog, url } from '../lib/data';
+import { REPO_URL } from '../../scripts/lib/config.mjs';
+
+const data = changelog();
+const releases: any[] = data.releases;
+const changes: Record<string, any> = data.apiChanges ?? {};
+const unreleasedApi = data.unreleasedApi;
+const pages = api().pages;
+const hrefOf = (x: { pkg: string; name: string }) => {
+  const [top, member] = x.name.split(/\.(.+)/);
+  const page = pages[`${x.pkg}/${top.toLowerCase().replace(/[^a-z0-9_$-]/g, '-')}`];
+  if (!page) return null;
+  const anchor = member?.replace(/^static /, 'static-');
+  const rendered = !page.external && page.decls.some(d => d.kind !== 'namespace' && d.members?.some(m => m.anchor === anchor));
+  return anchor && rendered ? `${page.url}#${anchor}` : page.url;
+};
+const fmt = (d: string | null) => (d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
+const slug = (v: string) => (v === 'Unreleased' ? 'unreleased' : `v${v.replace(/\./g, '-')}`);
+const packages = [...new Set(releases.flatMap(r => r.sections.flatMap((s: any) => s.items.flatMap((i: any) => i.packages))))].sort();
+const apiFor = (r: any) => (r.version === 'Unreleased' ? unreleasedApi : changes[r.version]);
+const hasApi = (d: any) => !!(d && (d.counts.added || d.counts.removed || d.counts.changed || d.counts.moved));
+// "Unreleased" only when it has notes or API changes: right after a release it has neither
+const shown = releases.filter(r => r.version !== 'Unreleased' || r.sections.some((s: any) => s.items.length) || hasApi(apiFor(r)));
+const headings = [{ depth: 2, slug: 'growth', text: 'API growth' }, ...shown.map(r => ({ depth: 2, slug: slug(r.version), text: r.version }))];
+---
+
+<StarlightPage
+  frontmatter={{
+    title: 'Changelog',
+    description: 'Release notes of every GG Web Engine release, with the public API each release added, changed or removed.',
+    editUrl: `${REPO_URL}/edit/main/CHANGELOG.md`,
+    lastUpdated: false,
+  }}
+  headings={headings}
+>
+  <p class="gg-lead">
+    Every <code>@gg-web-engine/*</code> package ships together at one version, so one entry covers them all. The notes are <a
+      href={`${REPO_URL}/blob/main/CHANGELOG.md`}>CHANGELOG.md</a
+    >; the API changes under each release are computed from the TypeScript sources.
+  </p>
+
+  <div class="gg-pkgfilter not-content" data-pkgfilter>
+    <span class="lbl">Show changes to</span>
+    <button type="button" class="gg-tagchip on" data-pkg="">all packages</button>
+    {
+      packages.map(p => (
+        <button type="button" class="gg-tagchip" data-pkg={p}>
+          {p}
+        </button>
+      ))
+    }
+  </div>
+
+  <h2 id="growth">API growth</h2>
+  <ApiGrowthChart />
+
+  {
+    shown.map(r => {
+      const d = apiFor(r);
+      return (
+        <section class="gg-release" data-release>
+          <h2 id={slug(r.version)}>
+            {r.version}
+            {r.date && <span class="date">{fmt(r.date)}</span>}
+          </h2>
+          <div class="gg-rel-meta not-content">
+            {Object.entries(r.counts).map(([k, n]) => (
+              <span class="gg-tag">
+                {k} {n as number}
+              </span>
+            ))}
+            {r.compare && (
+              <a class="gg-tag" href={r.compare}>
+                Compare on GitHub
+              </a>
+            )}
+          </div>
+          {hasApi(d) && (
+            <details class="gg-apidiff not-content" open={r.version === releases.find(x => x.version !== 'Unreleased')?.version}>
+              <summary>
+                API changes{d.previous ? ` since ${d.previous}` : ''}: <b class="add">+{d.counts.newSymbols}</b> symbols, <b class="add">+{d.counts.newMembers}</b>{' '}
+                members, <b>{d.counts.changed}</b> changed signatures, <b>{d.counts.moved}</b> moved, <b class="rm">{d.counts.removed}</b> removed
+              </summary>
+              {[
+                ['New symbols', d.added.filter((x: any) => !x.member), 'add'],
+                ['New members', d.added.filter((x: any) => x.member), 'add'],
+                ['Changed signatures', d.changed, 'chg'],
+                ['Moved to another class', d.moved, 'mv'],
+                ['Removed', d.removed, 'rm'],
+              ]
+                .filter(([, list]) => (list as any[]).length)
+                .map(([label, list, cls]) => (
+                  <div class="grp">
+                    <span class="gg-block-label">{label as string}</span>
+                    <div class="gg-chips">
+                      {(list as any[]).map(x => {
+                        const href = cls === 'rm' ? null : hrefOf(x);
+                        const text = `${x.pkg} · ${x.name}`;
+                        const title = cls === 'mv' ? `${x.previous} → ${x.from}` : x.kind;
+                        return href ? (
+                          <a class:list={['gg-chip', cls]} href={href} title={title}>
+                            {text}
+                          </a>
+                        ) : (
+                          <span class:list={['gg-chip', cls]} title={title}>
+                            {text}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+            </details>
+          )}
+          {r.sections.map((s: any) => (
+            <div class="sec" data-sec>
+              <h3>{s.title}</h3>
+              <ul>
+                {s.items.map((i: any) => (
+                  <li data-pkgs={i.packages.join(' ')} set:html={i.html.replace(/^<p>|<\/p>\s*$/g, '')} />
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+      );
+    })
+  }
+</StarlightPage>
+
+<script>
+  const bar = document.querySelector<HTMLElement>('[data-pkgfilter]')!;
+  const chips = [...bar.querySelectorAll<HTMLButtonElement>('[data-pkg]')];
+  for (const chip of chips) {
+    chip.addEventListener('click', () => {
+      const pkg = chip.dataset.pkg!;
+      for (const c of chips) c.classList.toggle('on', c === chip);
+      for (const li of document.querySelectorAll<HTMLElement>('li[data-pkgs]')) {
+        li.hidden = !!pkg && !li.dataset.pkgs!.split(' ').includes(pkg);
+      }
+      for (const sec of document.querySelectorAll<HTMLElement>('[data-sec]')) {
+        sec.hidden = !sec.querySelector('li:not([hidden])');
+      }
+    });
+  }
+</script>
+
+<style>
+  .date {
+    font-family: var(--sl-font);
+    font-size: 0.9rem;
+    font-weight: 400;
+    color: var(--gg-faint);
+    margin-left: 0.6rem;
+  }
+  .gg-release {
+    border-top: 1px solid var(--gg-line);
+    margin-top: 2rem;
+  }
+  .gg-release h3 {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--gg-faint);
+    font-family: var(--sl-font);
+    margin-top: 1.25rem;
+  }
+  .gg-release ul {
+    margin-top: 0.5rem;
+  }
+  .gg-rel-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.5rem 0 0.75rem;
+  }
+  .gg-apidiff {
+    border: 1px solid var(--gg-line);
+    border-radius: var(--gg-radius);
+    background: var(--gg-surface);
+    padding: 0.6rem 0.9rem;
+    margin: 0.75rem 0 1rem;
+  }
+  .gg-apidiff summary {
+    cursor: pointer;
+    font-size: var(--sl-text-sm);
+    color: var(--gg-muted);
+  }
+  .gg-apidiff b {
+    color: var(--gg-fg);
+    font-variant-numeric: tabular-nums;
+  }
+  .gg-apidiff b.add {
+    color: var(--gg-ok);
+  }
+  .gg-apidiff .grp {
+    margin-top: 0.7rem;
+  }
+  .gg-chip.add::before {
+    content: '+ ';
+    color: var(--gg-ok);
+  }
+  .gg-chip.rm {
+    text-decoration: line-through;
+    color: var(--gg-faint);
+  }
+  .gg-chip.mv::before {
+    content: '↗ ';
+    color: var(--gg-faint);
+  }
+  .gg-pkgfilter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    align-items: center;
+    margin: 1rem 0;
+  }
+  .gg-pkgfilter .lbl {
+    font-size: 0.78rem;
+    color: var(--gg-faint);
+    margin-right: 0.3rem;
+  }
+  .gg-pkgfilter .gg-tagchip {
+    font-family: var(--sl-font-mono);
+  }
+</style>

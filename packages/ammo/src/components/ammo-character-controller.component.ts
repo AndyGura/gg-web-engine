@@ -776,6 +776,11 @@ export class AmmoCharacterControllerComponent
     );
   }
 
+  /**
+   * Removes the ghost object from the Bullet world and adds it again with its current collision
+   * group masks, which Bullet only reads when adding it. The collision group setters call it while
+   * the character is in a world.
+   */
   refreshCG(): void {
     this.world.dynamicAmmoWorld?.removeCollisionObject(this.nativeBody);
     this.world.dynamicAmmoWorld?.addCollisionObject(this.nativeBody, this._ownCGsMask, this._interactWithCGsMask);

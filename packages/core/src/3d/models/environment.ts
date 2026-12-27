@@ -39,11 +39,17 @@ export type Environment3dOpts<Tex> = {
  * towards `+Z`; the top edge of `pz` is towards `+Y` and the top edge of `nz` towards `-Y`.
  */
 export type CubeTextureFaces = {
+  /** URL of the image seen looking towards `+X`. */
   px: string;
+  /** URL of the image seen looking towards `-X`. */
   nx: string;
+  /** URL of the image seen looking towards `+Y`. */
   py: string;
+  /** URL of the image seen looking towards `-Y`. */
   ny: string;
+  /** URL of the image overhead, seen looking up (`+Z`): the sky. */
   pz: string;
+  /** URL of the image below, seen looking down (`-Z`): the ground. */
   nz: string;
 };
 

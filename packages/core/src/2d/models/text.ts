@@ -8,7 +8,9 @@ export type Text2dStyle = {
   fontFamily?: string;
   /** Font size in pixels. */
   fontSize?: number;
+  /** Font weight, as in CSS. */
   fontWeight?: 'normal' | 'bold';
+  /** Font style, as in CSS. */
   fontStyle?: 'normal' | 'italic';
   /** Fill color of the glyphs, e.g. `0xffffff`. */
   color?: number;

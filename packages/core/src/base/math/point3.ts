@@ -2,6 +2,12 @@ import { Point3, Point4, Spherical } from '../models/points';
 import { Qtrn } from './quaternion';
 import { lerpAngle } from './numbers';
 
+/**
+ * Static helpers for 3D vectors and points (`Point3`, plain `{ x, y, z }` data). The engine's 3D
+ * worlds are Z-up: `Pnt3.Z` is up, `{x, y}` the ground plane. Functions never mutate their
+ * arguments and return new objects, with one exception: `norm` returns a zero-length vector itself.
+ * Angles are in radians; rotations are unit quaternions (`Point4`, see `Qtrn`).
+ */
 export class Pnt3 {
   /** empty vector */
   static get O(): Point3 {

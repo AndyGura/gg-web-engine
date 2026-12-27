@@ -1,6 +1,10 @@
 import { Point3 } from '../models/points';
 import { Pnt3 } from './point3';
 
+/**
+ * Static helpers producing 4x4 matrices as flat, column-major number arrays - the layout
+ * `Qtrn.fromMatrix4` reads.
+ */
 export class Mtrx4 {
   /** creates a rotation matrix for object, so it will look at some point in space */
   static lookAt(eye: Point3, target: Point3, up: Point3): number[] {

@@ -43,8 +43,18 @@ type OwnedWorld = {
 
 /** What `ScreenManager` drives a screen through. Not for app code. */
 export type ScreenInternals = {
+  /**
+   * Hands the screen its manager and layer when it is pushed, and binds the gamepad keys requested
+   * before that.
+   */
   attach(manager: ScreenManager, layer: HTMLElement): void;
+  /** Sets the screen's `state`; its `keyboard` runs only while the state is `'active'`. */
   setState(state: ScreenState): void;
+  /**
+   * Covers or uncovers the screen: covering switches its worlds' input off and, with `pauseWorlds`,
+   * pauses them (unless `localPauseAllowed` is `false`); uncovering puts back only what covering
+   * changed.
+   */
   setCovered(covered: boolean, pauseWorlds: boolean): void;
   /**
    * After `exit()`: the screen has left the stack, but its layer stays on the page until what
@@ -131,6 +141,7 @@ export abstract class Screen {
     return this._manager;
   }
 
+  /** Where the screen is in its life; see {@link ScreenState}. `'pending'` until it is entered. */
   public get state(): ScreenState {
     return this._state;
   }

@@ -49,6 +49,14 @@ export class AudioSource3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorl
     this._rotation = value;
   }
 
+  /**
+   * Wraps `source` in an entity, static or attached (see the class description).
+   * @param source - The audio source component this entity owns; it is added as the entity's
+   * component, so it joins and leaves the audio scene with the entity and is disposed with it.
+   * @param attachTo - Something to follow: its position and rotation are copied onto the source
+   * now and on every tick of this entity. Omitted or `null`, the entity starts from the source's
+   * own pose and never moves it by itself.
+   */
   constructor(
     public readonly source: TypeDoc['aTypeDoc']['source'],
     private readonly attachTo?: IPositionable3d | null,
@@ -75,14 +83,20 @@ export class AudioSource3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWorl
     this._rotation = delta.toGlobalRotation(this._rotation);
   }
 
+  /**
+   * Starts playing the source, from where `pause()` left off, or from the start. Does nothing while
+   * already playing.
+   */
   public play(): void {
     this.source.play();
   }
 
+  /** Pauses the source, keeping the playback position for the next `play()`. */
   public pause(): void {
     this.source.pause();
   }
 
+  /** Stops the source and rewinds it to the start of its clip. */
   public stop(): void {
     this.source.stop();
   }
