@@ -1059,7 +1059,7 @@ export class NetworkController<D = any, R = any> extends IEntity<D, R> {
       }
     };
     scan(world.children);
-    this.tick$.subscribe(([, delta]) => this.networkIn(delta));
+    this.onTick((_, delta) => this.networkIn(delta));
     this.registerConsoleCommands(world);
   }
 

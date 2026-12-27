@@ -217,8 +217,10 @@ shared world for the other peers (the local player's input is still switched off
   builds a new entity under a hidden record's name, `tryRegister` gives the new entity the old
   record's owner, epoch, possessor and snapshot and hides it at once.
 - **Hiding removes an entity from the world and adds it again later.** An entity class must survive
-  that: a subscription made in `onSpawned` has to end at removal (`takeUntil(this._onRemoved$)`), or
-  every re-add stacks another per-tick update.
+  that: a subscription made in `onSpawned` has to end at removal (core's `whileSpawned(source)`, or
+  `onTick(handler)` for `tick$`), or every re-add stacks another per-tick update. The same holds for
+  `NetworkController` itself, which an app may remove and add again (multiplayer off and on): its
+  `onSpawned` subscriptions go into `subscriptions`, ended by `onRemoved`, or through `onTick`.
 - **With interest management, runtime spawns follow the stream ring, not the link.** They are sent
   when a peer enters the stream targets (`syncStreamTargets`, from `flushState`), a new spawn goes
   to the stream targets only, and a join dump for a peer out of view leaves them out - otherwise a

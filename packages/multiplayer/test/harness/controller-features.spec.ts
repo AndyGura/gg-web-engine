@@ -564,6 +564,26 @@ describe('NetworkController features', () => {
     expect(world.commandGuard).toBeNull();
   });
 
+  it('runs its network step once per tick after being removed and added again', async () => {
+    h = new Harness(adapter);
+    const a = await h.addPeer('a');
+    const b = await h.addPeer('b');
+    const box = adapter.addBox(a.world, adapter.at(0, 1));
+    await h.run(5);
+    for (let i = 0; i < 2; i++) {
+      b.world.removeEntity(b.net);
+      b.world.addEntity(b.net);
+    }
+    const rejoin = b.net.connect();
+    await h.run(10);
+    await rejoin;
+    expect(b.net.sessionState).toBe('joined');
+    const networkIn = jest.spyOn(b.net as any, 'networkIn');
+    await h.run(10);
+    expect(networkIn).toHaveBeenCalledTimes(10);
+    expect(b.net.ownerOf(findByName(h, 'b', box.name))).toBe('a');
+  });
+
   it('prefixes default names with one peer id, and only while that controller is in a world', async () => {
     h = new Harness(adapter);
     const make = async (id: string) => {

@@ -62,6 +62,9 @@ where one exists.
   takes a voice, forever for a loop, and a source disposed while virtual is no longer heard when
   played. `fadeTo` on a disposed source resolves `false` at once. A 2D scene pans and attenuates
   `AudioSourcePool` voices while they play.
+- multiplayer: a `NetworkController` removed from its world and added again runs its network step
+  once per tick; it ran once more per tick for every re-add, correcting replicas and counting
+  arbitration ticks that many times over.
 
 ## [0.0.93] - 2026-12-18
 
