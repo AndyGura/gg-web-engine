@@ -81,9 +81,9 @@ export class WebAudioSource2dComponent
 
   /**
    * Recomputes pan/distance-gain against `listenerPosition` - called once per
-   * `IAudioSceneComponent.update` tick by `WebAudioScene2dComponent`, for every living spatial 2D
-   * source. Not meant to be called by app code. Ramped, except the first write and every write
-   * while nothing of the scene is heard (`spatialWrite`), and `write` when given.
+   * `IAudioSceneComponent.update` tick by `WebAudioScene2dComponent`, for every 2D source added to a
+   * world or playing. Not meant to be called by app code. Ramped, except the first write and every
+   * write while nothing of the scene is heard (`spatialWrite`), and `write` when given.
    */
   public applySpatialUpdate(listenerPosition: Point2, write?: typeof rampParam): void {
     if (!this.spatial || !this.isOutputConnected) {

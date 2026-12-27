@@ -56,7 +56,9 @@ export enum TickOrder {
  * **Ticks.** On every world tick, each spawned, {@link IEntity.active} entity gets
  * `[elapsed, delta]` (milliseconds) on `tick$`, in ascending {@link IEntity.tickOrder}; entities
  * with the same order tick in the order they were added. The physics step runs between the
- * entities below `TickOrder.PHYSICS_SIMULATION` and the rest - see {@link TickOrder}.
+ * entities below `TickOrder.PHYSICS_SIMULATION` and the rest - see {@link TickOrder}. An entity
+ * removed during a tick (by itself, another entity or a collision callback) gets no further tick in
+ * it, and one added during a tick starts ticking on the next; every other entity still ticks once.
  *
  * **Children.** {@link IEntity.addChildren} makes entities children of this one: they are spawned
  * and removed with it, disposed with it, and inactive whenever it is. Each child is still an entity
@@ -252,8 +254,7 @@ export abstract class IEntity<D = any, R = any, TypeDoc extends GgWorldTypeDocRe
   /**
    * Detaches `entities` from this entity; they become top-level (`parent` is `null`). When this
    * entity is spawned, they are also removed from its world.
-   * @param dispose - Also dispose the removed entities. Only applied while this entity is spawned:
-   * otherwise they are detached but not disposed.
+   * @param dispose - Also dispose the removed entities.
    */
   public removeChildren(entities: IEntity[], dispose: boolean = false) {
     this._children = this._children.filter(c => !entities.includes(c));
@@ -261,6 +262,8 @@ export abstract class IEntity<D = any, R = any, TypeDoc extends GgWorldTypeDocRe
       item.parent = null;
       if (this._world) {
         this._world.removeEntity(item, dispose);
+      } else if (dispose) {
+        item.dispose();
       }
     }
   }
@@ -339,9 +342,8 @@ export abstract class IEntity<D = any, R = any, TypeDoc extends GgWorldTypeDocRe
   /**
    * Takes `components` away from this entity, setting their `entity` to `null`. A component that is
    * attached to the world gets `removeFromWorld(world, dispose)`.
-   * @param dispose - Passed on to `removeFromWorld`, which then also frees the component's native
-   * resources. Only applied to components attached to a world: a component of an entity that is
-   * not spawned is detached but not disposed.
+   * @param dispose - Also dispose the removed components. An attached one is disposed by passing
+   * `dispose` on to `removeFromWorld`, any other one by its own `dispose()`.
    */
   public removeComponents(components: IWorldComponent<D, R, TypeDoc>[], dispose: boolean = false) {
     this._components = this._components.filter(c => !components.includes(c));
@@ -349,6 +351,8 @@ export abstract class IEntity<D = any, R = any, TypeDoc extends GgWorldTypeDocRe
       item.entity = null;
       if (this._world && this._attachedComponents.delete(item)) {
         item.removeFromWorld(this._world, dispose);
+      } else if (dispose) {
+        item.dispose();
       }
     }
   }

@@ -381,8 +381,8 @@ Status
   (pixi.js now loads under jest through a babel transform). They check that the same calls
   succeed, the same events fire, and units and axes match (meters in both; Z-up in 3D, screen Y
   down in 2D), never identical trajectories. Shapes a backend can't build are declared per adapter and
-  must throw: `PLANE` on rapier3d, `CONVEX_HULL` on three. The first run found and fixed a 400 px/s
-  speed cap and wrong masses in rapier2d, and broken `getBoundings`/`popChild`/`scale` in pixi.
+  must throw. The first run found and fixed a 400 px/s speed cap and wrong masses in rapier2d, and
+  broken `getBoundings`/`popChild`/`scale` in pixi.
 - ✅ Shared debug overlay already exists and is pluggable per renderer: the dev console's
   `debug_view` command and `renderer.physicsDebugViewActive` toggle physics wireframes/bounds
   (see `packages/core/src/base/gg-world.ts`). Undocumented outside the code.

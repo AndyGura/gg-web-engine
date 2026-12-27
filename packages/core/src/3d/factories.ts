@@ -65,8 +65,8 @@ export abstract class IDisplayObject3dComponentFactory<VTypeDoc extends VisualTy
    * Creates a mesh of the given shape. The built-in solids are centered on the local origin and
    * oriented for the Z-up world: the axis of a `CAPSULE`, `CYLINDER` and `CONE` is local `Z` (a
    * cone's tip towards `+Z`), and a `PLANE` lies in the XY plane facing `+Z` (`10000` × `10000` m
-   * when `dimensions` is left out). A `MESH` uses its vertices as given, and a `COMPOUND` gives
-   * every child the same `material`. `packages/three` has no `CONVEX_HULL` mesh and throws for it.
+   * when `dimensions` is left out). A `MESH` and a `CONVEX_HULL` use their vertices as given, and a
+   * `COMPOUND` gives every child the same `material`.
    * @param descriptor - Shape and size; the optional `segments`-style fields set how finely curved
    * surfaces are tessellated
    * @param material - Look of the mesh; `{}` when left out

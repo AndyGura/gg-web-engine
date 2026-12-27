@@ -5,8 +5,9 @@ import { WebAudioSource2dComponentFactory } from '../web-audio-factory';
 
 /**
  * 2D `IAudioSceneComponent`: since `StereoPannerNode` has no native distance model, `update()`
- * recomputes pan/gain for every living spatial source against the current `activeListener`
- * position each tick, on top of the base class's shared context/bus/clip-cache machinery.
+ * recomputes pan/gain against the current `activeListener` position each tick for every spatial
+ * source added to a world, and every one playing without a world (an `AudioSourcePool` voice), on
+ * top of the base class's shared context/bus/clip-cache machinery.
  */
 export class WebAudioScene2dComponent
   extends WebAudioSceneComponentBase<Point2, number>
@@ -34,8 +35,14 @@ export class WebAudioScene2dComponent
     this.endUpdateHold();
     const listener = this.activeListener;
     if (listener) {
-      for (const source of this.livingSources) {
+      const living = this.livingSources;
+      for (const source of living) {
         (source as WebAudioSource2dComponent).applySpatialUpdate(listener.position);
+      }
+      for (const source of this.playingSources) {
+        if (!living.has(source)) {
+          (source as WebAudioSource2dComponent).applySpatialUpdate(listener.position);
+        }
       }
     }
     this.updateVoices();

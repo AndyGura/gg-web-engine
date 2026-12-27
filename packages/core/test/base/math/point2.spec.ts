@@ -21,6 +21,24 @@ describe(`Pnt2`, () => {
     });
   });
 
+  describe('norm', () => {
+    it('returns a unit vector in the direction of a non-zero vector', () => {
+      const point: Point2 = { x: 3, y: -4 };
+      const result = Pnt2.norm(point);
+      expect(result).toMatchObject({ x: expect.toBeAround(0.6), y: expect.toBeAround(-0.8) });
+      expect(Pnt2.len(result)).toBeAround(1);
+      expect(point).toEqual({ x: 3, y: -4 });
+    });
+
+    it('returns a new zero vector for a zero vector', () => {
+      const point: Point2 = { x: 0, y: 0 };
+      const result = Pnt2.norm(point);
+      expect(result).toEqual({ x: 0, y: 0 });
+      expect(result).not.toBe(point);
+      expect(point).toEqual({ x: 0, y: 0 });
+    });
+  });
+
   describe('angle', () => {
     it('returns 0 instead of NaN when either vector has zero length', () => {
       expect(Pnt2.angle(Pnt2.O, { x: 1, y: 2 })).toBe(0);

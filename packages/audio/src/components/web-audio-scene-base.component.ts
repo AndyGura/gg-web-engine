@@ -907,10 +907,17 @@ export abstract class WebAudioSceneComponentBase<D, R> {
     return this.sources;
   }
 
+  /** Every playing source of the scene, added to a world or not (an `AudioSourcePool` voice, a
+   * `MusicPlayer` track) - the set the voice budget ranks. */
+  protected get playingSources(): ReadonlySet<WebAudioSourceComponentBase<D, R>> {
+    return this.voices;
+  }
+
   /**
    * Per-tick update, called by `GgWorld` after every entity's own tick, never by app code: ends a
-   * `holdUntilUpdate` hold, syncs the native listener (3D) or recomputes every living source's pan
-   * and distance gain (2D), runs the voice bookkeeping and disconnects reverbs that have faded out.
+   * `holdUntilUpdate` hold, syncs the native listener (3D) or recomputes pan and distance gain of
+   * every source added to a world or playing (2D), runs the voice bookkeeping and disconnects
+   * reverbs that have faded out.
    */
   public abstract update(elapsed: number, delta: number): void;
 

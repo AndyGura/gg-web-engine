@@ -1,4 +1,4 @@
-import { Pnt3 } from '@gg-web-engine/core';
+import { BitMask, Pnt3 } from '@gg-web-engine/core';
 import { Rapier3dFactory, Rapier3dWorldComponent } from '../../src';
 
 describe(`Rapier3dTriggerComponent`, () => {
@@ -335,6 +335,103 @@ describe(`Rapier3dTriggerComponent`, () => {
         expect(activated(trigger)).toBe(false);
       },
     );
+  });
+
+  describe('collision groups', () => {
+    const box = { shape: 'BOX' as const, dimensions: { x: 4, y: 4, z: 4 } };
+    // a ball resting inside the trigger, in the given groups (own and interact)
+    const ballInside = (x: number, groups?: number[]) => {
+      const ball = factory.createRigidBody(
+        { shape: { shape: 'SPHERE', radius: 0.5 }, body: { bodyType: 'dynamic', mass: 1 } },
+        { position: { x, y: 0, z: 0 } },
+      );
+      if (groups) {
+        ball.ownCollisionGroups = ball.interactWithCollisionGroups = groups;
+      }
+      ball.addToWorld({ physicsWorld: world } as any);
+      return ball;
+    };
+    const sensed = (trigger: ReturnType<Rapier3dFactory['createTrigger']>) => {
+      const entered: unknown[] = [];
+      trigger.onEntityEntered.subscribe(b => entered.push(b));
+      return entered;
+    };
+
+    it('senses only the groups it was given before it was added', () => {
+      const g = world.registerCollisionGroup();
+      const trigger = factory.createTrigger(box);
+      trigger.ownCollisionGroups = trigger.interactWithCollisionGroups = [g];
+      trigger.addToWorld({ physicsWorld: world } as any);
+      const entered = sensed(trigger);
+      ballInside(-1);
+      const inG = ballInside(1, [g]);
+      advance(50, () => trigger.checkOverlaps());
+      expect(entered).toHaveLength(1);
+      expect(entered[0]).toBe(inG);
+    });
+
+    it('keeps its groups on a clone', () => {
+      const g = world.registerCollisionGroup();
+      const original = factory.createTrigger(box);
+      original.ownCollisionGroups = original.interactWithCollisionGroups = [g];
+      const trigger = original.clone();
+      trigger.addToWorld({ physicsWorld: world } as any);
+      const entered = sensed(trigger);
+      ballInside(-1);
+      const inG = ballInside(1, [g]);
+      advance(50, () => trigger.checkOverlaps());
+      expect(entered).toHaveLength(1);
+      expect(entered[0]).toBe(inG);
+    });
+
+    it('senses only the main group by default', () => {
+      const g = world.registerCollisionGroup();
+      const trigger = factory.createTrigger(box);
+      trigger.addToWorld({ physicsWorld: world } as any);
+      const entered = sensed(trigger);
+      const inMain = ballInside(-1);
+      ballInside(1, [g]);
+      advance(50, () => trigger.checkOverlaps());
+      expect(trigger.ownCollisionGroups).toEqual([world.mainCollisionGroup]);
+      expect(trigger.interactWithCollisionGroups).toEqual([world.mainCollisionGroup]);
+      expect(entered).toHaveLength(1);
+      expect(entered[0]).toBe(inMain);
+    });
+
+    it('gives every native collider the groups it reports', () => {
+      const g = world.registerCollisionGroup();
+      const trigger = factory.createTrigger({
+        shape: 'COMPOUND',
+        children: [
+          { position: { x: -1, y: 0, z: 0 }, shape: { shape: 'BOX', dimensions: { x: 1, y: 1, z: 1 } } },
+          { position: { x: 1, y: 0, z: 0 }, shape: { shape: 'BOX', dimensions: { x: 1, y: 1, z: 1 } } },
+        ],
+      });
+      trigger.ownCollisionGroups = [g];
+      trigger.interactWithCollisionGroups = [world.mainCollisionGroup, g];
+      trigger.addToWorld({ physicsWorld: world } as any);
+      const expected = (BitMask.pack([g], 16) << 16) | BitMask.pack([world.mainCollisionGroup, g], 16);
+      expect(trigger.nativeBody!.numColliders()).toBe(2);
+      for (let i = 0; i < 2; i++) {
+        expect(trigger.nativeBody!.collider(i).collisionGroups()).toBe(expected);
+      }
+    });
+
+    it('reads its options back as a static, massless body in its groups', () => {
+      const g = world.registerCollisionGroup();
+      const trigger = factory.createTrigger(box);
+      trigger.ownCollisionGroups = trigger.interactWithCollisionGroups = [g];
+      expect(trigger.bodyOptions).toEqual({
+        bodyType: 'static',
+        mass: 0,
+        friction: 0,
+        restitution: 0,
+        ccd: false,
+        canSleep: true,
+        ownCollisionGroups: [g],
+        interactWithCollisionGroups: [g],
+      });
+    });
   });
 
   it('warns that a MESH trigger is a surface, and does not fire for a body fully inside it', () => {

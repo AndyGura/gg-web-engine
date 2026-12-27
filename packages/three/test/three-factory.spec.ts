@@ -1,5 +1,26 @@
-import { CanvasTexture, Material, Mesh, NearestFilter, RepeatWrapping } from 'three';
+import {
+  BufferAttribute,
+  CanvasTexture,
+  Material,
+  Mesh,
+  MeshBasicMaterial,
+  NearestFilter,
+  RepeatWrapping,
+  Vector3,
+} from 'three';
 import { ThreeFactory } from '../src/three-factory';
+
+const tetrahedron = [
+  { x: 0, y: 0, z: 0 },
+  { x: 1, y: 0, z: 0 },
+  { x: 0, y: 1, z: 0 },
+  { x: 0, y: 0, z: 1 },
+];
+
+const normalsOf = (mesh: Mesh): Vector3[] => {
+  const normal = mesh.geometry.getAttribute('normal') as BufferAttribute;
+  return Array.from({ length: normal.count }, (_, i) => new Vector3().fromBufferAttribute(normal, i));
+};
 
 describe('ThreeFactory', () => {
   const factory = new ThreeFactory();
@@ -16,6 +37,20 @@ describe('ThreeFactory', () => {
     const material = (box.nativeMesh as Mesh).material as Material;
     expect(material.opacity).toBe(1);
     expect(material.transparent).toBe(false);
+  });
+
+  it.each(['unlit', 'standart', 'phong', 'wireframe'] as const)('gives a %s material color 0 as black', shading => {
+    const box = factory.createBox({ x: 1, y: 1, z: 1 }, { color: 0x000000, shading });
+    const material = (box.nativeMesh as Mesh).material as MeshBasicMaterial;
+    expect(material.color.getHex()).toBe(0x000000);
+  });
+
+  it('tints a diffuse texture with color 0', () => {
+    const diffuse = factory.createTextureFromCanvas(document.createElement('canvas'));
+    const box = factory.createBox({ x: 1, y: 1, z: 1 }, { color: 0x000000, diffuse });
+    const material = (box.nativeMesh as Mesh).material as MeshBasicMaterial;
+    expect(material.map).toBe(diffuse);
+    expect(material.color.getHex()).toBe(0x000000);
   });
 
   it('applies castShadow/receiveShadow to every part of a compound primitive', () => {
@@ -43,5 +78,54 @@ describe('ThreeFactory', () => {
     expect(texture.repeat.x).toBe(5);
     expect(texture.repeat.y).toBe(3);
     expect(texture.magFilter).toBe(NearestFilter);
+  });
+
+  it('gives a MESH primitive unit normals, smoothed across shared vertices', () => {
+    const mesh = factory.createPrimitive(
+      {
+        shape: 'MESH',
+        vertices: [
+          { x: 0, y: 0, z: 0 },
+          { x: 1, y: 0, z: 0 },
+          { x: 1, y: 1, z: 0 },
+          { x: 0, y: 1, z: 0 },
+        ],
+        faces: [
+          [0, 1, 2],
+          [0, 2, 3],
+        ],
+      },
+      { shading: 'standart' },
+    ).nativeMesh as Mesh;
+    const normals = normalsOf(mesh);
+    expect(normals).toHaveLength(4);
+    for (const n of normals) {
+      expect(n.toArray()).toEqual([expect.closeTo(0), expect.closeTo(0), expect.closeTo(1)]);
+    }
+  });
+
+  it('builds a CONVEX_HULL primitive with flat outward normals', () => {
+    const hull = factory.createPrimitive({ shape: 'CONVEX_HULL', vertices: tetrahedron }).nativeMesh as Mesh;
+    const position = hull.geometry.getAttribute('position') as BufferAttribute;
+    expect(position.count).toBe(12);
+    const center = new Vector3(0.25, 0.25, 0.25);
+    normalsOf(hull).forEach((n, i) => {
+      expect(n.length()).toBeCloseTo(1);
+      expect(new Vector3().fromBufferAttribute(position, i).sub(center).dot(n)).toBeGreaterThan(0);
+    });
+  });
+
+  it.each([
+    ['fewer than 4 vertices', tetrahedron.slice(0, 3)],
+    ['vertices on one line', [0, 1, 2, 3].map(x => ({ x, y: 0, z: 0 }))],
+  ])('builds an empty CONVEX_HULL for %s', (_, vertices) => {
+    // the warning goes through warnOnce, so only the first case would see it
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const hull = factory.createPrimitive({ shape: 'CONVEX_HULL', vertices }).nativeMesh as Mesh;
+      expect(hull.geometry.getAttribute('position').count).toBe(0);
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

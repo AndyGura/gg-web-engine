@@ -1,11 +1,12 @@
 import { IRenderer2dComponent, Point2, RendererOptions } from '@gg-web-engine/core';
-import { Application, ApplicationOptions, Sprite, Texture } from 'pixi.js';
+import { Application, ApplicationOptions, Container, Sprite, Texture } from 'pixi.js';
 import type { WebGLRenderer } from 'pixi.js';
 import { PixiSceneComponent } from './pixi-scene.component';
 import { PixiCameraComponent } from './pixi-camera.component';
 import { PixiGgWorld, PixiVisualTypeDocRepo2D } from '../types';
 import { AsyncSubject, Observable, take } from 'rxjs';
 import { PixiPhysicsDebugView } from './pixi-physics-debug-view';
+import { invalidateViewsChangedSince } from '../utils/shared-world-container';
 
 /**
  * Wraps a pixi.js `Application` as an `IRenderer2dComponent`: draws a `PixiSceneComponent` through
@@ -14,6 +15,10 @@ import { PixiPhysicsDebugView } from './pixi-physics-debug-view';
  * camera's rotation and places it at the screen point the camera's `origin` names; it also positions
  * the scene's parallax layers for this camera and applies the scene's background. pixi's own ticker
  * is stopped: the engine calls `render()` on world ticks.
+ *
+ * Several renderers can draw one scene (a split screen), each through its own camera onto its own
+ * canvas: a pixi container has one parent, so each renderer puts the scene's world container on its
+ * own stage right before drawing.
  *
  * pixi initializes asynchronously: see `initialized`/`initialized$`. `render`, `resizeRenderer` and
  * `setResolution` called before that are applied once it is done, and never after a failed init.
@@ -74,6 +79,11 @@ export class PixiRendererComponent extends IRenderer2dComponent<PixiVisualTypeDo
   private appliedClearColor: number | null = null;
   /** The clear color and alpha the renderer was created with, captured when first overridden. */
   private initialClear: { color: number; alpha: number } | null = null;
+  /**
+   * The view change count of each display object of the world container when this renderer last
+   * took the container from another renderer (see `invalidateViewsChangedSince`).
+   */
+  private readonly drawnViewTicks: WeakMap<Container, number> = new WeakMap();
   private _physicsDebugViewActive: boolean = false;
   public get physicsDebugViewActive(): boolean {
     return this._physicsDebugViewActive;
@@ -87,9 +97,13 @@ export class PixiRendererComponent extends IRenderer2dComponent<PixiVisualTypeDo
     if (this.world) {
       if (value) {
         this.debugView = new PixiPhysicsDebugView(this.world);
-        this.application.stage.addChildAt(
+        const stage = this.application.stage;
+        const worldContainer = this.scene.nativeContainer!;
+        // right above the world container; when another renderer of the scene drew last, where the
+        // world container goes back to before the next draw
+        stage.addChildAt(
           this.debugView.debugContainer,
-          this.application.stage.getChildIndex(this.scene.nativeContainer!) + 1,
+          worldContainer.parent === stage ? stage.getChildIndex(worldContainer) + 1 : this.worldContainerIndex,
         );
       } else {
         this.debugView!.dispose();
@@ -187,13 +201,13 @@ export class PixiRendererComponent extends IRenderer2dComponent<PixiVisualTypeDo
   /**
    * Joins the scene's `renderers` (so `PixiFactory.prepare` uploads through it), puts the scene's
    * world container on this application's stage, and starts the physics debug view if it is
-   * active. A pixi container has one parent, so of several renderers added for one scene, the
-   * stage of the last one holds the world container.
+   * active. With several renderers on one scene, each takes the world container back onto its own
+   * stage before it draws.
    */
   addToWorld(world: PixiGgWorld): void {
     this.world = world;
     this.scene.renderers.add(this);
-    this.application.stage.addChild(this.scene.requireNativeContainer('adding a renderer to the world'));
+    this.takeWorldContainer(this.scene.requireNativeContainer('adding a renderer to the world'));
     if (this.physicsDebugViewActive) {
       this.debugView = new PixiPhysicsDebugView(world);
       this.application.stage.addChild(this.debugView.debugContainer);
@@ -205,7 +219,7 @@ export class PixiRendererComponent extends IRenderer2dComponent<PixiVisualTypeDo
       this.debugView!.dispose();
       this.debugView = null;
     }
-    this.application.stage.removeChild(this.scene.nativeContainer!);
+    this.releaseWorldContainer();
     this.scene.renderers.delete(this);
     this.world = null;
     if (dispose) {
@@ -242,6 +256,9 @@ export class PixiRendererComponent extends IRenderer2dComponent<PixiVisualTypeDo
       for (const layer of this.scene.parallaxLayers) {
         layer.updateView(this.camera.position, { x: halfExtent, y: halfExtent });
       }
+      if (this.scene.nativeContainer) {
+        this.takeWorldContainer(this.scene.nativeContainer);
+      }
 
       const containers = [this.scene.nativeContainer, this.debugView?.debugContainer].filter(x => !!x);
       for (const container of containers) {
@@ -258,6 +275,34 @@ export class PixiRendererComponent extends IRenderer2dComponent<PixiVisualTypeDo
       this.application.render();
     } else {
       this.afterInit(() => this.render());
+    }
+  }
+
+  /** Where the world container goes on the stage: above the background sprite, below the rest. */
+  private get worldContainerIndex(): number {
+    return this.backgroundSprite ? 1 : 0;
+  }
+
+  /**
+   * Puts the scene's world container on this application's stage, under the physics debug view,
+   * unless it is there already. Taken from another renderer of the scene (or after this renderer was
+   * away from it), the objects that changed since this renderer last drew them get pixi's change
+   * flags raised again, see `invalidateViewsChangedSince`. With one renderer that happens once.
+   */
+  private takeWorldContainer(container: Container): void {
+    const stage = this.application.stage;
+    if (container.parent === stage) {
+      return;
+    }
+    invalidateViewsChangedSince(container, this.drawnViewTicks);
+    stage.addChildAt(container, this.worldContainerIndex);
+  }
+
+  /** Takes the scene's world container off this application's stage, when it is there. */
+  private releaseWorldContainer(): void {
+    const container = this.scene.nativeContainer;
+    if (container && container.parent === this.application.stage) {
+      this.application.stage.removeChild(container);
     }
   }
 
@@ -326,6 +371,8 @@ export class PixiRendererComponent extends IRenderer2dComponent<PixiVisualTypeDo
     }
     this.disposed = true;
     this.scene.renderers.delete(this);
+    // destroying the application destroys its stage's children; the world container is the scene's
+    this.releaseWorldContainer();
     this.backgroundSprite?.destroy({ texture: false });
     this.backgroundSprite = null;
     // nothing waiting for init (a deferred render or resize) runs any more; no-op after a failed init

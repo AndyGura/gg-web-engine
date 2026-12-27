@@ -11,7 +11,7 @@ jest.mock('pixi.js', () => {
   class Application {
     initialized = false;
     destroyed = false;
-    stage = { addChild: jest.fn(), removeChild: jest.fn() };
+    stage = { addChild: jest.fn(), addChildAt: jest.fn(), removeChild: jest.fn() };
     ticker = { stop: jest.fn(), destroy: jest.fn() };
     options: any = null;
     // pixi's renderer.resize keeps the resolution when none is given
@@ -245,7 +245,7 @@ describe('PixiRendererComponent', () => {
   describe('lost WebGL context', () => {
     const drawnScene = (): any => ({
       renderers: new Set(),
-      nativeContainer: { pivot: {}, scale: {}, position: {} },
+      nativeContainer: { pivot: {}, scale: {}, position: {}, children: [] },
       parallaxLayers: [],
       environment: {},
     });

@@ -25,6 +25,28 @@ describe(`Pnt3`, () => {
     });
   });
 
+  describe('norm', () => {
+    it('returns a unit vector in the direction of a non-zero vector', () => {
+      const point: Point3 = { x: 2, y: -3, z: 6 };
+      const result = Pnt3.norm(point);
+      expect(result).toMatchObject({
+        x: expect.toBeAround(2 / 7),
+        y: expect.toBeAround(-3 / 7),
+        z: expect.toBeAround(6 / 7),
+      });
+      expect(Pnt3.len(result)).toBeAround(1);
+      expect(point).toEqual({ x: 2, y: -3, z: 6 });
+    });
+
+    it('returns a new zero vector for a zero vector', () => {
+      const point: Point3 = { x: 0, y: 0, z: 0 };
+      const result = Pnt3.norm(point);
+      expect(result).toEqual({ x: 0, y: 0, z: 0 });
+      expect(result).not.toBe(point);
+      expect(point).toEqual({ x: 0, y: 0, z: 0 });
+    });
+  });
+
   describe('toSpherical', () => {
     it('returns correct spherical coordinates for a point on the x-axis', () => {
       const point: Point3 = { x: 1, y: 0, z: 0 };

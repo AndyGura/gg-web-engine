@@ -493,6 +493,20 @@ subscription made in the constructor lives as long as the entity and needs neith
 inside `IEntity.onSpawned` rolls back without emitting it - nothing subscribed by then, since a
 subclass subscribes after `super.onSpawned` returned.
 
+### A helper handing out an entity's stream owns the entity by reference count
+
+`createInlineTickController` (`base/entities/controllers/inline-controller.ts`) returns a
+`new Observable` that adds its entity on the first subscription, shares it with every later
+subscriber, and removes and disposes it when the last one unsubscribes; the next subscription adds
+a new entity. If something else disposes the entity (the world's `dispose()`), every subscriber is
+completed, and the next subscription adds a new one.
+
+Write any new helper of this kind the same way. Adding the entity in the function body and
+removing it in a per-subscriber `finalize` fails at both ends: the entity sits in the world while
+nobody subscribes, and the first unsubscription takes it from everyone. An error thrown inside the
+subscribe function (`addEntity`'s name collision) reaches the subscriber's `error` callback, not
+the caller of `subscribe()`. Spec: `test/base/entities/controllers/inline-controller.spec.ts`.
+
 ### Per-world singletons: `GgWorld.getOrAddEntity`
 
 `getOrAddEntity(name, factory, type?)` keys a one-per-world entity on its world-unique name: it
@@ -520,6 +534,16 @@ component that frees several handles in sequence, the throw on the first already
 leaks every handle after it. This entity-level guard is the backstop for every such component, not
 a replacement for guarding a multi-handle `dispose()` itself (still worth doing independently - see
 `gg-engine-physics-adapter-ammo`'s note on `AmmoRaycastVehicleComponent` for why both layers matter).
+
+`removeChildren(entities, true)` and `removeComponents(components, true)` dispose what they remove
+whether or not the entity is spawned: the caller usually drops its last reference right after, and
+some adapters allocate native objects at creation, before any `addToWorld`. A spawned parent's
+child goes through `world.removeEntity(child, true)`, any other one through `child.dispose()`. An
+attached component is disposed only by `removeFromWorld(world, true)` (the `IWorldComponent`
+contract makes that call free it), and any other one (no world, or not in `_attachedComponents`)
+only by its own `dispose()`. Never call both on the same component: a component's `dispose()` has
+no guard like `IEntity.dispose()`'s. Covered by `test/base/entities/i-entity.spec.ts`,
+`removeChildren/removeComponents with dispose`.
 
 ## Entity naming: declare `entityTypeName` on every new entity class
 
@@ -758,6 +782,15 @@ for anything that needs to act on both sides of `simulate()` — see `PlayerChar
 version of the same split, and `ObjectGrabController` driving `Grabbable3dEntity` for the
 velocity-setting version.
 
+The tick handler walks a snapshot. `tickListeners` is copy-on-write (`addEntity`/`unregisterEntity`
+assign a new sorted array, `dispose` an empty one), the handler keeps the array it started with for
+both loops around the physics step, and `forwardTick` skips a listener whose `world` is no longer
+this world. So an entity removed mid-tick (by itself, by another entity, by a trigger callback
+inside `simulate()`) isn't ticked again, one added mid-tick starts on the next tick, and no other
+entity is skipped or ticked twice. Don't mutate `tickListeners` in place: that shifts every later
+listener under the loop's index, so a removal skips the next entity's tick and an added entity with
+a lower `tickOrder` ticks the current one twice (`test/base/gg-world.spec.ts`, `tick loop`).
+
 A held/driven dynamic body should also be moved via velocity (`linearVelocity`), not by teleporting
 `position` directly, if it needs to keep colliding with the world realistically while driven —
 `Grabbable3dEntity`'s own doc comment explains why (teleporting risks tunnelling through geometry
@@ -825,14 +858,14 @@ one, given how differently each iteration's failure mode showed up in the real, 
 affected scene versus a simplified box-vs-wall reconstruction.
 
 **Two entities at the same `tickOrder` writing to the same body's velocity this tick: last
-subscriber wins, and that order is insertion order, not something to rely on.** `addEntity()` pushes
-onto `tickListeners` and re-sorts by `tickOrder` (`Array.prototype.sort` is spec-stable), so ties
-fire in whatever order the entities were `addEntity()`'d in - the first-added entity's `tick$` fires
-first among same-`tickOrder` peers, every frame. A driver that unconditionally *overwrites* a
-dynamic body's `linearVelocity` each tick (rather than reading-then-combining) silently discards
-whatever an earlier same-tick write already set, with no error or warning - and which write "wins"
-then depends on app-level `addEntity()` ordering that has nothing to do with either driver's own
-code. Found via `Grabbable3dEntity`/`ObjectGrabController`: a currently-held prop is excluded from
+subscriber wins, and that order is insertion order, not something to rely on.** `addEntity()`
+appends to a copy of `tickListeners` and sorts it by `tickOrder` (`Array.prototype.sort` is
+spec-stable), so ties fire in whatever order the entities were `addEntity()`'d in - the first-added
+entity's `tick$` fires first among same-`tickOrder` peers, every frame. A driver that
+unconditionally *overwrites* a dynamic body's `linearVelocity` each tick (rather than
+reading-then-combining) silently discards whatever an earlier same-tick write already set, with no
+error or warning - and which write "wins" then depends on app-level `addEntity()` ordering that has
+nothing to do with either driver's own code. Found via `Grabbable3dEntity`/`ObjectGrabController`: a currently-held prop is excluded from
 its own holder's collision entirely now (see `ICharacterController3dComponent.ignoredBodies`), so the
 holder's own `pushDynamicBody`-style shove no longer applies to it at all - but *other* dynamic bodies
 (not the holder) can still legitimately bump a held prop while `Grabbable3dEntity.updateHold()`'s
@@ -1120,6 +1153,25 @@ down in `dispose()`. Regardless of `pauseWhenHidden`, `GgWorld.visibility$: Obse
 with no global `document` (a non-browser host, or a test harness with no DOM at all), both mechanisms
 are a no-op - `visibility$` simply never emits, and `pauseWhenHidden` never pauses/resumes anything -
 rather than throwing; this is what lets jsdom-less test suites construct and use a `GgWorld` freely.
+
+The visibility handler is live from `init()`, so a tab hidden while a level loads pauses a world
+that hasn't started yet. `PausableClock` therefore treats pausing and starting as independent:
+
+- `pause()` before `start()` makes `start()` start the clock paused (`startedAt = pausedAt`, no
+  tick subscription, `elapsedTime` 0) until `resume()`. `resume()` before `start()` only clears the
+  pause.
+- `start()` on a started clock, running or paused, does nothing. `pause()` on a paused clock does
+  nothing either, except taking over a pause made by `timeScale = 0`, which a non-zero `timeScale`
+  then no longer ends.
+- `step()` throws unless the clock is started and paused.
+- `start()` resets the tick bookkeeping (`oldRelativeTime`, and `lastFiredTickElapsed`, which every
+  tick's delta and the `tickRateLimit` filter read), so a restarted clock counts from 0, not from
+  where its previous run stopped.
+
+The invariant to keep: the clock is subscribed to its parent's ticks exactly when it is started and
+not paused. `isRunning` reads the subscription and `isPaused` reads `pausedAt`, so code that breaks
+the invariant makes a clock tick while it reports itself paused. Specs: `pausable-clock.spec.ts`
+"pause and start order", and `gg-world.spec.ts` "tab visibility".
 
 ## Opt-in fixed physics timestep: `fixedPhysicsStep`/`maxPhysicsStepsPerTick`
 
@@ -2439,9 +2491,11 @@ identity), so a spec checking an ordering needs a tilted rotation under a rotati
 axis; compare by rotating the axes with `Pnt3.rot` one step at a time (see
 `test/3d/loader.spec.ts`'s "loadGgGlb placement") rather than with `Qtrn.mult` itself.
 
-`Pnt3.angle`/`Pnt2.angle` return `0` when either vector has zero length (a caller for which a
-zero-length vector means "no direction at all" checks the length itself - see
-`CharacterController3dEntity.isWalkableGround`). To orient something along a direction, use
+`Pnt3.angle`/`Pnt2.angle` return `0` when either vector has zero length, and `Pnt3.norm`/`Pnt2.norm`
+return a new zero vector (a caller for which a zero-length vector means "no direction at all"
+checks the length itself - see `CharacterController3dEntity.isWalkableGround`). Both `norm`s divide
+through `unitComponent` (`base/math/vector-norm.ts`, internal - not in `base/index.ts`), which holds
+the zero-length rule for both dimensions. To orient something along a direction, use
 `Qtrn.fromTo(from, to)` (shortest arc, no twist around `to`) rather than `Qtrn.lookAt`, whose twist
 comes from an `up` vector and flips when the direction passes near it.
 

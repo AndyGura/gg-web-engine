@@ -1,6 +1,6 @@
 ---
 name: gg-engine-visual-adapter-pixi
-description: Known, already-solved implementation pitfalls specific to packages/pixi (the pixi.js v8 2D rendering adapter) - the hand-rolled cloneContainer/copyContainerState since Container has no clone(), stroked/tinted primitive representation, the background-color-resets-alpha quirk, TilingSprite parallax layers positioned per renderer, AnimatedSprite.update reading only ticker.deltaTime, decoding textures without the page-global Assets cache, prepare() via texture.initSource, Application.destroy() before init() resolves, the replaying initialized$ and its error when pixi's init fails, the camera origin in render(), no drawing while the WebGL context is lost, scale relative to a sized sprite's built size, and the jest setup (a babel-jest transform loads the real ESM-only pixi.js; unit specs still mock it). Use when fixing or extending packages/pixi itself, not when building a new rendering adapter from scratch (see gg-engine-visual-adapter for the general contract every adapter implements).
+description: Known, already-solved implementation pitfalls specific to packages/pixi (the pixi.js v8 2D rendering adapter) - the hand-rolled cloneContainer/copyContainerState since Container has no clone(), stroked/tinted primitive representation, the background-color-resets-alpha quirk, TilingSprite parallax layers positioned per renderer, several renderers sharing the world container (pixi's change flags are shared between renderers), AnimatedSprite.update reading only ticker.deltaTime, decoding textures without the page-global Assets cache, prepare() via texture.initSource, Application.destroy() before init() resolves, the replaying initialized$ and its error when pixi's init fails, the camera origin in render(), no drawing while the WebGL context is lost, scale relative to a sized sprite's built size, and the jest setup (a babel-jest transform loads the real ESM-only pixi.js; unit specs still mock it). Use when fixing or extending packages/pixi itself, not when building a new rendering adapter from scratch (see gg-engine-visual-adapter for the general contract every adapter implements).
 ---
 
 # packages/pixi implementation notes
@@ -133,6 +133,36 @@ multiplying the local bounds by it matches what is drawn.
   with `tilePosition = (origin - viewStart) mod tileSize`, a non-repeating one is placed at the
   origin one tile wide. `TilingSprite.width`/`height` are the tiling area in local (pixel) units,
   independent of the sprite's scale; only `position` is set back in meters.
+
+## Several renderers on one scene (split screen)
+
+A scene has one world container, and a pixi container has one parent. So each
+`PixiRendererComponent.render()` puts the world container on its own stage right before drawing
+(`takeWorldContainer`: index 0, or 1 above a background sprite, below the physics debug container).
+`removeFromWorld` and `dispose` take it off their own stage only, and `dispose` has to, since
+destroying an application destroys its stage's children.
+
+pixi.js 8 keeps each display object's GPU data per renderer (`_gpuData[renderer.uid]`), but the
+flags saying the object changed are shared, and the first renderer to draw it clears them
+(`didViewUpdate`, a text's `_didTextUpdate`, a `GraphicsContext`'s `dirty`). The other renderer
+would keep the old texture or shape, and show an `AnimatedSprite` frozen. So a renderer taking the
+container onto its stage first calls `invalidateViewsChangedSince`
+(`utils/shared-world-container.ts`). It raises those flags again on every object whose
+`_didViewChangeTick` changed since this renderer last took the container (kept in a per-renderer
+`WeakMap`), and gives particle containers a full upload. Taking the container also makes each
+stage's render group rebuild its instructions: every frame with two renderers, and never after the
+first frame with one.
+
+Don't make the world container a render group (`isRenderGroup`). A render group has one
+instruction set, built with one renderer's batchers, and the other renderer fails updating them
+(`Cannot read properties of undefined (reading '_batcher')` in `validateRenderable`). For the same
+reason `invalidateViewsChangedSince` makes every render group inside the container rebuild.
+
+All of this relies on pixi internals. After a pixi.js bump, re-run the two-canvas check in headless
+Chromium: one world, two renderers with different cameras, pixels read back after a texture swap,
+a `Graphics` redraw, a text change and a screen-fixed parallax layer, then again with one renderer
+removed. pixi's `multiView` (one renderer drawing to several canvases) would avoid all of it, at
+the cost of one shared `Application` per scene. Regression: `test/pixi-split-screen.spec.ts`.
 
 ## Particle systems
 

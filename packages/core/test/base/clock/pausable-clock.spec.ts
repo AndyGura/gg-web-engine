@@ -28,6 +28,19 @@ describe('PausableClock', () => {
   });
 
   describe('ticks', () => {
+    it('should report a normal delta on the first tick after stop() and start()', () => {
+      const c = new PausableClock(true, gClockMock);
+      const ticks: [number, number][] = [];
+      c.tick$.subscribe(x => ticks.push(x));
+      for (let i = 0; i < 10; i++) {
+        gClockMock._tick$.next([0, 100]);
+      }
+      c.stop();
+      c.start();
+      gClockMock._tick$.next([0, 16]);
+      expect(ticks[ticks.length - 1]).toEqual([16, 16]);
+    });
+
     it('should propagate ticks from parent clock', () => {
       const c = new PausableClock(true, gClockMock);
       let tickData = null;
@@ -151,6 +164,21 @@ describe('PausableClock', () => {
         [200, 100],
       ]);
       expect(c2.elapsedTime).toEqual(225);
+    });
+
+    it('should count from the restart, not from the previous run, after stop() and start()', () => {
+      const c = new PausableClock(true, gClockMock);
+      c.tickRateLimit = 10;
+      const ticks: [number, number][] = [];
+      c.tick$.subscribe(x => ticks.push(x));
+      for (let i = 0; i < 10; i++) {
+        gClockMock._tick$.next([0, 100]);
+      }
+      c.stop();
+      c.start();
+      ticks.length = 0;
+      gClockMock._tick$.next([0, 100]);
+      expect(ticks).toEqual([[100, 100]]);
     });
   });
 
@@ -468,6 +496,108 @@ describe('PausableClock', () => {
       c.step(1000);
       expect(ticks).toEqual([[2500, 1000]]);
       expect(c.elapsedTime).toBe(2500);
+    });
+  });
+
+  describe('pause and start order', () => {
+    function record(c: PausableClock) {
+      const ticks: [number, number][] = [];
+      const paused: boolean[] = [];
+      c.tick$.subscribe(x => ticks.push(x));
+      c.paused$.subscribe(x => paused.push(x));
+      return { ticks, paused };
+    }
+
+    it('should start a clock paused before start() paused, without ticking, until resumed', () => {
+      const c = new PausableClock(false, gClockMock);
+      const { ticks, paused } = record(c);
+      c.pause();
+      jest.advanceTimersByTime(500);
+      c.start();
+      jest.advanceTimersByTime(1000);
+      gClockMock._tick$.next([0, 16]);
+      expect(ticks).toEqual([]);
+      expect(c.isPaused).toBe(true);
+      expect(c.isRunning).toBe(false);
+      expect(c.elapsedTime).toBe(0);
+
+      c.resume();
+      jest.advanceTimersByTime(16);
+      gClockMock._tick$.next([0, 16]);
+      expect(ticks).toEqual([[16, 16]]);
+      expect(c.isRunning).toBe(true);
+      expect(c.elapsedTime).toBe(16);
+      expect(paused).toEqual([true, false]);
+    });
+
+    it('should only lift the pause when resumed before start()', () => {
+      const c = new PausableClock(false, gClockMock);
+      const { ticks, paused } = record(c);
+      c.pause();
+      c.resume();
+      gClockMock._tick$.next([0, 16]);
+      expect(ticks).toEqual([]);
+      expect(c.isPaused).toBe(false);
+      expect(c.isRunning).toBe(false);
+      expect(paused).toEqual([true, false]);
+
+      jest.advanceTimersByTime(1000);
+      c.start();
+      jest.advanceTimersByTime(16);
+      expect(c.elapsedTime).toBe(16);
+    });
+
+    it('should treat timeScale 0 and back before start() as a pause and resume', () => {
+      const c = new PausableClock(false, gClockMock);
+      const { ticks } = record(c);
+      c.timeScale = 0;
+      c.start();
+      gClockMock._tick$.next([0, 16]);
+      expect(ticks).toEqual([]);
+      expect(c.elapsedTime).toBe(0);
+
+      c.timeScale = 1;
+      gClockMock._tick$.next([0, 16]);
+      expect(ticks).toEqual([[16, 16]]);
+    });
+
+    it('should leave a started, paused clock as it is on start()', () => {
+      const c = new PausableClock(true, gClockMock);
+      const { ticks } = record(c);
+      jest.advanceTimersByTime(100);
+      c.pause();
+      c.start();
+      gClockMock._tick$.next([0, 16]);
+      expect(ticks).toEqual([]);
+      expect(c.isPaused).toBe(true);
+      expect(c.elapsedTime).toBe(100);
+    });
+
+    it('should ignore pause() on a paused clock', () => {
+      const c = new PausableClock(true, gClockMock);
+      const { paused } = record(c);
+      jest.advanceTimersByTime(100);
+      c.pause();
+      jest.advanceTimersByTime(5000);
+      c.pause();
+      expect(c.elapsedTime).toBe(100);
+      c.resume();
+      expect(c.elapsedTime).toBe(100);
+      expect(paused).toEqual([true, false]);
+    });
+
+    it('should keep a timeScale 0 pause that pause() took over when timeScale goes back', () => {
+      const c = new PausableClock(true, gClockMock);
+      c.timeScale = 0;
+      c.pause();
+      c.timeScale = 1;
+      expect(c.isPaused).toBe(true);
+    });
+
+    it('should refuse a manual step before start()', () => {
+      const c = new PausableClock(false, gClockMock);
+      c.pause();
+      expect(() => c.step(8)).toThrow();
     });
   });
 

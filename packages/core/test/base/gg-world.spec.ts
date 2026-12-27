@@ -1086,6 +1086,35 @@ describe('GgWorld', () => {
       hiddenWorld.dispose();
     });
 
+    it('starts paused when the tab is hidden before start(), and resumes once shown', async () => {
+      const hiddenWorld = new MockWorld({ pauseWhenHidden: true });
+      await hiddenWorld.init();
+
+      setVisibility('hidden');
+      hiddenWorld.start();
+      expect(hiddenWorld.isPaused).toBe(true);
+      expect(hiddenWorld.isRunning).toBe(false);
+      expect(hiddenWorld.worldTime).toBe(0);
+
+      setVisibility('visible');
+      expect(hiddenWorld.isPaused).toBe(false);
+      expect(hiddenWorld.isRunning).toBe(true);
+
+      hiddenWorld.dispose();
+    });
+
+    it('does not start a world whose tab is hidden and shown again before start()', async () => {
+      const hiddenWorld = new MockWorld({ pauseWhenHidden: true });
+      await hiddenWorld.init();
+
+      setVisibility('hidden');
+      setVisibility('visible');
+      expect(hiddenWorld.isPaused).toBe(false);
+      expect(hiddenWorld.isRunning).toBe(false);
+
+      hiddenWorld.dispose();
+    });
+
     it('exposes visibility$ regardless of pauseWhenHidden', async () => {
       const plainWorld = new MockWorld();
       await plainWorld.init();
@@ -1201,6 +1230,113 @@ describe('GgWorld', () => {
       expect(tickSpy).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('tick loop', () => {
+    // logs its name on every tick and runs `onEachTick` after that
+    class LoggingEntity extends IEntity {
+      static readonly entityTypeName: string = 'LoggingEntity';
+      onEachTick: () => void = () => {};
+
+      constructor(
+        readonly tickOrder: number,
+        name: string,
+        log: string[],
+      ) {
+        super();
+        this.name = name;
+        this.tick$.subscribe(() => {
+          log.push(name);
+          this.onEachTick();
+        });
+      }
+    }
+
+    async function makeSteppableWorld(physicsWorld?: any) {
+      const w = new MockWorld({ physicsWorld });
+      await w.init();
+      w.worldClock.start();
+      w.worldClock.pause();
+      return w;
+    }
+
+    function spawn(w: GgWorld<any, any>, log: string[], ...entities: [number, string][]): LoggingEntity[] {
+      return entities.map(([tickOrder, name]) => {
+        const entity = new LoggingEntity(tickOrder, name, log);
+        w.addEntity(entity);
+        return entity;
+      });
+    }
+
+    it('an entity removing itself does not make the next one miss the tick', async () => {
+      const w = await makeSteppableWorld();
+      const log: string[] = [];
+      const [a] = spawn(w, log, [400, 'A'], [400, 'B'], [400, 'C']);
+      a.onEachTick = () => w.removeEntity(a);
+
+      w.worldClock.step(16);
+
+      expect(log).toEqual(['A', 'B', 'C']);
+    });
+
+    it('removing an entity that already ticked does not make the next one miss the tick', async () => {
+      const w = await makeSteppableWorld();
+      const log: string[] = [];
+      const [a, b] = spawn(w, log, [400, 'A'], [400, 'B'], [400, 'C']);
+      b.onEachTick = () => w.removeEntity(a);
+
+      w.worldClock.step(16);
+
+      expect(log).toEqual(['A', 'B', 'C']);
+    });
+
+    it('an entity removed before its turn gets no tick, and the one after it still ticks', async () => {
+      const w = await makeSteppableWorld();
+      const log: string[] = [];
+      const [a, , c] = spawn(w, log, [400, 'A'], [400, 'B'], [400, 'C'], [400, 'D']);
+      a.onEachTick = () => w.removeEntity(c);
+
+      w.worldClock.step(16);
+
+      expect(log).toEqual(['A', 'B', 'D']);
+    });
+
+    it('an entity removed by the physics step does not make the first post-physics entity miss the tick', async () => {
+      const log: string[] = [];
+      let onSimulate = () => {};
+      const w = await makeSteppableWorld({
+        init: async () => {},
+        // a trigger's onEntityEntered fires inside simulate(), e.g. a kill zone removing a character
+        simulate: () => onSimulate(),
+        dispose: () => {},
+      });
+      const [p] = spawn(w, log, [TickOrder.PHYSICS_SIMULATION - 5, 'P'], [400, 'Q'], [400, 'R']);
+      onSimulate = () => w.removeEntity(p);
+
+      w.worldClock.step(16);
+
+      expect(log).toEqual(['P', 'Q', 'R']);
+    });
+
+    it('an entity added during a tick starts on the next tick, without the current one ticking twice', async () => {
+      const w = await makeSteppableWorld();
+      const log: string[] = [];
+      const [, b] = spawn(w, log, [400, 'A'], [400, 'B'], [400, 'C']);
+      const n = new LoggingEntity(300, 'N', log);
+      b.onEachTick = () => {
+        if (!n.world) {
+          w.addEntity(n);
+        }
+      };
+
+      w.worldClock.step(16);
+      expect(log).toEqual(['A', 'B', 'C']);
+
+      log.length = 0;
+      w.worldClock.step(16);
+      expect(log).toEqual(['N', 'A', 'B', 'C']);
+    });
+  });
+
   describe('dispose', () => {
     it('does not start listening to the keyboard again when input is enabled after dispose', () => {
       const disposedWorld = new MockWorld();

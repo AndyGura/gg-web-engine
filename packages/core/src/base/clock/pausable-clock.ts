@@ -100,7 +100,8 @@ export class PausableClock extends IClock {
   // events
   /**
    * Emits `true` when the clock pauses (`pause()`, or `timeScale` set to `0`) and `false` when it
-   * resumes. No initial value; `stop()` and `start()` emit nothing.
+   * resumes, also before `start()`. No initial value; a `pause()` of a paused clock, `stop()` and
+   * `start()` emit nothing.
    */
   public readonly paused$: Subject<boolean> = new Subject<boolean>();
 
@@ -141,15 +142,22 @@ export class PausableClock extends IClock {
   }
 
   /**
-   * Starts the clock.
+   * Starts the clock, with `elapsedTime` counting from 0. A clock paused before it starts starts
+   * paused: it doesn't tick, and `elapsedTime` stays 0 until `resume()`. Does nothing on a started
+   * clock, running or paused.
    */
   start() {
-    if (this.isRunning) {
+    if (!this.isStopped) {
       return;
     }
     this.oldRelativeTime = 0;
+    this.lastFiredTickElapsed = 0;
     this.startedAt = this.parentClock.elapsedTime;
-    this.startListeningTicks();
+    if (this.isPaused) {
+      this.pausedAt = this.startedAt;
+    } else {
+      this.startListeningTicks();
+    }
   }
 
   /**
@@ -162,12 +170,17 @@ export class PausableClock extends IClock {
   }
 
   /**
-   * Pauses the clock.
+   * Pauses the clock: no ticks, and `elapsedTime` frozen, until `resume()`. Works before `start()`
+   * too, and the clock then starts paused. Does nothing on a paused clock, except taking over a pause
+   * made by `timeScale = 0`: a non-zero `timeScale` then doesn't end it.
    */
   pause() {
+    this.pausedByTimescale = false;
+    if (this.isPaused) {
+      return;
+    }
     this.stopListeningTicks();
     this.pausedAt = this.parentClock.elapsedTime;
-    this.pausedByTimescale = false;
     this.paused$.next(true);
   }
 
@@ -180,11 +193,11 @@ export class PausableClock extends IClock {
    * is never throttled by `tickRateLimit`, and resuming afterwards continues seamlessly from the
    * stepped-to instant rather than losing or double-counting the stepped time.
    * @param delta - tick delta to report to subscribers, in milliseconds
-   * @throws if the clock isn't currently paused
+   * @throws if the clock isn't currently paused, or hasn't been started
    */
   step(delta: number) {
-    if (!this.isPaused) {
-      throw new Error('Clock must be paused to step it manually');
+    if (!this.isPaused || this.isStopped) {
+      throw new Error('Clock must be started and paused to step it manually');
     }
     // advance the frozen instant so `elapsedTime` (= timeScale * (pausedAt - startedAt)) grows by
     // exactly `delta`, matching what `delta` means for every other tick consumer
@@ -197,15 +210,19 @@ export class PausableClock extends IClock {
   }
 
   /**
-   * Resumes the clock.
+   * Resumes a paused clock; `elapsedTime` continues from where it was paused. Before `start()` it
+   * only lifts the pause, so `start()` starts the clock running. Does nothing on a clock that isn't
+   * paused.
    */
   resume() {
-    if (this.isRunning || this.pausedAt == -1) {
+    if (!this.isPaused) {
       return;
     }
-    this.startedAt += this.parentClock.elapsedTime - this.pausedAt;
+    if (!this.isStopped) {
+      this.startedAt += this.parentClock.elapsedTime - this.pausedAt;
+      this.startListeningTicks();
+    }
     this.pausedAt = -1;
-    this.startListeningTicks();
     this.paused$.next(false);
   }
 

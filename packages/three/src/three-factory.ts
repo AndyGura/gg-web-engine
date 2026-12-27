@@ -10,8 +10,10 @@ import {
   SpriteBatch3dOptions,
   GroundProjectedSky3dOptions,
   ReflectionProbe3dOptions,
+  Point3,
   Qtrn,
   Shape3DMeshDescriptor,
+  warnOnce,
 } from '@gg-web-engine/core';
 import {
   BoxGeometry,
@@ -34,6 +36,7 @@ import {
   Texture,
   Vector3,
 } from 'three';
+import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { ThreeDisplayObjectComponent } from './components/three-display-object.component';
 import { ThreeVisualTypeDocRepo } from './types';
 import { ThreeCameraComponent } from './components/three-camera.component';
@@ -67,7 +70,7 @@ export class ThreeFactory extends IDisplayObject3dComponentFactory<ThreeVisualTy
    */
   createMaterial(descr: ThreeDisplayObject3dOpts): Material {
     let color: {} | { color: number } = {};
-    if (descr.color) {
+    if (descr.color !== undefined) {
       color = { color: descr.color };
     } else if (!descr.diffuse) {
       color = { color: super.randomColor() };
@@ -107,13 +110,31 @@ export class ThreeFactory extends IDisplayObject3dComponentFactory<ThreeVisualTy
     object.geometry.rotateX(Math.PI / 2);
   }
 
+  // three's ConvexHull leaves fewer than 4 points empty and throws for points all on one line
+  private createConvexHullGeometry(vertices: Point3[]): BufferGeometry {
+    const points = vertices.map(x => new Vector3(...Pnt3.spr(x)));
+    let geometry: ConvexGeometry;
+    try {
+      geometry = new ConvexGeometry(points);
+    } catch {
+      geometry = new ConvexGeometry();
+    }
+    if (geometry.getAttribute('position').count === 0) {
+      warnOnce('A CONVEX_HULL primitive needs at least 4 vertices not on one line: its mesh is empty.');
+    }
+    return geometry;
+  }
+
   /**
    * Builds a `Mesh` for `descriptor` with a material from `createMaterial(material)`, wrapped in a
    * `ThreeDisplayObjectComponent` that keeps `material` as its `materialOptions`. A `'PLANE'` lies
    * in the XY ground plane facing `+Z`, 10000 m square when `dimensions` is not given. Capsules,
    * cylinders, cones and spheres have their axis along `Z`. A `'COMPOUND'` becomes a `Group` with
-   * one child mesh per part, each with a material of its own. A `'MESH'` geometry gets positions
-   * and indices only, no normals or UVs, so lit shading needs `computeVertexNormals()` on it.
+   * one child mesh per part, each with a material of its own. A `'CONVEX_HULL'` is three's
+   * `ConvexGeometry` of the vertices, with flat normals; fewer than 4 vertices, or vertices all on
+   * one line, give an empty mesh and a warning. A `'MESH'` gets normals from `computeVertexNormals()`:
+   * faces that share a vertex are smoothed into each other there, so a hard edge needs vertices of
+   * its own on each side. It gets no UVs, so a `diffuse` texture doesn't map onto it.
    * `castShadow`/`receiveShadow` in `material` are applied to the whole result.
    * @throws Error for a shape this factory has no mesh for.
    */
@@ -206,7 +227,11 @@ export class ThreeFactory extends IDisplayObject3dComponentFactory<ThreeVisualTy
             return p;
           }, [] as number[]),
         );
+        geometry.computeVertexNormals();
         mesh = new Mesh(geometry, threeMat);
+        break;
+      case 'CONVEX_HULL':
+        mesh = new Mesh(this.createConvexHullGeometry(descriptor.vertices), threeMat);
         break;
     }
     if (!mesh) {

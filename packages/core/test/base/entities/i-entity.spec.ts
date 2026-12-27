@@ -188,6 +188,75 @@ describe('IEntity', () => {
     expect(parentA['_children']).not.toContain(child);
   });
 
+  describe('removeChildren/removeComponents with dispose', () => {
+    const mockComponent = () => ({
+      entity: null,
+      addToWorld: jest.fn(),
+      removeFromWorld: jest.fn(),
+      dispose: jest.fn(),
+    });
+
+    it('disposes a removed child of an entity outside a world', () => {
+      const child = new GgEntityMock();
+      ggEntity.addChildren(child);
+
+      ggEntity.removeChildren([child], true);
+
+      expect(child.parent).toBeNull();
+      expect(child.disposed).toBe(true);
+    });
+
+    it('disposes a removed component of an entity outside a world, without removeFromWorld', () => {
+      const component = mockComponent();
+      ggEntity.addComponents(component as any);
+
+      ggEntity.removeComponents([component as any], true);
+      ggEntity.dispose();
+
+      expect(component.entity).toBeNull();
+      expect(component.dispose).toHaveBeenCalledTimes(1);
+      expect(component.removeFromWorld).not.toHaveBeenCalled();
+    });
+
+    it('only detaches outside a world when dispose is not set', () => {
+      const child = new GgEntityMock();
+      const component = mockComponent();
+      ggEntity.addChildren(child);
+      ggEntity.addComponents(component as any);
+
+      ggEntity.removeChildren([child]);
+      ggEntity.removeComponents([component as any]);
+
+      expect(child.disposed).toBe(false);
+      expect(component.dispose).not.toHaveBeenCalled();
+      child.dispose();
+    });
+
+    it('disposes a removed child of a spawned entity through the world', () => {
+      const child = new GgEntityMock();
+      ggEntity.addChildren(child);
+      ggWorld.addEntity(ggEntity);
+
+      ggEntity.removeChildren([child], true);
+
+      expect(child.world).toBeNull();
+      expect(child.disposed).toBe(true);
+    });
+
+    it('disposes a removed component of a spawned entity through removeFromWorld', () => {
+      const component = mockComponent();
+      ggEntity.addComponents(component as any);
+      ggWorld.addEntity(ggEntity);
+
+      ggEntity.removeComponents([component as any], true);
+      ggEntity.dispose();
+
+      expect(component.removeFromWorld).toHaveBeenCalledTimes(1);
+      expect(component.removeFromWorld).toHaveBeenCalledWith(ggWorld, true);
+      expect(component.dispose).not.toHaveBeenCalled();
+    });
+  });
+
   it('should find a direct child by name', () => {
     const child = new GgEntityMock();
     child.name = 'Child';
