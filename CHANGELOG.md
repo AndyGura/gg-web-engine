@@ -55,6 +55,9 @@ where one exists.
 - core: a world paused before `start()` (also by `pauseWhenHidden` while it loaded) starts paused
   and resumes normally; it ran while reporting itself paused, with its audio silenced. Pausing an
   already paused world no longer moves `worldTime` forward.
+- core: a `PausableClock` stopped and started again counts its first tick from the restart; it
+  reported a negative delta, and with `tickRateLimit` set it dropped ticks until it passed the time
+  of its previous run.
 
 ## [0.0.93] - 2026-12-18
 

@@ -28,6 +28,19 @@ describe('PausableClock', () => {
   });
 
   describe('ticks', () => {
+    it('should report a normal delta on the first tick after stop() and start()', () => {
+      const c = new PausableClock(true, gClockMock);
+      const ticks: [number, number][] = [];
+      c.tick$.subscribe(x => ticks.push(x));
+      for (let i = 0; i < 10; i++) {
+        gClockMock._tick$.next([0, 100]);
+      }
+      c.stop();
+      c.start();
+      gClockMock._tick$.next([0, 16]);
+      expect(ticks[ticks.length - 1]).toEqual([16, 16]);
+    });
+
     it('should propagate ticks from parent clock', () => {
       const c = new PausableClock(true, gClockMock);
       let tickData = null;
@@ -151,6 +164,21 @@ describe('PausableClock', () => {
         [200, 100],
       ]);
       expect(c2.elapsedTime).toEqual(225);
+    });
+
+    it('should count from the restart, not from the previous run, after stop() and start()', () => {
+      const c = new PausableClock(true, gClockMock);
+      c.tickRateLimit = 10;
+      const ticks: [number, number][] = [];
+      c.tick$.subscribe(x => ticks.push(x));
+      for (let i = 0; i < 10; i++) {
+        gClockMock._tick$.next([0, 100]);
+      }
+      c.stop();
+      c.start();
+      ticks.length = 0;
+      gClockMock._tick$.next([0, 100]);
+      expect(ticks).toEqual([[100, 100]]);
     });
   });
 

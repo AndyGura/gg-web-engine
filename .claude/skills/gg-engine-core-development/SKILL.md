@@ -1146,7 +1146,9 @@ that hasn't started. `PausableClock` therefore treats pausing and starting as in
 pausedAt`, no tick subscription, `elapsedTime` 0) until `resume()`. `resume()` before `start()`
 only clears the pause and doesn't subscribe. `start()` on a started clock (running or paused) and
 `pause()` on a paused one do nothing; the second `pause()` only takes over a `timeScale = 0` pause.
-`step()` needs a started, paused clock. The invariant to keep: the clock is subscribed to its
+`step()` needs a started, paused clock. `start()` resets the tick bookkeeping (`oldRelativeTime`,
+and `lastFiredTickElapsed`, which the `tickRateLimit` filter and every tick's delta read), so a
+restarted clock counts from 0 instead of from its previous run. The invariant to keep: the clock is subscribed to its
 parent's ticks exactly when it is started and not paused. `isRunning` reads the subscription, and
 `isPaused` reads `pausedAt`, so code that breaks this makes a clock tick while it reports itself
 paused. Specs: `pausable-clock.spec.ts` "pause and start order", and `gg-world.spec.ts`

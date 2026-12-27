@@ -151,6 +151,7 @@ export class PausableClock extends IClock {
       return;
     }
     this.oldRelativeTime = 0;
+    this.lastFiredTickElapsed = 0;
     this.startedAt = this.parentClock.elapsedTime;
     if (this.isPaused) {
       this.pausedAt = this.startedAt;
