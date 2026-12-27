@@ -50,6 +50,8 @@ where one exists.
 - core: removing an entity during a tick (an entity removing itself, a trigger removing a
   character) no longer makes the next entity miss that tick, and an entity added during a tick no
   longer makes the current one tick twice.
+- core: `removeChildren(entities, true)` and `removeComponents(components, true)` dispose what they
+  remove also on an entity that is not in a world; there they only detached it.
 
 ## [0.0.93] - 2026-12-18
 

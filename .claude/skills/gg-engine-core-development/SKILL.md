@@ -521,6 +521,16 @@ leaks every handle after it. This entity-level guard is the backstop for every s
 a replacement for guarding a multi-handle `dispose()` itself (still worth doing independently - see
 `gg-engine-physics-adapter-ammo`'s note on `AmmoRaycastVehicleComponent` for why both layers matter).
 
+`removeChildren(entities, true)` and `removeComponents(components, true)` dispose what they remove
+whether or not the entity is spawned: the caller usually drops its last reference right after, and
+some adapters allocate native objects at creation, before any `addToWorld`. A spawned parent's
+child goes through `world.removeEntity(child, true)`, any other one through `child.dispose()`. An
+attached component is disposed only by `removeFromWorld(world, true)` (the `IWorldComponent`
+contract makes that call free it), and any other one (no world, or not in `_attachedComponents`) only
+by its own `dispose()`. Never call both on the same component: a component's `dispose()` has no
+guard like `IEntity.dispose()`'s. Covered by `test/base/entities/i-entity.spec.ts`,
+`removeChildren/removeComponents with dispose`.
+
 ## Entity naming: declare `entityTypeName` on every new entity class
 
 **Every new concrete entity class - anything with its own `tickOrder`, i.e. anything that could be
