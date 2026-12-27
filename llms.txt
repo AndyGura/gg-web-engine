@@ -14,8 +14,9 @@ The engine is experimental (versions `0.0.N`).
 - [Full guide (llms-full.txt)](https://andygura.github.io/gg-web-engine/llms-full.txt): pitch, install lines, mental model, bootstrap, capabilities, pitfalls and one complete game per dimension, in one file
 - [AGENTS.md](https://github.com/AndyGura/gg-web-engine/blob/main/packages/core/AGENTS.md): the app-development guide alone; also at `node_modules/@gg-web-engine/core/AGENTS.md` after install
 - [README](https://github.com/AndyGura/gg-web-engine#readme): features, quickstart, when to use it and when not to
-- [API reference](https://andygura.github.io/gg-web-engine/modules/): every package, generated from the TypeScript sources
-- [Changelog](https://github.com/AndyGura/gg-web-engine/blob/main/CHANGELOG.md)
+- [Guides](https://andygura.github.io/gg-web-engine/learn/start/introduction/): worlds, entities and the tick loop, physics, characters, vehicles, levels, multiplayer and more
+- [API reference](https://andygura.github.io/gg-web-engine/api/): every package, generated from the TypeScript sources
+- [Changelog](https://andygura.github.io/gg-web-engine/changelog/): release notes with the API changes of each release
 
 ## Examples
 
@@ -24,7 +25,7 @@ The engine is experimental (versions `0.0.N`).
 - [3D: Procedural sky](https://github.com/AndyGura/gg-web-engine/tree/main/examples/3d/sky): The engine's shader-drawn sky with sliders for time of day, haze, clouds (up to full overcast), stars and moon, drawn every frame or baked, and lighting the scene; fly around with a free camera.
 - [3D: Backdrops (3D skybox)](https://github.com/AndyGura/gg-web-engine/tree/main/examples/3d/backdrop): A small island in front of two miniature backdrops - a 1/16 coastline and a 1/256 mountain ring, each with its own fog - drawn behind the world like a Source engine 3D skybox; change the coast's scale live and switch the world frame without the horizon jumping.
 - [3D: Raycast vehicle](https://github.com/AndyGura/gg-web-engine/tree/main/examples/3d/raycast-vehicle): A drivable raycast vehicle, ported from the ammo.js vehicle demo to the engine's vehicle API, leaving tyre smoke particles when braking.
-- [3D: Player character](https://github.com/AndyGura/gg-web-engine/tree/main/examples/3d/player-character): Animated third-person character controller over a GLB level, with on-screen mobile controls.
+- [3D: Player character](https://github.com/AndyGura/gg-web-engine/tree/main/examples/3d/player-character): Animated third-person character controller (a GLB model) on a level of primitives, with on-screen mobile controls.
 - [3D: Portal room](https://github.com/AndyGura/gg-web-engine/tree/main/examples/3d/portal-room): First-person character, grabbable props, positional sound and an incinerator spitting embers.
 - [3D: Shooter](https://github.com/AndyGura/gg-web-engine/tree/main/examples/3d/shooter): Free-fly camera shooting balls through a textured physics scene.
 - [3D: Screens](https://github.com/AndyGura/gg-web-engine/tree/main/examples/3d/screens): Menu, loading, game and pause screens driven by the ScreenManager, with the world owned by the game screen.
