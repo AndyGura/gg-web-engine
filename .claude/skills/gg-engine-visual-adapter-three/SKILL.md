@@ -269,6 +269,15 @@ A backdrop scene (`ThreeSceneComponent.createBackdropScene()`, `isBackdrop` true
   (returned as `nativeMesh`) at identity. Never apply such an offset to the node whose `position`
   the component's own setter writes: `Entity3d`/`CharacterController3dEntity` overwrite it
   wholesale every tick, silently discarding the offset.
+- **Vertex primitives**: a `'MESH'` is a `BufferGeometry` from the descriptor's vertices and
+  faces, with `computeVertexNormals()` (a lit material reads a zero normal without it and draws
+  the mesh black); faces sharing a vertex are smoothed there, and there are no UVs. A
+  `'CONVEX_HULL'` is `ConvexGeometry`, which writes flat normals itself. Its `ConvexHull` leaves
+  fewer than 4 points empty and throws a `TypeError` (`_computeInitialHull`, reading `.point` of
+  `undefined`) when every point is on one line, coincident points included; coplanar points give a
+  flat, two-sided hull. `createConvexHullGeometry` catches the throw, falls back to an empty
+  `ConvexGeometry` (an empty `position` attribute, which draws nothing, rather than none at all)
+  and warns once.
 - **`materialOptions`**: `ThreeFactory.createPrimitive` passes its own `material` parameter
   verbatim into every `ThreeDisplayObjectComponent` it constructs (not the fully-resolved material -
   an auto-picked random color reads back as `{}`), and only when given, so `isMaterialReadable3d`'s
@@ -554,8 +563,9 @@ in a backdrop captures the backdrop's scene) and leaves in `removeFromWorld`/`di
     WebAssembly compiles on no timer, so an early `advanceTimersByTimeAsync` passes before the
     timeout exists and the test hangs - only intermittently, when the whole file runs.
 - Addons come straight from `three/examples/jsm/*` (`GLTFLoader`, `HDRLoader`, the postprocessing
-  passes, `CopyShader`, `BufferGeometryUtils`, `SkeletonUtils`): `three` and `@types/three` export
-  that subpath, and `index.ts` re-exports what consumers need. Nothing is vendored under `src/`.
+  passes, `CopyShader`, `BufferGeometryUtils`, `SkeletonUtils`, `ConvexGeometry`): `three` and
+  `@types/three` export that subpath, and `index.ts` re-exports what consumers need. Nothing is
+  vendored under `src/`.
   Re-check `three`'s `package.json` `"exports"` map on a version bump before adding any import from
   a new addon path.
 

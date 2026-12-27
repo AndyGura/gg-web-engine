@@ -29,7 +29,16 @@ where one exists.
 
 ## [Unreleased]
 
+### Added
+
+- three: `CONVEX_HULL` primitives (`createPrimitive`, `addPrimitiveRigidBody`, a level JSON
+  `"Primitive"`), built with three's `ConvexGeometry`. Fewer than 4 vertices, or vertices all on
+  one line, give an empty mesh and a warning.
+
 ### Fixed
+
+- three: a `MESH` primitive with `'standart'` or `'phong'` shading is lit correctly (it had no
+  normals).
 
 - Examples: the 2D demos and `3d/car-race` load again. Their production builds need webpack
   5.114.3 or newer: the minifier in 5.114.0-5.114.2 dropped values pixi.js's color parsing and
