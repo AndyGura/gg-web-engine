@@ -70,6 +70,8 @@ where one exists.
 - rapier2d, rapier3d: a trigger's collision groups take effect when they are set before it is added
   to the world, and on its clone; a default trigger senses the main group only, as on Ammo (it
   sensed every group). `bodyOptions` on a trigger no longer throws.
+- three: a primitive with `color: 0x000000` is black, and a `diffuse` texture with it is tinted
+  black; it got a random color (the texture showed untinted).
 
 ## [0.0.93] - 2026-12-18
 

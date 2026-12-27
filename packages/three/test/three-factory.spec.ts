@@ -1,4 +1,13 @@
-import { BufferAttribute, CanvasTexture, Material, Mesh, NearestFilter, RepeatWrapping, Vector3 } from 'three';
+import {
+  BufferAttribute,
+  CanvasTexture,
+  Material,
+  Mesh,
+  MeshBasicMaterial,
+  NearestFilter,
+  RepeatWrapping,
+  Vector3,
+} from 'three';
 import { ThreeFactory } from '../src/three-factory';
 
 const tetrahedron = [
@@ -28,6 +37,20 @@ describe('ThreeFactory', () => {
     const material = (box.nativeMesh as Mesh).material as Material;
     expect(material.opacity).toBe(1);
     expect(material.transparent).toBe(false);
+  });
+
+  it.each(['unlit', 'standart', 'phong', 'wireframe'] as const)('gives a %s material color 0 as black', shading => {
+    const box = factory.createBox({ x: 1, y: 1, z: 1 }, { color: 0x000000, shading });
+    const material = (box.nativeMesh as Mesh).material as MeshBasicMaterial;
+    expect(material.color.getHex()).toBe(0x000000);
+  });
+
+  it('tints a diffuse texture with color 0', () => {
+    const diffuse = factory.createTextureFromCanvas(document.createElement('canvas'));
+    const box = factory.createBox({ x: 1, y: 1, z: 1 }, { color: 0x000000, diffuse });
+    const material = (box.nativeMesh as Mesh).material as MeshBasicMaterial;
+    expect(material.map).toBe(diffuse);
+    expect(material.color.getHex()).toBe(0x000000);
   });
 
   it('applies castShadow/receiveShadow to every part of a compound primitive', () => {

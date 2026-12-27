@@ -70,7 +70,7 @@ export class ThreeFactory extends IDisplayObject3dComponentFactory<ThreeVisualTy
    */
   createMaterial(descr: ThreeDisplayObject3dOpts): Material {
     let color: {} | { color: number } = {};
-    if (descr.color) {
+    if (descr.color !== undefined) {
       color = { color: descr.color };
     } else if (!descr.diffuse) {
       color = { color: super.randomColor() };

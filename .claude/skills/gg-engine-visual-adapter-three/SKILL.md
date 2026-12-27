@@ -281,7 +281,10 @@ A backdrop scene (`ThreeSceneComponent.createBackdropScene()`, `isBackdrop` true
 - **`materialOptions`**: `ThreeFactory.createPrimitive` passes its own `material` parameter
   verbatim into every `ThreeDisplayObjectComponent` it constructs (not the fully-resolved material -
   an auto-picked random color reads back as `{}`), and only when given, so `isMaterialReadable3d`'s
-  field-presence check reports "no capability" for a loaded `.glb` mesh.
+  field-presence check reports "no capability" for a loaded `.glb` mesh. `createMaterial` picks
+  that random color only when `color` is `undefined` and there is no `diffuse`; test material
+  fields with `!== undefined` or `??`, never for truthiness, since `0` is black (and `0` a valid
+  `opacity`).
 
 ## Lights
 
