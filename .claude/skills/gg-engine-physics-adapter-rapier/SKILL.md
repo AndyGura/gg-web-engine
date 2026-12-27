@@ -742,6 +742,25 @@ too via `Rapier3dFactory.createRigidBody` and not just `createTrigger`, the `con
   two reciprocal `relativeVelocity` readings for a pair are exact negations of each other, since
   they're both derived from the same two bodies' `linvel()` calls a moment apart.
 
+## A trigger is a fixed rigid body with sensor colliders, added through the rigid body's `addToWorld` (both packages)
+
+`Rapier3dTriggerComponent`/`Rapier2dTriggerComponent` extend the package's rigid-body component: a
+`Fixed` body whose colliders the factory marks `isSensor`. The trigger's `addToWorld` calls the rigid
+body's, which creates the body and colliders (friction, restitution and `collisionGroups` set on each
+collider), registers the body handle and emits `added$`; the trigger only adds its overlap
+bookkeeping after it. Its constructor hands `super` real collider options (friction and restitution
+0, the world's main group), so `bodyOptions` reads back a static, massless body in its groups.
+
+Keep it that way: colliders created without `setCollisionGroups` keep Rapier's default groups
+(`0xffffffff`, every group interacting with every group) while the getters report the component's
+own value, and the group setters write to the native colliders only while the body exists and
+return early for an unchanged mask - so groups set before `addToWorld`, including the ones `clone()`
+copies, would never reach Rapier, and a trigger reading `[main]` would sense bodies of every group.
+Regressions: the "collision groups" block of both packages' `rapier-*-trigger.component.spec.ts`
+(groups set before spawn, a clone, the main-group default, each native collider's
+`collisionGroups()`, `bodyOptions`) and both contract suites' "senses only the bodies its collision
+groups interact with" test.
+
 ## A `Trigger3dEntity` never fired for a character controller (Rapier3d): two separate, compounding gaps
 
 Two independent bugs, both required to genuinely fix "a player walking into a `Trigger` fires
@@ -944,8 +963,7 @@ the substeps, and both broke tests until they were:
   reads each such body's `translation()`/`nextTranslation()` (and rotations) before the loop and
   sets the next target to `1/n`, `2/n`, ... of the way before each step. The bodies come from a
   `kinematicPosBodies` set maintained from `added$`/`removed$` by checking
-  `nativeBody.bodyType()` - not `bodyOptions`, which throws for a `Rapier3dTriggerComponent` (its
-  collider options are `null`). The character controller is unaffected: it teleports
+  `nativeBody.bodyType()`. The character controller is unaffected: it teleports
   (`setTranslation` and `setNextKinematicTranslation` to the same point), so a step never moves it.
 
 Every raycast vehicle's `stepVehicleController(stepLength)` runs before every substep.

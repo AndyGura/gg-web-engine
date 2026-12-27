@@ -15,7 +15,9 @@ type Rapier2dOverlapping = Rapier2dRigidBodyComponent | Rapier2dCharacterControl
  * exact shape, not its bounding box; `Rapier2dWorldComponent.simulate()` routes them here after
  * each step, and `onEntityEntered`/`onEntityLeft` fire once per body even when several colliders
  * of the two touch. A body removed from the world while inside gets its `onEntityLeft` at the next
- * `checkOverlaps()`. A trigger never blocks a character controller or a `raycast()`.
+ * `checkOverlaps()`. A trigger never blocks a character controller or a `raycast()`. It senses a
+ * body only when their collision groups interact, as two rigid bodies collide; a trigger made
+ * without groups is in the world's main group and senses that group only.
  */
 export class Rapier2dTriggerComponent
   extends Rapier2dRigidBodyComponent
@@ -65,16 +67,20 @@ export class Rapier2dTriggerComponent
     public readonly shape: Shape2DDescriptor,
     protected _bodyDescr: RigidBodyDesc,
   ) {
-    super(world, _colliderDescr, shape, _bodyDescr, null!);
+    // a sensor pushes nothing, so it has no surface to speak of; `bodyOptions` reads these back
+    super(world, _colliderDescr, shape, _bodyDescr, {
+      friction: 0,
+      restitution: 0,
+      ccd: false,
+      canSleep: true,
+      ownCollisionGroups: [world.mainCollisionGroup],
+      interactWithCollisionGroups: [world.mainCollisionGroup],
+    });
   }
 
   addToWorld(world: Rapier2dGgWorld): void {
-    if (world.physicsWorld != this.world) {
-      throw new Error(
-        "Rapier2D bodies cannot be shared between different worlds: this one was created by another world's factory. " +
-          'Create it with the factory of the world it is added to (`world.physicsWorld.factory`).',
-      );
-    }
+    // creates the native body and its colliders, in this trigger's collision groups
+    super.addToWorld(world);
     this.overlaps.clear();
     this.pendingLeft.clear();
     this.removedSub?.unsubscribe();
@@ -83,12 +89,6 @@ export class Rapier2dTriggerComponent
         this.pendingLeft.add(c);
       }
     });
-    this._nativeBody = this.world.nativeWorld!.createRigidBody(this._bodyDescr);
-    this._nativeBodyColliders = this._colliderDescr.map(c =>
-      this.world.nativeWorld!.createCollider(c, this._nativeBody!),
-    );
-    this.world.handleIdEntityMap.set(this._nativeBody!.handle, this);
-    this.world.added$.next(this);
   }
 
   removeFromWorld(world: Rapier2dGgWorld, dispose?: boolean) {

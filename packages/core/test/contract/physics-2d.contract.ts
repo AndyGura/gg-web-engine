@@ -363,6 +363,30 @@ export function describePhysics2dContract(
         // a trigger never pushes what passes through it
         expect(body.position.x).toBeGreaterThan(1);
       });
+
+      it('senses only the bodies its collision groups interact with, given before it is added', () => {
+        world.gravity = { x: 0, y: 0 };
+        const g = world.registerCollisionGroup();
+        const trigger = world.factory.createTrigger(
+          { shape: 'BOX', dimensions: { x: 1, y: 1 } },
+          { position: { x: 0, y: 0 } },
+        );
+        trigger.ownCollisionGroups = trigger.interactWithCollisionGroups = [g];
+        add(trigger);
+        const entered: unknown[] = [];
+        trigger.onEntityEntered.subscribe(b => entered.push(b));
+        const inMain = circle({ x: -2, y: -0.25 });
+        inMain.ownCollisionGroups = inMain.interactWithCollisionGroups = [world.mainCollisionGroup];
+        const inG = circle({ x: -2, y: 0.25 });
+        inG.ownCollisionGroups = inG.interactWithCollisionGroups = [g];
+        inMain.linearVelocity = inG.linearVelocity = { x: 3, y: 0 };
+        for (let i = 0; i < 120; i++) {
+          world.simulate(STEP_MS);
+          trigger.checkOverlaps();
+        }
+        expect(entered).toContain(inG);
+        expect(entered).not.toContain(inMain);
+      });
     });
 
     describe('raycast', () => {

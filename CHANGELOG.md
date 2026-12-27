@@ -67,6 +67,9 @@ where one exists.
   arbitration ticks that many times over.
 - pixi: every renderer of a 2D world draws the world (a split screen); only the last one added did,
   and after it was removed none did.
+- rapier2d, rapier3d: a trigger's collision groups take effect when they are set before it is added
+  to the world, and on its clone; a default trigger senses the main group only, as on Ammo (it
+  sensed every group). `bodyOptions` on a trigger no longer throws.
 
 ## [0.0.93] - 2026-12-18
 

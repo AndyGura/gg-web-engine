@@ -1,4 +1,4 @@
-import { Pnt2 } from '@gg-web-engine/core';
+import { BitMask, Pnt2 } from '@gg-web-engine/core';
 import { Rapier2dFactory, Rapier2dWorldComponent } from '../../src';
 
 describe(`Rapier2dTriggerComponent`, () => {
@@ -327,6 +327,103 @@ describe(`Rapier2dTriggerComponent`, () => {
         expect(activated(trigger)).toBe(false);
       },
     );
+  });
+
+  describe('collision groups', () => {
+    const box = { shape: 'BOX' as const, dimensions: { x: 4, y: 4 } };
+    // a circle resting inside the trigger, in the given groups (own and interact)
+    const circleInside = (x: number, groups?: number[]) => {
+      const circle = factory.createRigidBody(
+        { shape: { shape: 'CIRCLE', radius: 0.5 }, body: { bodyType: 'dynamic', mass: 1 } },
+        { position: { x, y: 0 } },
+      );
+      if (groups) {
+        circle.ownCollisionGroups = circle.interactWithCollisionGroups = groups;
+      }
+      circle.addToWorld({ physicsWorld: world } as any);
+      return circle;
+    };
+    const sensed = (trigger: ReturnType<Rapier2dFactory['createTrigger']>) => {
+      const entered: unknown[] = [];
+      trigger.onEntityEntered.subscribe(b => entered.push(b));
+      return entered;
+    };
+
+    it('senses only the groups it was given before it was added', () => {
+      const g = world.registerCollisionGroup();
+      const trigger = factory.createTrigger(box);
+      trigger.ownCollisionGroups = trigger.interactWithCollisionGroups = [g];
+      trigger.addToWorld({ physicsWorld: world } as any);
+      const entered = sensed(trigger);
+      circleInside(-1);
+      const inG = circleInside(1, [g]);
+      advance(50, () => trigger.checkOverlaps());
+      expect(entered).toHaveLength(1);
+      expect(entered[0]).toBe(inG);
+    });
+
+    it('keeps its groups on a clone', () => {
+      const g = world.registerCollisionGroup();
+      const original = factory.createTrigger(box);
+      original.ownCollisionGroups = original.interactWithCollisionGroups = [g];
+      const trigger = original.clone();
+      trigger.addToWorld({ physicsWorld: world } as any);
+      const entered = sensed(trigger);
+      circleInside(-1);
+      const inG = circleInside(1, [g]);
+      advance(50, () => trigger.checkOverlaps());
+      expect(entered).toHaveLength(1);
+      expect(entered[0]).toBe(inG);
+    });
+
+    it('senses only the main group by default', () => {
+      const g = world.registerCollisionGroup();
+      const trigger = factory.createTrigger(box);
+      trigger.addToWorld({ physicsWorld: world } as any);
+      const entered = sensed(trigger);
+      const inMain = circleInside(-1);
+      circleInside(1, [g]);
+      advance(50, () => trigger.checkOverlaps());
+      expect(trigger.ownCollisionGroups).toEqual([world.mainCollisionGroup]);
+      expect(trigger.interactWithCollisionGroups).toEqual([world.mainCollisionGroup]);
+      expect(entered).toHaveLength(1);
+      expect(entered[0]).toBe(inMain);
+    });
+
+    it('gives every native collider the groups it reports', () => {
+      const g = world.registerCollisionGroup();
+      const trigger = factory.createTrigger({
+        shape: 'COMPOUND',
+        children: [
+          { position: { x: -1, y: 0 }, shape: { shape: 'BOX', dimensions: { x: 1, y: 1 } } },
+          { position: { x: 1, y: 0 }, shape: { shape: 'BOX', dimensions: { x: 1, y: 1 } } },
+        ],
+      });
+      trigger.ownCollisionGroups = [g];
+      trigger.interactWithCollisionGroups = [world.mainCollisionGroup, g];
+      trigger.addToWorld({ physicsWorld: world } as any);
+      const expected = (BitMask.pack([g], 16) << 16) | BitMask.pack([world.mainCollisionGroup, g], 16);
+      expect(trigger.nativeBody!.numColliders()).toBe(2);
+      for (let i = 0; i < 2; i++) {
+        expect(trigger.nativeBody!.collider(i).collisionGroups()).toBe(expected);
+      }
+    });
+
+    it('reads its options back as a static, massless body in its groups', () => {
+      const g = world.registerCollisionGroup();
+      const trigger = factory.createTrigger(box);
+      trigger.ownCollisionGroups = trigger.interactWithCollisionGroups = [g];
+      expect(trigger.bodyOptions).toEqual({
+        bodyType: 'static',
+        mass: 0,
+        friction: 0,
+        restitution: 0,
+        ccd: false,
+        canSleep: true,
+        ownCollisionGroups: [g],
+        interactWithCollisionGroups: [g],
+      });
+    });
   });
 
   it('completes onEntityEntered/onEntityLeft (and the inherited collision subjects) on dispose', () => {
