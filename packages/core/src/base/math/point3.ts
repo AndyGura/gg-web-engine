@@ -1,12 +1,13 @@
 import { Point3, Point4, Spherical } from '../models/points';
 import { Qtrn } from './quaternion';
 import { lerpAngle } from './numbers';
+import { unitComponent } from './vector-norm';
 
 /**
  * Static helpers for 3D vectors and points (`Point3`, plain `{ x, y, z }` data). The engine's 3D
  * worlds are Z-up: `Pnt3.Z` is up, `{x, y}` the ground plane. Functions never mutate their
- * arguments and return new objects, with one exception: `norm` returns a zero-length vector itself.
- * Angles are in radians; rotations are unit quaternions (`Point4`, see `Qtrn`).
+ * arguments and return new objects. Angles are in radians; rotations are unit quaternions
+ * (`Point4`, see `Qtrn`).
  */
 export class Pnt3 {
   /** empty vector */
@@ -114,16 +115,13 @@ export class Pnt3 {
     };
   }
 
-  /** normalize */
+  /** Unit vector in the direction of `p`; a new zero vector when `p` has zero length. */
   static norm(p: Point3): Point3 {
     const length = Pnt3.len(p);
-    if (length === 0) {
-      return p;
-    }
     return {
-      x: p.x / length,
-      y: p.y / length,
-      z: p.z / length,
+      x: unitComponent(p.x, length),
+      y: unitComponent(p.y, length),
+      z: unitComponent(p.z, length),
     };
   }
 

@@ -2439,9 +2439,12 @@ identity), so a spec checking an ordering needs a tilted rotation under a rotati
 axis; compare by rotating the axes with `Pnt3.rot` one step at a time (see
 `test/3d/loader.spec.ts`'s "loadGgGlb placement") rather than with `Qtrn.mult` itself.
 
-`Pnt3.angle`/`Pnt2.angle` return `0` when either vector has zero length (a caller for which a
-zero-length vector means "no direction at all" checks the length itself - see
-`CharacterController3dEntity.isWalkableGround`). To orient something along a direction, use
+`Pnt3.angle`/`Pnt2.angle` return `0` and `Pnt3.norm`/`Pnt2.norm` return a new zero vector when a
+vector has zero length (a caller for which a zero-length vector means "no direction at all" checks
+the length itself - see `CharacterController3dEntity.isWalkableGround`). Like every helper, `norm`
+returns a new object, never its argument. Both `norm`s divide each component through
+`unitComponent` (`base/math/vector-norm.ts`, internal - not in `base/index.ts`), which holds the
+zero-length rule once for both dimensions. To orient something along a direction, use
 `Qtrn.fromTo(from, to)` (shortest arc, no twist around `to`) rather than `Qtrn.lookAt`, whose twist
 comes from an `up` vector and flips when the direction passes near it.
 

@@ -1,11 +1,11 @@
 import { Point2, Polar } from '../models/points';
 import { lerpAngle } from './numbers';
+import { unitComponent } from './vector-norm';
 
 /**
  * Static helpers for 2D vectors and points (`Point2`, plain `{ x, y }` data). Functions return new
  * objects and never mutate their arguments (`hull`'s new array may hold the input point objects
- * themselves). Angles are in radians; a positive angle turns `+X` towards `+Y`. `norm` of a
- * zero-length vector gives `NaN` components.
+ * themselves). Angles are in radians; a positive angle turns `+X` towards `+Y`.
  */
 export class Pnt2 {
   /** empty vector */
@@ -88,12 +88,12 @@ export class Pnt2 {
     return Pnt2.len(Pnt2.sub(a, b));
   }
 
-  /** normalize */
+  /** Unit vector in the direction of `p`; a new zero vector when `p` has zero length. */
   static norm(p: Point2): Point2 {
     const length = Pnt2.len(p);
     return {
-      x: p.x / length,
-      y: p.y / length,
+      x: unitComponent(p.x, length),
+      y: unitComponent(p.y, length),
     };
   }
 

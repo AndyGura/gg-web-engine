@@ -45,6 +45,8 @@ where one exists.
   Firebase Auth read (`ReferenceError: names_e is not defined`, `SyntaxError: Unexpected token
   ','`).
 - Dev console: `help step` gives the step's real default, 1000/120 ms (about 8.33), not 8.
+- core: `Pnt2.norm` of a zero vector returns a zero vector instead of `NaN` components, and
+  `Pnt3.norm` returns a new zero vector instead of its argument.
 
 ## [0.0.93] - 2026-12-18
 
