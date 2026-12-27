@@ -315,8 +315,9 @@ builds a new one.
 
 ## Ticking without a class: createInlineTickController
 
-For glue code in an app's setup, <Api name="createInlineTickController" /> adds a bare entity at the
-tick order you choose and returns its `tick$`. Unsubscribing removes and disposes the entity:
+For glue code in an app's setup, <Api name="createInlineTickController" /> returns the `tick$` of a
+bare entity at the tick order you choose. Subscribing adds the entity, and unsubscribing removes and
+disposes it:
 
 ```ts
 import { createInlineTickController, Entity3d, Gg3dWorld, Pnt3, TickOrder } from '@gg-web-engine/core';
@@ -333,10 +334,9 @@ const follow = createInlineTickController(world, TickOrder.CONTROLLERS, 'MarkerF
 follow.unsubscribe();
 ```
 
-{/* known-bug: createInlineTickController adds its entity on the call and the first unsubscription removes it for everyone. Rewrite this paragraph with the fix: https://trello.com/c/j5ioi2yU */}
-
-The entity is added when the function is called, not on subscription, and the first unsubscription
-removes it for every subscriber: subscribe exactly once.
+Nothing is added until the first subscription. Further subscribers share the same entity, and it
+stays in the world until the last of them unsubscribes; a later subscription adds a new one. With a
+`name`, that name has to be free when the entity is added: if it isn't, the subscription errors.
 
 ## Writing an entity class, end to end
 

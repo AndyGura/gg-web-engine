@@ -493,6 +493,19 @@ subscription made in the constructor lives as long as the entity and needs neith
 inside `IEntity.onSpawned` rolls back without emitting it - nothing subscribed by then, since a
 subclass subscribes after `super.onSpawned` returned.
 
+### A helper handing out an entity's stream owns the entity by reference count
+
+`createInlineTickController` (`base/entities/controllers/inline-controller.ts`) returns a
+`new Observable` that adds its entity on the first subscription, shares it with every later
+subscriber, and removes and disposes it when the last one unsubscribes; a subscription after that
+adds a new entity. One disposed by someone else (the world's `dispose()`) has completed every
+subscriber and is replaced on the next subscription. A new helper of this kind follows the same
+shape - never an entity added in the function body with a `finalize` per subscriber, which leaves
+it in the world when nobody subscribes and takes it from everyone on the first unsubscription. An
+error thrown inside the subscribe function (`addEntity`'s name collision) reaches the subscriber's
+`error` callback, not the caller of `subscribe()`. Spec: `test/base/entities/controllers/
+inline-controller.spec.ts`.
+
 ### Per-world singletons: `GgWorld.getOrAddEntity`
 
 `getOrAddEntity(name, factory, type?)` keys a one-per-world entity on its world-unique name: it

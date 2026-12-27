@@ -72,6 +72,9 @@ where one exists.
   sensed every group). `bodyOptions` on a trigger no longer throws.
 - three: a primitive with `color: 0x000000` is black, and a `diffuse` texture with it is tinted
   black; it got a random color (the texture showed untinted).
+- core: `createInlineTickController` adds its entity on the first subscription and removes it when
+  the last subscriber unsubscribes; it was added on the call, never removed without a subscriber,
+  and removed for everyone by the first unsubscription.
 
 ## [0.0.93] - 2026-12-18
 
