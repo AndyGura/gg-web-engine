@@ -12,6 +12,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          # full history: each docs page's "Last updated" date is its file's last commit
+          fetch-depth: 0
 
       - name: Get commit message
         id: get_commit_message
@@ -92,12 +95,24 @@ jobs:
       # The docs deploy replaces the whole site, so pages of symbols that no longer exist disappear.
       # The Blender extensions repository (blender-extensions/, published by the steps below) is
       # the one thing on gh-pages the docs build doesn't produce: copy it into the site first.
+      # A clone that still fails after the retries fails the job here: deploying without the copy
+      # would delete every published add-on version from gh-pages.
       - name: Carry the Blender extensions repository over into the docs site
         if: env.PRE_RELEASE == 'true'
         run: |
-          git clone --depth 1 --branch gh-pages "https://github.com/${{ github.repository }}.git" /tmp/gh-pages-checkout 2>/dev/null || true
+          for attempt in 1 2 3; do
+            git clone --depth 1 --branch gh-pages "https://github.com/${{ github.repository }}.git" /tmp/gh-pages-checkout && break
+            rm -rf /tmp/gh-pages-checkout
+            sleep 15
+          done
+          if [ ! -d /tmp/gh-pages-checkout ]; then
+            echo "::error::Could not clone gh-pages; not deploying the docs site without blender-extensions/"
+            exit 1
+          fi
           if [ -d /tmp/gh-pages-checkout/blender-extensions ]; then
             cp -r /tmp/gh-pages-checkout/blender-extensions ./documentation/site/blender-extensions
+          else
+            echo "::warning::gh-pages has no blender-extensions/ to carry over"
           fi
 
       - name: Deploy to GitHub Pages
@@ -135,7 +150,8 @@ jobs:
         if: env.PRE_RELEASE == 'true'
         run: |
           mkdir -p /tmp/blender-extensions-repo
-          git clone --depth 1 --branch gh-pages "https://github.com/${{ github.repository }}.git" /tmp/gh-pages-checkout 2>/dev/null || true
+          # /tmp/gh-pages-checkout is gh-pages as it was before this release, cloned by the
+          # carry-over step above
           if [ -d /tmp/gh-pages-checkout/blender-extensions ]; then
             # Copy over every previously published zip (not just the old index.json, which
             # server-generate below rebuilds from scratch anyway) so past versions stay

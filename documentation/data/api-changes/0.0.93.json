@@ -155,38 +155,6 @@
    "from": ""
   },
   {
-   "key": "core:Renderer2dEntity.redrawWhenPaused",
-   "pkg": "core",
-   "name": "Renderer2dEntity.redrawWhenPaused",
-   "kind": "accessor",
-   "member": true,
-   "from": "IRendererEntity"
-  },
-  {
-   "key": "core:Renderer2dEntity.redrawIfPaused",
-   "pkg": "core",
-   "name": "Renderer2dEntity.redrawIfPaused",
-   "kind": "method",
-   "member": true,
-   "from": "IRendererEntity"
-  },
-  {
-   "key": "core:Renderer3dEntity.redrawWhenPaused",
-   "pkg": "core",
-   "name": "Renderer3dEntity.redrawWhenPaused",
-   "kind": "accessor",
-   "member": true,
-   "from": "IRendererEntity"
-  },
-  {
-   "key": "core:Renderer3dEntity.redrawIfPaused",
-   "pkg": "core",
-   "name": "Renderer3dEntity.redrawIfPaused",
-   "kind": "method",
-   "member": true,
-   "from": "IRendererEntity"
-  },
-  {
    "key": "core:Sprite3dEntity",
    "pkg": "core",
    "name": "Sprite3dEntity",
@@ -611,60 +579,12 @@
    "from": ""
   },
   {
-   "key": "three:ThreeParticleSystemComponent.buffers",
-   "pkg": "three",
-   "name": "ThreeParticleSystemComponent.buffers",
-   "kind": "property",
-   "member": true,
-   "from": "ThreeSpriteInstancesComponent"
-  },
-  {
-   "key": "three:ThreeParticleSystemComponent.cameraDirection",
-   "pkg": "three",
-   "name": "ThreeParticleSystemComponent.cameraDirection",
-   "kind": "property",
-   "member": true,
-   "from": "ThreeSpriteInstancesComponent"
-  },
-  {
-   "key": "three:ThreeParticleSystemComponent.cameraPosition",
-   "pkg": "three",
-   "name": "ThreeParticleSystemComponent.cameraPosition",
-   "kind": "property",
-   "member": true,
-   "from": "ThreeSpriteInstancesComponent"
-  },
-  {
-   "key": "three:ThreeParticleSystemComponent.dirty",
-   "pkg": "three",
-   "name": "ThreeParticleSystemComponent.dirty",
-   "kind": "property",
-   "member": true,
-   "from": "ThreeSpriteInstancesComponent"
-  },
-  {
-   "key": "three:ThreeParticleSystemComponent.viewUnitScale",
-   "pkg": "three",
-   "name": "ThreeParticleSystemComponent.viewUnitScale",
-   "kind": "property",
-   "member": true,
-   "from": "ThreeSpriteInstancesComponent"
-  },
-  {
    "key": "three:ThreeParticleSystemComponent.sortEnabled",
    "pkg": "three",
    "name": "ThreeParticleSystemComponent.sortEnabled",
    "kind": "accessor",
    "member": true,
    "from": "ThreeParticleSystemComponent"
-  },
-  {
-   "key": "three:ThreeParticleSystemComponent.beforeUpload",
-   "pkg": "three",
-   "name": "ThreeParticleSystemComponent.beforeUpload",
-   "kind": "method",
-   "member": true,
-   "from": "ThreeSpriteInstancesComponent"
   },
   {
    "key": "three:ThreeReflectionProbeComponent",
@@ -857,24 +777,6 @@
    "previous": "ThreeParticleSystemComponent"
   },
   {
-   "key": "three:ThreeParticleSystemComponent.entity",
-   "pkg": "three",
-   "name": "ThreeParticleSystemComponent.entity",
-   "kind": "property",
-   "member": true,
-   "from": "ThreeSpriteInstancesComponent",
-   "previous": "ThreeDisplayObjectComponent"
-  },
-  {
-   "key": "three:ThreeParticleSystemComponent.materialOptions",
-   "pkg": "three",
-   "name": "ThreeParticleSystemComponent.materialOptions",
-   "kind": "property",
-   "member": true,
-   "from": "ThreeSpriteInstancesComponent",
-   "previous": "ThreeDisplayObjectComponent"
-  },
-  {
    "key": "three:ThreeParticleSystemComponent.nativeGeometry",
    "pkg": "three",
    "name": "ThreeParticleSystemComponent.nativeGeometry",
@@ -902,15 +804,6 @@
    "previous": "ThreeParticleSystemComponent"
   },
   {
-   "key": "three:ThreeParticleSystemComponent.resourceOwnership",
-   "pkg": "three",
-   "name": "ThreeParticleSystemComponent.resourceOwnership",
-   "kind": "property",
-   "member": true,
-   "from": "ThreeSpriteInstancesComponent",
-   "previous": "ThreeDisplayObjectComponent"
-  },
-  {
    "key": "three:ThreeParticleSystemComponent.castShadow",
    "pkg": "three",
    "name": "ThreeParticleSystemComponent.castShadow",
@@ -918,24 +811,6 @@
    "member": true,
    "from": "ThreeSpriteInstancesComponent",
    "previous": "ThreeParticleSystemComponent"
-  },
-  {
-   "key": "three:ThreeParticleSystemComponent.name",
-   "pkg": "three",
-   "name": "ThreeParticleSystemComponent.name",
-   "kind": "accessor",
-   "member": true,
-   "from": "ThreeSpriteInstancesComponent",
-   "previous": "ThreeDisplayObjectComponent"
-  },
-  {
-   "key": "three:ThreeParticleSystemComponent.position",
-   "pkg": "three",
-   "name": "ThreeParticleSystemComponent.position",
-   "kind": "accessor",
-   "member": true,
-   "from": "ThreeSpriteInstancesComponent",
-   "previous": "ThreeDisplayObjectComponent"
   },
   {
    "key": "three:ThreeParticleSystemComponent.receiveShadow",
@@ -947,42 +822,6 @@
    "previous": "ThreeParticleSystemComponent"
   },
   {
-   "key": "three:ThreeParticleSystemComponent.rotation",
-   "pkg": "three",
-   "name": "ThreeParticleSystemComponent.rotation",
-   "kind": "accessor",
-   "member": true,
-   "from": "ThreeSpriteInstancesComponent",
-   "previous": "ThreeDisplayObjectComponent"
-  },
-  {
-   "key": "three:ThreeParticleSystemComponent.scale",
-   "pkg": "three",
-   "name": "ThreeParticleSystemComponent.scale",
-   "kind": "accessor",
-   "member": true,
-   "from": "ThreeSpriteInstancesComponent",
-   "previous": "ThreeDisplayObjectComponent"
-  },
-  {
-   "key": "three:ThreeParticleSystemComponent.visible",
-   "pkg": "three",
-   "name": "ThreeParticleSystemComponent.visible",
-   "kind": "accessor",
-   "member": true,
-   "from": "ThreeSpriteInstancesComponent",
-   "previous": "ThreeDisplayObjectComponent"
-  },
-  {
-   "key": "three:ThreeParticleSystemComponent.addChild",
-   "pkg": "three",
-   "name": "ThreeParticleSystemComponent.addChild",
-   "kind": "method",
-   "member": true,
-   "from": "ThreeSpriteInstancesComponent",
-   "previous": "ThreeDisplayObjectComponent"
-  },
-  {
    "key": "three:ThreeParticleSystemComponent.addToWorld",
    "pkg": "three",
    "name": "ThreeParticleSystemComponent.addToWorld",
@@ -992,15 +831,6 @@
    "previous": "ThreeParticleSystemComponent"
   },
   {
-   "key": "three:ThreeParticleSystemComponent.disableRenderLayer",
-   "pkg": "three",
-   "name": "ThreeParticleSystemComponent.disableRenderLayer",
-   "kind": "method",
-   "member": true,
-   "from": "ThreeSpriteInstancesComponent",
-   "previous": "ThreeDisplayObjectComponent"
-  },
-  {
    "key": "three:ThreeParticleSystemComponent.dispose",
    "pkg": "three",
    "name": "ThreeParticleSystemComponent.dispose",
@@ -1008,51 +838,6 @@
    "member": true,
    "from": "ThreeSpriteInstancesComponent",
    "previous": "ThreeParticleSystemComponent"
-  },
-  {
-   "key": "three:ThreeParticleSystemComponent.enableRenderLayer",
-   "pkg": "three",
-   "name": "ThreeParticleSystemComponent.enableRenderLayer",
-   "kind": "method",
-   "member": true,
-   "from": "ThreeSpriteInstancesComponent",
-   "previous": "ThreeDisplayObjectComponent"
-  },
-  {
-   "key": "three:ThreeParticleSystemComponent.getBoundings",
-   "pkg": "three",
-   "name": "ThreeParticleSystemComponent.getBoundings",
-   "kind": "method",
-   "member": true,
-   "from": "ThreeSpriteInstancesComponent",
-   "previous": "ThreeDisplayObjectComponent"
-  },
-  {
-   "key": "three:ThreeParticleSystemComponent.getLocalBoundings",
-   "pkg": "three",
-   "name": "ThreeParticleSystemComponent.getLocalBoundings",
-   "kind": "method",
-   "member": true,
-   "from": "ThreeSpriteInstancesComponent",
-   "previous": "ThreeDisplayObjectComponent"
-  },
-  {
-   "key": "three:ThreeParticleSystemComponent.isEmpty",
-   "pkg": "three",
-   "name": "ThreeParticleSystemComponent.isEmpty",
-   "kind": "method",
-   "member": true,
-   "from": "ThreeSpriteInstancesComponent",
-   "previous": "ThreeDisplayObjectComponent"
-  },
-  {
-   "key": "three:ThreeParticleSystemComponent.isRenderLayerEnabled",
-   "pkg": "three",
-   "name": "ThreeParticleSystemComponent.isRenderLayerEnabled",
-   "kind": "method",
-   "member": true,
-   "from": "ThreeSpriteInstancesComponent",
-   "previous": "ThreeDisplayObjectComponent"
   },
   {
    "key": "three:ThreeParticleSystemComponent.makeUnique",
@@ -1073,15 +858,6 @@
    "previous": "ThreeParticleSystemComponent"
   },
   {
-   "key": "three:ThreeParticleSystemComponent.removeChild",
-   "pkg": "three",
-   "name": "ThreeParticleSystemComponent.removeChild",
-   "kind": "method",
-   "member": true,
-   "from": "ThreeSpriteInstancesComponent",
-   "previous": "ThreeDisplayObjectComponent"
-  },
-  {
    "key": "three:ThreeParticleSystemComponent.removeFromWorld",
    "pkg": "three",
    "name": "ThreeParticleSystemComponent.removeFromWorld",
@@ -1092,11 +868,11 @@
   }
  ],
  "counts": {
-  "added": 99,
+  "added": 89,
   "removed": 0,
   "changed": 6,
-  "moved": 27,
+  "moved": 11,
   "newSymbols": 60,
-  "newMembers": 39
+  "newMembers": 29
  }
 }

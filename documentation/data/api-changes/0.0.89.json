@@ -27,28 +27,12 @@
    "from": "AmmoBodyComponent"
   },
   {
-   "key": "ammo:AmmoRaycastVehicleComponent.moveTransformByFrame",
-   "pkg": "ammo",
-   "name": "AmmoRaycastVehicleComponent.moveTransformByFrame",
-   "kind": "method",
-   "member": true,
-   "from": "AmmoRigidBodyComponent"
-  },
-  {
    "key": "ammo:AmmoRaycastVehicleComponent.onFrameSwitch",
    "pkg": "ammo",
    "name": "AmmoRaycastVehicleComponent.onFrameSwitch",
    "kind": "method",
    "member": true,
    "from": "AmmoRaycastVehicleComponent"
-  },
-  {
-   "key": "ammo:AmmoRaycastVehicleComponent.updateAabbInWorld",
-   "pkg": "ammo",
-   "name": "AmmoRaycastVehicleComponent.updateAabbInWorld",
-   "kind": "method",
-   "member": true,
-   "from": "AmmoRigidBodyComponent"
   },
   {
    "key": "ammo:AmmoRigidBodyComponent.moveTransformByFrame",
@@ -179,14 +163,6 @@
    "from": "CharacterController3dEntity"
   },
   {
-   "key": "core:DirectionInput.running$",
-   "pkg": "core",
-   "name": "DirectionInput.running$",
-   "kind": "accessor",
-   "member": true,
-   "from": "IInput"
-  },
-  {
    "key": "core:DirectionInput.pressDirection",
    "pkg": "core",
    "name": "DirectionInput.pressDirection",
@@ -235,30 +211,6 @@
    "from": "FreeCameraController"
   },
   {
-   "key": "core:GamepadInput.running$",
-   "pkg": "core",
-   "name": "GamepadInput.running$",
-   "kind": "accessor",
-   "member": true,
-   "from": "IInput"
-  },
-  {
-   "key": "core:Gg2dWorld.isBeforePhysicsStep",
-   "pkg": "core",
-   "name": "Gg2dWorld.isBeforePhysicsStep",
-   "kind": "accessor",
-   "member": true,
-   "from": "GgWorld"
-  },
-  {
-   "key": "core:Gg2dWorld.onPhysicsStepped",
-   "pkg": "core",
-   "name": "Gg2dWorld.onPhysicsStepped",
-   "kind": "method",
-   "member": true,
-   "from": "GgWorld"
-  },
-  {
    "key": "core:Gg3dWorld.frame",
    "pkg": "core",
    "name": "Gg3dWorld.frame",
@@ -281,14 +233,6 @@
    "kind": "accessor",
    "member": true,
    "from": "Gg3dWorld"
-  },
-  {
-   "key": "core:Gg3dWorld.isBeforePhysicsStep",
-   "pkg": "core",
-   "name": "Gg3dWorld.isBeforePhysicsStep",
-   "kind": "accessor",
-   "member": true,
-   "from": "GgWorld"
   },
   {
    "key": "core:Gg3dWorld.pendingFrame",
@@ -403,14 +347,6 @@
    "from": "IInput"
   },
   {
-   "key": "core:KeyboardInput.running$",
-   "pkg": "core",
-   "name": "KeyboardInput.running$",
-   "kind": "accessor",
-   "member": true,
-   "from": "IInput"
-  },
-  {
    "key": "core:Light3dEntity.onFrameSwitch",
    "pkg": "core",
    "name": "Light3dEntity.onFrameSwitch",
@@ -425,14 +361,6 @@
    "kind": "method",
    "member": true,
    "from": "MapGraph3dEntity"
-  },
-  {
-   "key": "core:MouseInput.running$",
-   "pkg": "core",
-   "name": "MouseInput.running$",
-   "kind": "accessor",
-   "member": true,
-   "from": "IInput"
   },
   {
    "key": "core:MoverCorrection.static toGlobal",
@@ -569,14 +497,6 @@
    "kind": "method",
    "member": true,
    "from": "IPhysicsWorld3dComponent"
-  },
-  {
-   "key": "core:IRaycastVehicleComponent.onFrameSwitch",
-   "pkg": "core",
-   "name": "IRaycastVehicleComponent.onFrameSwitch",
-   "kind": "method",
-   "member": true,
-   "from": "IRigidBody3dComponent"
   },
   {
    "key": "core:IRigidBody3dComponent.onFrameSwitch",
@@ -931,22 +851,6 @@
    "from": "MatterTriggerComponent"
   },
   {
-   "key": "mobile-controls:TiltInput.running$",
-   "pkg": "mobile-controls",
-   "name": "TiltInput.running$",
-   "kind": "accessor",
-   "member": true,
-   "from": "IInput"
-  },
-  {
-   "key": "multiplayer:Network2dController.worldFrame",
-   "pkg": "multiplayer",
-   "name": "Network2dController.worldFrame",
-   "kind": "method",
-   "member": true,
-   "from": "NetworkController"
-  },
-  {
    "key": "multiplayer:Network3dController.worldFrame",
    "pkg": "multiplayer",
    "name": "Network3dController.worldFrame",
@@ -1001,14 +905,6 @@
    "kind": "property",
    "member": true,
    "from": "Rapier3dTriggerComponent"
-  },
-  {
-   "key": "rapier3d:Rapier3dTriggerComponent.onFrameSwitch",
-   "pkg": "rapier3d",
-   "name": "Rapier3dTriggerComponent.onFrameSwitch",
-   "kind": "method",
-   "member": true,
-   "from": "Rapier3dRigidBodyComponent"
   },
   {
    "key": "rapier3d:Rapier3dWorldComponent.static FRAME_SWITCH_STEP",
@@ -1435,11 +1331,11 @@
   }
  ],
  "counts": {
-  "added": 134,
+  "added": 121,
   "removed": 2,
   "changed": 41,
   "moved": 1,
   "newSymbols": 32,
-  "newMembers": 102
+  "newMembers": 89
  }
 }

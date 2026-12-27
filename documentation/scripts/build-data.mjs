@@ -81,5 +81,6 @@ write('meta.json', {
   generatedAt: new Date().toISOString(),
   typedocWarnings: typedoc.warnings,
   brokenLinks: api.brokenLinks,
+  unplacedLinks: api.unplacedLinks,
 });
 step('wrote .generated/');

@@ -56,12 +56,16 @@ export function buildApiModel(project, { exampleUsage = new Map() } = {}) {
   // ------------------------------------------------------------ index every reflection by id
   const byId = new Map();
   const parentOf = new Map();
+  // object types of a type: `{ ... }`, and the ones inside `A & { ... }` or `A | { ... }`
+  const objectTypes = t =>
+    t?.type === 'reflection' && t.declaration ? [t.declaration] : t?.type === 'intersection' || t?.type === 'union' ? t.types.flatMap(objectTypes) : [];
   const walk = (r, parent) => {
     byId.set(r.id, r);
     if (parent) parentOf.set(r.id, parent);
     for (const c of r.children || []) walk(c, r);
     for (const s of r.signatures || []) walk(s, r);
-    if (r.type?.type === 'reflection' && r.type.declaration) walk(r.type.declaration, r);
+    for (const p of r.parameters || []) walk(p, r);
+    for (const d of objectTypes(r.type)) walk(d, r);
   };
   walk(project);
 
@@ -94,22 +98,27 @@ export function buildApiModel(project, { exampleUsage = new Map() } = {}) {
   const anchorOf = r => (r.flags?.isStatic ? `static-${r.name}` : r.name);
 
   /** Where reflection `id` is documented: its page, or its page plus the member's anchor. */
+  const SIGNATURES = [4096, 16384, 524288, 1048576];
   const resolve = id => {
     const top = symbolOf.get(id);
     if (top) return { url: top.page.url, name: top.page.name };
-    const r = byId.get(id);
-    if (!r) return undefined;
-    // members, enum members and signatures: walk up to the top-level symbol
-    let member = r;
-    let parent = parentOf.get(r.id);
-    if ([4096, 16384, 524288, 1048576].includes(r.kind) && parent) {
-      member = parent;
-      parent = parentOf.get(parent.id);
-    }
-    if (parent && symbolOf.has(parent.id)) {
-      const { page } = symbolOf.get(parent.id);
-      if (isHidden(member)) return { url: page.url, name: page.name };
-      return { url: `${page.url}#${anchorOf(member)}`, name: `${parent.name}.${member.name}` };
+    // climb to the top-level symbol (from a parameter, a signature, a member of an object type);
+    // `chain` holds the reflections passed on the way, the top-level symbol's child last
+    const chain = [];
+    for (let r = byId.get(id); r; r = parentOf.get(r.id)) {
+      if (!symbolOf.has(r.id)) {
+        chain.push(r);
+        continue;
+      }
+      const { page } = symbolOf.get(r.id);
+      // the page has an anchor for a class's, interface's or enum's member, and for a member of the
+      // symbol's own object type (`type X = { a, b: { c } }` - `c` goes to `b`), not for a function's
+      // signature or a member of `A & { a }`
+      let member = chain.at(-1);
+      if (member?.kind === 65536) member = r.type?.type === 'reflection' && r.type.declaration === member && !member.signatures?.length ? chain.at(-2) : undefined;
+      else if (SIGNATURES.includes(member?.kind)) member = undefined;
+      if (!member || isHidden(member)) return { url: page.url, name: page.name };
+      return { url: `${page.url}#${anchorOf(member)}`, name: `${r.name}.${member.name}` };
     }
     return undefined;
   };
@@ -271,7 +280,7 @@ export function buildApiModel(project, { exampleUsage = new Map() } = {}) {
   };
 
   // ------------------------------------------------------------ assemble pages
-  const out = { packages: [], pages: {}, brokenLinks: render.brokenLinks };
+  const out = { packages: [], pages: {}, brokenLinks: render.brokenLinks, unplacedLinks: render.unplacedLinks };
   for (const page of pages.values()) {
     const first = page.decls[0];
     const decls = page.decls.map(r => declModel(r, page.pkg));

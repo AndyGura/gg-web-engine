@@ -113,7 +113,18 @@ doc-coverage check compares against) and replaces the snapshot. The workflow the
 version bump, the rolled changelog and `documentation/data` back to `main`, tags the release, copies
 `gh-pages`'s `blender-extensions/` into `documentation/site` and deploys the site with
 `keep_files: false`, so the previous site's pages (symbols that no longer exist) are removed while
-the Blender extensions repository stays.
+the Blender extensions repository stays. The job checks out the full history (`fetch-depth: 0`):
+each guide's "Last updated" date is its file's last commit, and a shallow clone would give every
+guide the release commit's date.
+
+The copy clones `gh-pages` (three attempts). When every attempt fails, the job stops there, before
+the deploy, because deploying without the copy would delete every published add-on version. npm,
+the release commit and the tag are done by then; the site still shows the previous release and
+the add-on isn't published. Don't rerun the job (it would fail at `npm publish`). Check out the
+`X.Y.Z` tag, `npm install` at the root and `npm ci` in `documentation/`, then run
+`DOCS_SOURCE_REF=X.Y.Z bash documentation/generate.sh` (no `--release`: the release's `data/` is
+already committed). In a `gh-pages` clone, replace everything except `blender-extensions/` with
+`documentation/site`, commit and push. Then publish the add-on by hand as described below.
 
 ## The runner image is pinned
 

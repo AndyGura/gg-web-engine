@@ -11,8 +11,9 @@ export const collections = {
         // Repo paths (files or folders) whose behavior the page describes. scripts/check-docs.mjs
         // lists the pages whose sources changed since `verified`, so an agent re-checks them.
         sources: z.array(z.string()).default([]),
-        // The commit the page was last checked against.
-        verified: z.string().optional(),
+        // The commit the page was last checked against, quoted: YAML reads an unquoted all-digit
+        // hash as a number (and `0123456` as 123456), which would link the wrong commit.
+        verified: z.string({ error: "verified: quote the commit hash, e.g. `verified: '1234567'`" }).optional(),
       }),
     }),
   }),

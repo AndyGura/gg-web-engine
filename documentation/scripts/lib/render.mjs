@@ -21,6 +21,7 @@ export class Renderer {
   constructor(resolve) {
     this.resolve = resolve;
     this.brokenLinks = [];
+    this.unplacedLinks = [];
   }
 
   // ---------------------------------------------------------------- types
@@ -192,6 +193,8 @@ export class Renderer {
         if (typeof part.target === 'number') {
           const target = this.resolve(part.target);
           if (target) return `[${shown}](${target.url})`;
+          // TypeDoc resolved it, but to nothing with a page here
+          this.unplacedLinks.push({ owner, link: label });
         } else if (typeof part.target === 'string') {
           return `[${shown}](${part.target})`;
         }

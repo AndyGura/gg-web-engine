@@ -1,7 +1,8 @@
 // The public API as a flat list of symbols with a hash of each one's signature, so two versions
 // can be compared: what was added, removed, changed, or moved to another class in the hierarchy.
 // A class's inherited members are part of its API, so they are in its list too; a member that
-// moved from a class to its parent shows as "moved", not as removed and added.
+// moved from a class to its parent shows as "moved", not as removed and added. The diff lists an
+// inherited member once, on the class it comes from.
 //
 // data/api-snapshot.json holds the last release's list; data/api-changes/X.json the difference
 // release X made; data/api-history.json one row of counts per release. `--release X` (the release
@@ -98,13 +99,21 @@ export function diffSnapshots(a, b) {
   const newTop = new Set(added.filter(x => !x.member).map(x => `${x.pkg}:${x.name}`));
   const goneTop = new Set(removed.filter(x => !x.member).map(x => `${x.pkg}:${x.name}`));
   const topOf = x => `${x.pkg}:${x.name.split('.')[0]}`;
+  // An inherited member is listed on the class it comes from. `from` is the immediate parent (TypeDoc's
+  // inheritedFrom), so a subclass's entry is dropped when the parent's own entry for the member is in
+  // the snapshot, and kept when it isn't (the parent isn't exported). A move is listed on the class
+  // the member moved from or to, not on every class that inherits it.
+  const membersOf = snapshot => new Set(Object.keys(snapshot).map(k => k.slice(k.indexOf(':') + 1)));
+  const membersA = membersOf(a);
+  const membersB = membersOf(b);
+  const own = x => x.name.split('.')[0];
+  const listedHere = (x, members) => !x.member || !x.from || x.from === own(x) || !members.has(`${x.from}.${x.name.split(/\.(.+)/)[1]}`);
   const result = {
-    added: added.filter(x => !x.member || !newTop.has(topOf(x))),
-    removed: removed.filter(x => !x.member || !goneTop.has(topOf(x))),
-    changed: changed.filter(x => x.from === '' || x.from === x.name.split('.')[0]),
-    moved,
+    added: added.filter(x => (!x.member || !newTop.has(topOf(x))) && listedHere(x, membersB)),
+    removed: removed.filter(x => (!x.member || !goneTop.has(topOf(x))) && listedHere(x, membersA)),
+    changed: changed.filter(x => listedHere(x, membersB)),
+    moved: moved.filter(x => x.previous === own(x) || x.from === own(x)),
   };
-  // an inherited member that changed is listed once, on the class declaring it
   result.counts = {
     added: result.added.length,
     removed: result.removed.length,

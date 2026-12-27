@@ -56,7 +56,9 @@ undocumented ones than at the last release, so new public API comes with its doc
 - `@param name - text` when the name and type don't say it; `@returns` when the value needs
   explaining; `@example` with a ```` ```ts ```` fence; `@typeParam` (not `@typeparam`).
 - `{@link Name}` / `{@link Name.member}` link to exported symbols only; anything else is a broken
-  link that fails `check-docs`.
+  link that fails `check-docs`. A link to a member of a type alias's own object type
+  (`type X = { a }`) goes to that member's anchor; a member of `A & { a }`, of a nested object
+  type, or a parameter goes to the symbol's page (a parameter: its constructor or method).
 - TypeDoc shows accessors, not their backing fields: put the comment on the getter.
 - A member implementing an interface member inherits its doc; document it only for what the
   implementation adds. A class or interface does **not** get away with that: without a comment of
@@ -88,7 +90,7 @@ sidebar:
 sources:
   - packages/core/src/base/entities/i-entity.ts
   - packages/core/src/base/gg-world.ts
-verified: 35a1eee7  # the commit the page was last checked against: git rev-parse --short HEAD
+verified: '35a1eee7'  # the commit the page was last checked against (git rev-parse --short HEAD), quoted
 ---
 import Api from '../../../../components/guides/Api.astro';
 import { Aside, Tabs, TabItem, Steps } from '@astrojs/starlight/components';
@@ -99,7 +101,11 @@ import { Aside, Tabs, TabItem, Steps } from '@astrojs/starlight/components';
   commit, or a working tree, that doesn't also edit the page, and prints the page's known-bug
   passages. Re-read it against the code and fix what changed, in the same change as the code; when
   nothing needs rewriting, set `verified` to the current commit (`git rev-parse --short HEAD`).
-  Either edit marks the page as checked for that change.
+  Either edit marks the page as checked for that change. Quote the hash: YAML reads an all-digit
+  one as a number, and the build rejects it. The release job's `X.Y.Z release` commit (versions,
+  bundle sizes, the rolled changelog) never counts as a source change. A `verified` commit that
+  isn't in the history (made on a branch that was squash-merged) is replaced by the commit that
+  last changed the guide's `verified` line.
 - **Known bugs.** A passage that describes a bug, or a workaround for one (a missing default, an
   option a backend ignores), gets a comment next to it: `{/* known-bug: <the bug>. Rewrite this
   paragraph with the fix: <card link> */}` (inline at the end of a list item, on its own line
@@ -161,7 +167,9 @@ request; the build fails when the image is missing.
 The release job runs `generate.sh --release X.Y.Z` after publishing: it writes
 `data/api-changes/X.Y.Z.json` (the diff against `data/api-snapshot.json`), appends a row to
 `data/api-history.json` (public symbols and documented share per package, which the coverage
-ratchet compares against) and replaces the snapshot. `DOCS_SOURCE_REF=X.Y.Z` makes source links
+ratchet compares against) and replaces the snapshot. The diff lists an inherited member once, on
+the class it comes from (on each subclass only when that class isn't exported), and a move only on
+the class the member moved from or to. `DOCS_SOURCE_REF=X.Y.Z` makes source links
 point at the release tag. The job commits `data/` with the release and deploys `site/` to
 GitHub Pages, replacing the whole site except `blender-extensions/`.
 

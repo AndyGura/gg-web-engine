@@ -8,7 +8,7 @@
 // Build the examples first (examples/build_examples.sh, or `npm ci && npm run build` in each);
 // the script serves their dist/ folders with examples/serve_gallery.mjs, laid out like the CDN.
 //
-//   node scripts/capture-banners.mjs                    every example without a screenshot yet
+//   node scripts/capture-banners.mjs [dir...]           these examples, or all, if they have no screenshot yet
 //   node scripts/capture-banners.mjs --force [dir...]   (re)capture these, or all
 //   node scripts/capture-banners.mjs --check [dir...]   smoke-test these, or all; write nothing
 //   node scripts/capture-banners.mjs --base URL         capture from a deployed gallery instead
@@ -29,9 +29,16 @@ const check = args.includes('--check');
 const baseIndex = args.indexOf('--base');
 const dirs = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--base');
 const registry = JSON.parse(readFileSync(`${REPO_ROOT}/examples/examples.json`, 'utf8'));
-const todo = registry.examples.filter(e => (dirs.length ? dirs.includes(e.dir) : force || check || !existsSync(`${DOCS_ROOT}/public/examples/${bannerFile(e.dir)}`)));
+const unknown = dirs.filter(d => !registry.examples.some(e => e.dir === d));
+if (unknown.length) {
+  console.error(`Not in examples/examples.json: ${unknown.join(', ')}`);
+  process.exit(1);
+}
+const todo = registry.examples.filter(
+  e => (!dirs.length || dirs.includes(e.dir)) && (force || check || !existsSync(`${DOCS_ROOT}/public/examples/${bannerFile(e.dir)}`)),
+);
 if (!todo.length) {
-  console.log('Every example has a screenshot; pass --force to capture again.');
+  console.log(`${dirs.length ? 'These examples have' : 'Every example has'} a screenshot; pass --force to capture again.`);
   process.exit(0);
 }
 

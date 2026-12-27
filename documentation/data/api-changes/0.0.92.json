@@ -3,38 +3,6 @@
  "previous": "0.0.91",
  "added": [
   {
-   "key": "audio:WebAudioScene2dComponent.endUpdateHold",
-   "pkg": "audio",
-   "name": "WebAudioScene2dComponent.endUpdateHold",
-   "kind": "method",
-   "member": true,
-   "from": "WebAudioSceneComponentBase"
-  },
-  {
-   "key": "audio:WebAudioScene2dComponent.holdUntilUpdate",
-   "pkg": "audio",
-   "name": "WebAudioScene2dComponent.holdUntilUpdate",
-   "kind": "method",
-   "member": true,
-   "from": "WebAudioSceneComponentBase"
-  },
-  {
-   "key": "audio:WebAudioScene3dComponent.endUpdateHold",
-   "pkg": "audio",
-   "name": "WebAudioScene3dComponent.endUpdateHold",
-   "kind": "method",
-   "member": true,
-   "from": "WebAudioSceneComponentBase"
-  },
-  {
-   "key": "audio:WebAudioScene3dComponent.holdUntilUpdate",
-   "pkg": "audio",
-   "name": "WebAudioScene3dComponent.holdUntilUpdate",
-   "kind": "method",
-   "member": true,
-   "from": "WebAudioSceneComponentBase"
-  },
-  {
    "key": "audio:WebAudioSceneComponentBase.endUpdateHold",
    "pkg": "audio",
    "name": "WebAudioSceneComponentBase.endUpdateHold",
@@ -51,22 +19,6 @@
    "from": "WebAudioSceneComponentBase"
   },
   {
-   "key": "audio:WebAudioSource2dComponent.spatialWrite",
-   "pkg": "audio",
-   "name": "WebAudioSource2dComponent.spatialWrite",
-   "kind": "method",
-   "member": true,
-   "from": "WebAudioSourceComponentBase"
-  },
-  {
-   "key": "audio:WebAudioSource3dComponent.spatialWrite",
-   "pkg": "audio",
-   "name": "WebAudioSource3dComponent.spatialWrite",
-   "kind": "method",
-   "member": true,
-   "from": "WebAudioSourceComponentBase"
-  },
-  {
    "key": "audio:WebAudioSourceComponentBase.spatialWrite",
    "pkg": "audio",
    "name": "WebAudioSourceComponentBase.spatialWrite",
@@ -81,70 +33,6 @@
    "kind": "method",
    "member": true,
    "from": "Backdrop3dEntity"
-  },
-  {
-   "key": "core:Gg2dLevelLoader.fetchStallTimeout",
-   "pkg": "core",
-   "name": "Gg2dLevelLoader.fetchStallTimeout",
-   "kind": "property",
-   "member": true,
-   "from": "LevelLoader"
-  },
-  {
-   "key": "core:Gg2dLevelLoader.fetchFile",
-   "pkg": "core",
-   "name": "Gg2dLevelLoader.fetchFile",
-   "kind": "method",
-   "member": true,
-   "from": "LevelLoader"
-  },
-  {
-   "key": "core:Gg2dLoader.fetchStallTimeout",
-   "pkg": "core",
-   "name": "Gg2dLoader.fetchStallTimeout",
-   "kind": "property",
-   "member": true,
-   "from": "Gg2dLevelLoader"
-  },
-  {
-   "key": "core:Gg2dLoader.fetchFile",
-   "pkg": "core",
-   "name": "Gg2dLoader.fetchFile",
-   "kind": "method",
-   "member": true,
-   "from": "Gg2dLevelLoader"
-  },
-  {
-   "key": "core:Gg3dLevelLoader.fetchStallTimeout",
-   "pkg": "core",
-   "name": "Gg3dLevelLoader.fetchStallTimeout",
-   "kind": "property",
-   "member": true,
-   "from": "LevelLoader"
-  },
-  {
-   "key": "core:Gg3dLevelLoader.fetchFile",
-   "pkg": "core",
-   "name": "Gg3dLevelLoader.fetchFile",
-   "kind": "method",
-   "member": true,
-   "from": "LevelLoader"
-  },
-  {
-   "key": "core:Gg3dLoader.fetchStallTimeout",
-   "pkg": "core",
-   "name": "Gg3dLoader.fetchStallTimeout",
-   "kind": "property",
-   "member": true,
-   "from": "Gg3dLevelLoader"
-  },
-  {
-   "key": "core:Gg3dLoader.fetchFile",
-   "pkg": "core",
-   "name": "Gg3dLoader.fetchFile",
-   "kind": "method",
-   "member": true,
-   "from": "Gg3dLevelLoader"
   },
   {
    "key": "core:HttpStatusError",
@@ -217,22 +105,6 @@
    "kind": "accessor",
    "member": true,
    "from": "Renderer3dEntity"
-  },
-  {
-   "key": "core:IAudioScene2dComponent.holdUntilUpdate",
-   "pkg": "core",
-   "name": "IAudioScene2dComponent.holdUntilUpdate",
-   "kind": "method",
-   "member": true,
-   "from": "IAudioSceneComponent"
-  },
-  {
-   "key": "core:IAudioScene3dComponent.holdUntilUpdate",
-   "pkg": "core",
-   "name": "IAudioScene3dComponent.holdUntilUpdate",
-   "kind": "method",
-   "member": true,
-   "from": "IAudioSceneComponent"
   },
   {
    "key": "core:IAudioSceneComponent.holdUntilUpdate",
@@ -323,60 +195,12 @@
    "from": ""
   },
   {
-   "key": "three:ThreeComposerRendererComponent.drawBackdrops",
-   "pkg": "three",
-   "name": "ThreeComposerRendererComponent.drawBackdrops",
-   "kind": "accessor",
-   "member": true,
-   "from": "ThreeRendererComponent"
-  },
-  {
-   "key": "three:ThreeComposerRendererComponent.backdropCamera",
-   "pkg": "three",
-   "name": "ThreeComposerRendererComponent.backdropCamera",
-   "kind": "method",
-   "member": true,
-   "from": "ThreeRendererComponent"
-  },
-  {
-   "key": "three:ThreeComposerRendererComponent.backdropsToDraw",
-   "pkg": "three",
-   "name": "ThreeComposerRendererComponent.backdropsToDraw",
-   "kind": "method",
-   "member": true,
-   "from": "ThreeRendererComponent"
-  },
-  {
-   "key": "three:ThreeComposerRendererComponent.onDrawBackdropsChanged",
-   "pkg": "three",
-   "name": "ThreeComposerRendererComponent.onDrawBackdropsChanged",
-   "kind": "method",
-   "member": true,
-   "from": "ThreeRendererComponent"
-  },
-  {
-   "key": "three:ThreeRendererComponent.drawBackdrops",
-   "pkg": "three",
-   "name": "ThreeRendererComponent.drawBackdrops",
-   "kind": "accessor",
-   "member": true,
-   "from": "IRenderer3dComponent"
-  },
-  {
    "key": "three:ThreeRendererComponent.backdropCamera",
    "pkg": "three",
    "name": "ThreeRendererComponent.backdropCamera",
    "kind": "method",
    "member": true,
    "from": "ThreeRendererComponent"
-  },
-  {
-   "key": "three:ThreeRendererComponent.backdropsToDraw",
-   "pkg": "three",
-   "name": "ThreeRendererComponent.backdropsToDraw",
-   "kind": "method",
-   "member": true,
-   "from": "IRenderer3dComponent"
   },
   {
    "key": "three:ThreeRendererComponent.onDrawBackdropsChanged",
@@ -513,11 +337,11 @@
  ],
  "moved": [],
  "counts": {
-  "added": 50,
+  "added": 28,
   "removed": 1,
   "changed": 12,
   "moved": 0,
   "newSymbols": 7,
-  "newMembers": 43
+  "newMembers": 21
  }
 }

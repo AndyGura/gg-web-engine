@@ -7,7 +7,8 @@
 // 2. Every <Api name="..."> / <ApiCards names={[...]}> in a guide names a symbol that exists, and
 //    every root-relative Markdown link (`/learn/...`, `/api/...`) points at a page of the site.
 // 3. No package has more public symbols without a doc comment than at the last release
-//    (data/api-history.json), and no doc comment links to a symbol that doesn't resolve.
+//    (data/api-history.json), and no doc comment links to a symbol that doesn't resolve or that no
+//    page documents.
 // 4. Guides whose `sources` changed since the commit in their `verified` front matter, uncommitted
 //    changes included, without the guide being edited in the same commit are listed with their
 //    `known-bug:` comments (a warning, not a failure): an agent or a person re-reads them against the code.
@@ -51,8 +52,19 @@ function frontmatter(text) {
 // A source change counts as checked when the same commit also edits the guide (for uncommitted
 // changes: when the guide has uncommitted edits too), which is the rule "update the guide in the
 // same change". A stale guide is listed with its `known-bug:` comments, the passages a bug fix rewrites.
+// The release job's `X.Y.Z release` commit (versions, bundle sizes, the rolled changelog) changes no
+// behavior a guide describes, so it doesn't count.
+const RELEASE_COMMIT = /^\d+\.\d+\.\d+ release$/;
 function staleGuides(files) {
-  const git = args => execFileSync('git', args, { cwd: REPO_ROOT, encoding: 'utf8' });
+  const git = args => execFileSync('git', args, { cwd: REPO_ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  const isAncestor = commit => {
+    try {
+      git(['merge-base', '--is-ancestor', commit, 'HEAD']);
+      return true;
+    } catch {
+      return false;
+    }
+  };
   for (const file of files) {
     const text = readFileSync(file, 'utf8');
     const fm = frontmatter(text);
@@ -62,16 +74,19 @@ function staleGuides(files) {
       warnings.push(`${rel}: has sources but no \`verified\` commit`);
       continue;
     }
-    const changed = new Set();
-    try {
-      // one NUL-led record per commit: the files it touched among the guide and its sources
-      for (const commit of git(['log', '--format=%x00', '--name-only', `${fm.verified}..HEAD`, '--', rel, ...fm.sources]).split('\0').slice(1)) {
-        const names = commit.split('\n').filter(Boolean);
-        if (!names.includes(rel)) names.forEach(n => changed.add(n));
-      }
-    } catch {
+    // A `verified` commit made on a branch that was squash-merged isn't in this history: the commit
+    // that last set the guide's `verified` line (the squash commit) stands in for it.
+    const since = isAncestor(fm.verified) ? fm.verified : git(['log', '-1', '--format=%H', '-G^verified:', '--', rel]).trim();
+    if (!since) {
       warnings.push(`${rel}: verified commit ${fm.verified} is not in this checkout's history`);
       continue;
+    }
+    const changed = new Set();
+    // one NUL-led record per commit: its subject, then the files it touched among the guide and its sources
+    for (const commit of git(['log', '--format=%x00%s', '--name-only', `${since}..HEAD`, '--', rel, ...fm.sources]).split('\0').slice(1)) {
+      const [subject, ...names] = commit.split('\n').filter(Boolean);
+      if (RELEASE_COMMIT.test(subject)) continue;
+      if (!names.includes(rel)) names.forEach(n => changed.add(n));
     }
     if (!git(['status', '--porcelain', '--', rel]).trim()) {
       for (const n of git(['diff', '--name-only', 'HEAD', '--', ...fm.sources]).split('\n').filter(Boolean)) changed.add(n);
@@ -152,7 +167,8 @@ if (only) {
   const { compile } = await import('@mdx-js/mdx');
   for (const file of only.filter(f => f.endsWith('.mdx'))) {
     try {
-      await compile(readFileSync(file, 'utf8').replace(/^---\n[\s\S]*?\n---\n/, ''));
+      // front matter blanked rather than removed, so error lines match the file's
+      await compile(readFileSync(file, 'utf8').replace(/^---\n[\s\S]*?\n---\n/, fm => '\n'.repeat(fm.split('\n').length - 1)));
     } catch (e) {
       failures.push(`${relative(REPO_ROOT, file)}:${e.line ?? '?'}: MDX syntax: ${e.reason ?? e.message}`);
     }
@@ -218,15 +234,18 @@ for (const w of new Set(meta.typedocWarnings)) {
   if (owner && api.pages[`${owner[1]}/${owner[2].toLowerCase()}`]?.external) continue;
   failures.push(`doc comment link: ${plain}`);
 }
+// links TypeDoc resolved, to something no page of the site documents
+for (const link of new Set((meta.unplacedLinks ?? []).map(l => `${l.owner}: {@link ${l.link}}`))) failures.push(`doc comment link with no page to point at: ${link}`);
 
 staleGuides(files);
 finish();
 
 function finish() {
-if (warnings.length) console.log(`\nWarnings:\n${warnings.map(w => '  ' + w).join('\n')}`);
-if (failures.length) {
-  console.error(`\n${failures.length} docs check failure(s):\n${failures.map(f => '  ' + f).join('\n')}`);
-  process.exit(1);
-}
-console.log('docs checks passed');
+  if (warnings.length) console.log(`\nWarnings:\n${warnings.map(w => '  ' + w).join('\n')}`);
+  if (failures.length) {
+    console.error(`\n${failures.length} docs check failure(s):\n${failures.map(f => '  ' + f).join('\n')}`);
+    process.exit(1);
+  }
+  console.log('docs checks passed');
+  process.exit(0);
 }

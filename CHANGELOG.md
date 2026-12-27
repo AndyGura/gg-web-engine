@@ -35,6 +35,7 @@ where one exists.
   5.114.3 or newer: the minifier in 5.114.0-5.114.2 dropped values pixi.js's color parsing and
   Firebase Auth read (`ReferenceError: names_e is not defined`, `SyntaxError: Unexpected token
   ','`).
+- Dev console: `help step` gives the step's real default, 1000/120 ms (about 8.33), not 8.
 
 ## [0.0.93] - 2026-12-18
 

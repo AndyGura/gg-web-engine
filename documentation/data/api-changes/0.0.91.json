@@ -155,14 +155,6 @@
    "from": "ThreeComposerRendererComponent"
   },
   {
-   "key": "three:ThreeComposerRendererComponent.poseBackdropCamera",
-   "pkg": "three",
-   "name": "ThreeComposerRendererComponent.poseBackdropCamera",
-   "kind": "method",
-   "member": true,
-   "from": "ThreeRendererComponent"
-  },
-  {
    "key": "three:ThreeRendererComponent.attachBackdrop",
    "pkg": "three",
    "name": "ThreeRendererComponent.attachBackdrop",
@@ -250,11 +242,11 @@
   }
  ],
  "counts": {
-  "added": 28,
+  "added": 27,
   "removed": 0,
   "changed": 1,
   "moved": 1,
   "newSymbols": 11,
-  "newMembers": 17
+  "newMembers": 16
  }
 }

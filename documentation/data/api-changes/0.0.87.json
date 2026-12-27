@@ -3,22 +3,6 @@
  "previous": "0.0.86",
  "added": [
   {
-   "key": "audio:WebAudioScene2dComponent.ownsContext",
-   "pkg": "audio",
-   "name": "WebAudioScene2dComponent.ownsContext",
-   "kind": "accessor",
-   "member": true,
-   "from": "WebAudioSceneComponentBase"
-  },
-  {
-   "key": "audio:WebAudioScene3dComponent.ownsContext",
-   "pkg": "audio",
-   "name": "WebAudioScene3dComponent.ownsContext",
-   "kind": "accessor",
-   "member": true,
-   "from": "WebAudioSceneComponentBase"
-  },
-  {
    "key": "audio:WebAudioSceneComponentBase.ownsContext",
    "pkg": "audio",
    "name": "WebAudioSceneComponentBase.ownsContext",
@@ -96,11 +80,11 @@
  ],
  "moved": [],
  "counts": {
-  "added": 7,
+  "added": 5,
   "removed": 0,
   "changed": 4,
   "moved": 0,
   "newSymbols": 4,
-  "newMembers": 3
+  "newMembers": 1
  }
 }

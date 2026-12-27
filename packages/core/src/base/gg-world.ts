@@ -1232,7 +1232,7 @@ export abstract class GgWorld<
         return `stepped ${ms} ms`;
       },
       'args: [ float? ]; Advance a paused world clock by exactly one tick of the given duration ' +
-        'in milliseconds (default 8, i.e. 1000/120). Only works while the world is paused via ' +
+        'in milliseconds (default 1000/120, about 8.33). Only works while the world is paused via ' +
         '"timescale 0"; rejects otherwise',
       true,
     );

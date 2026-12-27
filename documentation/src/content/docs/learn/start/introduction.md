@@ -6,7 +6,7 @@ sidebar:
 sources:
   - README.md
   - packages/core/package.json
-verified: 6483a582
+verified: '6483a582'
 ---
 
 **Multiplayer physics games in the browser, with no game server. Cars and character controllers

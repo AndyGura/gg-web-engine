@@ -10,12 +10,14 @@ import { marked } from 'marked';
 
 interface Props {
   m: Member;
+  /** Shown in place of a missing doc comment; null when the page shows the doc elsewhere. */
+  missing?: string | null;
 }
-const { m } = Astro.props;
+const { m, missing = 'No doc comment yet.' } = Astro.props;
 const sigs: Signature[] = m.signatures ?? [];
 const returnsDoc = (s: Signature) => (s.returnsDoc ? marked.parseInline(s.returnsDoc.content.map(c => c.text).join('')) : '');
 const editUrl = m.source?.url;
-const noDoc = !m.doc || m.doc.empty;
+const missingNote = (!m.doc || m.doc.empty) && missing ? missing : undefined;
 ---
 
 <section class="gg-member" id={m.anchor} data-pagefind-ignore={m.inheritedFrom ? 'all' : undefined}>
@@ -30,7 +32,7 @@ const noDoc = !m.doc || m.doc.empty;
         <div class="gg-overload">
           <Sig html={s.html} />
           {(i > 0 || sigs.length > 1) && s.doc && <DocBlock doc={s.doc} />}
-          {i === 0 && <DocBlock doc={m.doc} missing={noDoc ? 'No doc comment yet.' : undefined} />}
+          {i === 0 && <DocBlock doc={m.doc} missing={missingNote} />}
           {s.typeParams.some(tp => tp.doc) && (
             <div class="gg-tbl-wrap"><table class="gg-params">
               <caption>Type parameters</caption>
@@ -73,7 +75,7 @@ const noDoc = !m.doc || m.doc.empty;
     ) : (
       <>
         <Sig html={m.typeHtml} />
-        <DocBlock doc={m.doc} missing={noDoc ? 'No doc comment yet.' : undefined} />
+        <DocBlock doc={m.doc} missing={missingNote} />
       </>
     )
   }

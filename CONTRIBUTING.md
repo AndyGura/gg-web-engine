@@ -316,6 +316,12 @@ version number**. Fix the cause, then cut the next attempt as `[pre-release] [X.
 Packages that did publish at the failed version are harmless leftovers on npm. The gaps in the
 tag history (e.g. `0.0.41`–`0.0.47`, `0.0.67`–`0.0.69`) are exactly this.
 
+Before the docs deploy, the job clones `gh-pages` to carry `blender-extensions/` over into the new
+site. If that clone fails three times, the job stops before deploying, so the add-on versions
+stay published; the site still shows the previous release. Build the docs from the `X.Y.Z` tag
+and push them to `gh-pages` by hand, keeping `blender-extensions/`, then publish the add-on by
+hand; the `gg-engine-release` skill has the commands.
+
 The Blender add-on steps run after everything else (npm, the release commit and tag, the docs
 deploy). If only they fail, the engine release is complete, and rerunning the job would fail at
 `npm publish`. Build the add-on zip and regenerate the extensions index with a local Blender, then

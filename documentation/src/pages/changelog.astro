@@ -22,9 +22,11 @@ const hrefOf = (x: { pkg: string; name: string }) => {
 const fmt = (d: string | null) => (d ? new Date(d + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
 const slug = (v: string) => (v === 'Unreleased' ? 'unreleased' : `v${v.replace(/\./g, '-')}`);
 const packages = [...new Set(releases.flatMap(r => r.sections.flatMap((s: any) => s.items.flatMap((i: any) => i.packages))))].sort();
-const headings = [{ depth: 2, slug: 'growth', text: 'API growth' }, ...releases.map(r => ({ depth: 2, slug: slug(r.version), text: r.version }))];
 const apiFor = (r: any) => (r.version === 'Unreleased' ? unreleasedApi : changes[r.version]);
 const hasApi = (d: any) => !!(d && (d.counts.added || d.counts.removed || d.counts.changed || d.counts.moved));
+// "Unreleased" only when it has notes or API changes: right after a release it has neither
+const shown = releases.filter(r => r.version !== 'Unreleased' || r.sections.some((s: any) => s.items.length) || hasApi(apiFor(r)));
+const headings = [{ depth: 2, slug: 'growth', text: 'API growth' }, ...shown.map(r => ({ depth: 2, slug: slug(r.version), text: r.version }))];
 ---
 
 <StarlightPage
@@ -58,10 +60,8 @@ const hasApi = (d: any) => !!(d && (d.counts.added || d.counts.removed || d.coun
   <ApiGrowthChart />
 
   {
-    releases.map(r => {
+    shown.map(r => {
       const d = apiFor(r);
-      const empty = !r.sections.some((s: any) => s.items.length) && !hasApi(d);
-      if (r.version === 'Unreleased' && empty) return null;
       return (
         <section class="gg-release" data-release>
           <h2 id={slug(r.version)}>
