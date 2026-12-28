@@ -10,7 +10,13 @@ import {
 import { Bodies, Body, Common, IChamferableBodyDefinition, Vector, Vertices } from 'matter-js';
 import * as decomp from 'poly-decomp';
 import { MatterRigidBodyComponent } from './components/matter-rigid-body.component';
-import { fromMatterPoint, MATTER_INERTIA_SCALE, toMatterLength, toMatterPoint } from './matter-units';
+import {
+  fromMatterPoint,
+  MATTER_INERTIA_SCALE,
+  MATTER_UNITS_PER_METER,
+  toMatterLength,
+  toMatterPoint,
+} from './matter-units';
 
 /**
  * `Bodies.fromVertices` (used for the `POLYGON` shape below) only actually decomposes a concave
@@ -49,15 +55,16 @@ export function buildMatterRigidBody(
     rotation?: number;
   },
 ): MatterRigidBodyComponent {
-  // every shape goes through `createShapeParts`, which converts the descriptor's meters into
-  // matter-js's native units (see `matter-units.ts`); a single-part shape is used as the body itself
+  // `createShapeBody` converts the descriptor's meters into matter-js's native units (see
+  // `matter-units.ts`). It builds the body dynamic whatever its type, so that its `position` is its
+  // centre of mass (see `makeStatic`)
   const nativeBody = createShapeBody(descriptor.shape, transformOptions(descriptor.body));
   const centreOfMass = fromMatterPoint(nativeBody.position);
   const bodyType: BodyType = descriptor.body.bodyType ?? (descriptor.body.mass ? 'dynamic' : 'static');
   if (bodyType === 'dynamic') {
     applyMass(nativeBody, descriptor.body.mass || 1);
   } else {
-    restoreStaticMaterial(nativeBody, descriptor.body);
+    makeStatic(nativeBody, descriptor.body);
   }
   placeBody(nativeBody, centreOfMass, transform);
   const component = new MatterRigidBodyComponent(
@@ -95,17 +102,35 @@ export function buildMatterRigidBody(
  */
 function placeBody(body: Body, centreOfMass: Point2, transform?: { position?: Point2; rotation?: number }): void {
   const angle = transform?.rotation || 0;
-  Body.setPosition(body, toMatterPoint(Pnt2.add(transform?.position ?? Pnt2.O, Pnt2.rot(centreOfMass, angle))));
+  Body.setPosition(body, nativeCentreOfMass(transform?.position ?? Pnt2.O, angle, centreOfMass));
   Body.setAngle(body, angle);
 }
 
 /**
- * Puts back the friction and restitution a static body was asked for: `Body.setStatic` (run for
- * `isStatic: true`) replaces them with 1 and 0 on every part. matter-js gives a pair the smaller of
- * the two frictions and the larger restitution, so those values leave both to the other body, and
- * stay for whichever of the two wasn't asked for.
+ * Where matter-js keeps the `position` of a body (in native units) whose shape's origin is at
+ * `origin` (meters), turned by `angle`: its centre of mass, `centreOfMass` (meters) away from the
+ * origin in the shape's frame. The inverse is `MatterRigidBodyComponent.position`.
  */
-function restoreStaticMaterial(body: Body, options: Partial<Body2DOptions>): void {
+export function nativeCentreOfMass(origin: Point2, angle: number, centreOfMass: Point2): Vector {
+  return toMatterPoint(Pnt2.add(origin, Pnt2.rot(centreOfMass, angle)));
+}
+
+/**
+ * Makes a body built dynamic static (or kinematic, which matter-js only has as static), keeping
+ * the friction and restitution it was asked for.
+ *
+ * Built dynamic, then made static, rather than built with `isStatic: true`: a static part's mass
+ * is `Infinity`, which `Body.create({ parts })` (and so `Bodies.fromVertices` for a concave outline)
+ * counts as 1 when it places the parent, so a body of static parts sits at the plain mean of their
+ * centres instead of its centre of mass, and a concave `POLYGON` would be moved off its vertices by
+ * `fromVerticesInShapeFrame`. `Body.setStatic` keeps the position.
+ *
+ * `Body.setStatic` replaces friction and restitution with 1 and 0 on every part; the requested ones
+ * are put back. matter-js gives a pair the smaller of the two frictions and the larger restitution,
+ * so 1 and 0 leave both to the other body, and stay for whichever of the two wasn't asked for.
+ */
+function makeStatic(body: Body, options: Partial<Body2DOptions>): void {
+  Body.setStatic(body, true);
   for (const part of body.parts) {
     if (options.friction !== undefined) {
       part.friction = options.friction;
@@ -141,77 +166,92 @@ function applyMass(body: Body, mass: number): void {
 }
 
 /**
- * The leaf part bodies of `shape`, in the shape's own frame and matter-js's native units (every
- * length of the descriptor is meters, converted here - see `matter-units.ts`). A `COMPOUND` is
- * flattened recursively into its leaf parts, each re-homed by its level's `position`/`rotation`.
+ * One native body for `shape`, in the shape's own frame and matter-js's native units (every length
+ * of the descriptor is meters, converted here - see `matter-units.ts`): its vertices where the
+ * descriptor puts them, so its `position` (matter-js's centre of mass) is the centre of mass in
+ * that frame. A `COMPOUND`'s leaves, flattened by `createShapeParts`, go into
+ * `Body.create({ parts })`; a concave `POLYGON` is the multi-part body `Bodies.fromVertices` splits
+ * it into.
+ *
+ * `options` must not make the body static: see `makeStatic` for why it is made static afterwards.
  */
-function createShapeParts(shape: Shape2DDescriptor, options: IChamferableBodyDefinition): Body[] {
+export function createShapeBody(shape: Shape2DDescriptor, options: IChamferableBodyDefinition): Body {
   switch (shape.shape) {
     case 'BOX':
-      return [Bodies.rectangle(0, 0, toMatterLength(shape.dimensions.x), toMatterLength(shape.dimensions.y), options)];
+      return Bodies.rectangle(0, 0, toMatterLength(shape.dimensions.x), toMatterLength(shape.dimensions.y), options);
     case 'CIRCLE':
-      return [Bodies.circle(0, 0, toMatterLength(shape.radius), options)];
+      return Bodies.circle(0, 0, toMatterLength(shape.radius), options);
     case 'CAPSULE':
-      return [
-        Bodies.rectangle(
-          0,
-          0,
-          toMatterLength(shape.radius * 2),
-          toMatterLength(shape.centersDistance + shape.radius * 2),
-          {
-            ...options,
-            chamfer: { radius: toMatterLength(shape.radius) },
-          },
-        ),
-      ];
-    case 'CONVEX_HULL': {
-      const hull = Pnt2.hull(shape.vertices).map(toMatterPoint);
-      return inShapeFrame(Bodies.fromVertices(0, 0, [hull], options), hull);
-    }
-    case 'POLYGON': {
-      const outline = shape.vertices.map(toMatterPoint);
-      return inShapeFrame(Bodies.fromVertices(0, 0, [outline], options), outline);
-    }
-    case 'COMPOUND': {
-      const parts: Body[] = [];
-      for (const { position, rotation, shape: childShape } of shape.children) {
-        const childParts = createShapeParts(childShape, options);
-        for (const part of childParts) {
-          Body.setPosition(
-            part,
-            Vector.add(Vector.rotate(part.position, rotation || 0), toMatterPoint(position ?? Pnt2.O)),
-          );
-          Body.setAngle(part, part.angle + (rotation || 0));
-        }
-        parts.push(...childParts);
-      }
-      return parts;
-    }
+      return Bodies.rectangle(
+        0,
+        0,
+        toMatterLength(shape.radius * 2),
+        toMatterLength(shape.centersDistance + shape.radius * 2),
+        {
+          ...options,
+          chamfer: { radius: toMatterLength(shape.radius) },
+        },
+      );
+    case 'CONVEX_HULL':
+      return fromVerticesInShapeFrame(shape.shape, Pnt2.hull(shape.vertices).map(toMatterPoint), options);
+    case 'POLYGON':
+      return fromVerticesInShapeFrame(shape.shape, shape.vertices.map(toMatterPoint), options);
+    case 'COMPOUND':
+      return Body.create({ parts: createShapeParts(shape, options), ...options });
     default:
       throw new Error(`Shape "${(shape as Shape2DDescriptor).shape}" not implemented for Matter.js`);
   }
 }
 
 /**
- * `Bodies.fromVertices` centres what it builds on its centre of mass, after splitting a concave
- * outline into convex parts: moves it back to where `vertices` are and returns its leaf parts. The
- * centre of mass is the outline's centroid, up to the slivers under 10 native units² that matter-js
- * leaves out of a split.
+ * The leaf part bodies of `shape`, in the shape's own frame (see `createShapeBody`). A `COMPOUND`
+ * is flattened recursively into its leaf parts, each re-homed by its level's `position`/`rotation`.
  */
-function inShapeFrame(body: Body, vertices: Vector[]): Body[] {
-  Body.setPosition(body, Vertices.centre(vertices));
-  return body.parts.length === 1 ? [body] : body.parts.slice(1);
+function createShapeParts(shape: Shape2DDescriptor, options: IChamferableBodyDefinition): Body[] {
+  if (shape.shape !== 'COMPOUND') {
+    const body = createShapeBody(shape, options);
+    return body.parts.length === 1 ? [body] : body.parts.slice(1);
+  }
+  const parts: Body[] = [];
+  for (const { position, rotation, shape: childShape } of shape.children) {
+    const childParts = createShapeParts(childShape, options);
+    for (const part of childParts) {
+      Body.setPosition(
+        part,
+        Vector.add(Vector.rotate(part.position, rotation || 0), toMatterPoint(position ?? Pnt2.O)),
+      );
+      Body.setAngle(part, part.angle + (rotation || 0));
+    }
+    parts.push(...childParts);
+  }
+  return parts;
 }
 
+/** The area (native units²) under which `Bodies.fromVertices` drops a convex part of a concave outline, its default `minimumArea`. */
+const MATTER_MIN_PART_AREA = 10;
+
 /**
- * One native body for `shape`, in the shape's own frame: its vertices where the descriptor puts
- * them, so its `position` (matter-js's centre of mass) is the centre of mass in that frame. A single
- * part is the body itself; a `COMPOUND`'s leaves or a concave `POLYGON`'s convex pieces go into
- * `Body.create({ parts })`.
+ * `Bodies.fromVertices` of `vertices` (native units), moved back to where they are:
+ * `fromVertices` centres what it builds on its centre of mass, after splitting a concave outline
+ * into convex parts. That centre is the outline's centroid, up to the slivers under 10 native units²
+ * that matter-js leaves out of a split, as long as the parts aren't static (see `makeStatic`).
  */
-export function createShapeBody(shape: Shape2DDescriptor, options: IChamferableBodyDefinition): Body {
-  const parts = createShapeParts(shape, options);
-  return parts.length === 1 && shape.shape !== 'COMPOUND' ? parts[0] : Body.create({ parts, ...options });
+function fromVerticesInShapeFrame(
+  shape: 'CONVEX_HULL' | 'POLYGON',
+  vertices: Vector[],
+  options: IChamferableBodyDefinition,
+): Body {
+  // undefined when matter-js leaves out every part of a concave outline
+  const body: Body | undefined = Bodies.fromVertices(0, 0, [vertices], options);
+  if (!body) {
+    throw new Error(
+      `[@gg-web-engine/matter] ${shape} too small: matter-js splits a concave outline into convex parts ` +
+        `and drops each part under ${MATTER_MIN_PART_AREA / MATTER_UNITS_PER_METER ** 2} m², which was ` +
+        'every part of this one.',
+    );
+  }
+  Body.setPosition(body, Vertices.centre(vertices));
+  return body;
 }
 
 /**
@@ -226,6 +266,8 @@ export function buildMatterTriggerBody(
     rotation?: number;
   },
 ): { nativeBody: Body; centreOfMass: Point2 } {
+  // built dynamic for the same reason as a static rigid body (see `makeStatic`); the component
+  // makes it static
   const nativeBody = createShapeBody(shape, { isSensor: true });
   const centreOfMass = fromMatterPoint(nativeBody.position);
   placeBody(nativeBody, centreOfMass, transform);
@@ -239,7 +281,7 @@ export function buildMatterTriggerBody(
  * something this adapter package failed to wire up - see `BodyOptions.kinematic_pos`/
  * `ccd`'s own doc in `packages/core` for what each is supposed to do.
  *
- * `kinematic_pos`/`kinematic_vel` fall back to `isStatic: true` - the closest matter-js has - so
+ * `kinematic_pos`/`kinematic_vel` fall back to a static body (`makeStatic`) - the closest matter-js has - so
  * a caller gets *a* body rather than a thrown error, but with the exact same caveat as
  * teleporting a `static` body's position by hand (see that doc): resting bodies on top won't be
  * pushed or woken correctly. `ccd: true` is silently accepted as a no-op beyond the warning below -
@@ -260,9 +302,9 @@ function transformOptions(options: Partial<Body2DOptions>): IChamferableBodyDefi
         "Body2DOptions.ccd's doc.",
     );
   }
-  // `mass` is applied after creation by `applyMass`, never here - see its doc
+  // `mass` is applied after creation by `applyMass`, and a static body made static by `makeStatic`,
+  // never here - see their docs
   const res: IChamferableBodyDefinition = {
-    isStatic: options.bodyType !== undefined ? options.bodyType != 'dynamic' : !options.mass,
     restitution: options.restitution,
     friction: options.friction,
   };

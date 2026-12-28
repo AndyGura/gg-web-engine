@@ -12,7 +12,7 @@ import {
   Shape2DDescriptor,
 } from '@gg-web-engine/core';
 import { Body, Composite, Sleeping } from 'matter-js';
-import { buildMatterRigidBody } from '../matter-rigid-body-builder';
+import { buildMatterRigidBody, nativeCentreOfMass } from '../matter-rigid-body-builder';
 import { Observable, Subject } from 'rxjs';
 import { MatterGgWorld, MatterPhysicsTypeDocRepo } from '../types';
 import {
@@ -29,20 +29,25 @@ import {
  * A rigid body backed by a matter-js `Body`. Every member of the engine's API is in meters,
  * kilograms and seconds; `nativeBody` is in matter-js's native units (see `matter-units.ts` for the
  * conversion every getter/setter here applies). `position` and `rotation` are the pose of the
- * shape's origin, as on the other backends; matter-js keeps `nativeBody.position` at the centre of
- * mass, `centreOfMass` away from that origin, and turns the body about it.
+ * shape's origin, as on the other backends. matter-js turns a body about `nativeBody.position`,
+ * which sits `centreOfMass` away from that origin: the centre of mass of every body
+ * `MatterFactory` builds, static ones included.
  */
 export class MatterRigidBodyComponent implements IRigidBody2dComponent<MatterPhysicsTypeDocRepo> {
   private addedToWorld: boolean = false;
 
+  /** Whether `centreOfMass` is off the origin (it is on it for every symmetric shape): the pose then differs from the native one. */
+  private readonly offCentre: boolean = this.centreOfMass.x !== 0 || this.centreOfMass.y !== 0;
+
   public get position(): Point2 {
-    return Pnt2.sub(this.worldCentreOfMass, Pnt2.rot(this.centreOfMass, this.nativeBody.angle));
+    const centre = this.worldCentreOfMass;
+    return this.offCentre ? Pnt2.sub(centre, Pnt2.rot(this.centreOfMass, this.nativeBody.angle)) : centre;
   }
 
   public set position(value: Point2) {
     Body.setPosition(
       this.nativeBody,
-      toMatterPoint(Pnt2.add(value, Pnt2.rot(this.centreOfMass, this.nativeBody.angle))),
+      this.offCentre ? nativeCentreOfMass(value, this.nativeBody.angle, this.centreOfMass) : toMatterPoint(value),
     );
   }
 
@@ -50,14 +55,18 @@ export class MatterRigidBodyComponent implements IRigidBody2dComponent<MatterPhy
     return this.nativeBody.angle;
   }
 
-  /** Turns the body about its origin, which stays where it is (matter-js turns it about its centre of mass). */
+  /** Turns the body about its origin, which stays where it is (matter-js turns it about `nativeBody.position`). */
   public set rotation(value: number) {
+    if (!this.offCentre) {
+      Body.setAngle(this.nativeBody, value);
+      return;
+    }
     const origin = this.position;
     Body.setAngle(this.nativeBody, value);
     this.position = origin;
   }
 
-  /** The centre of mass in world space, in meters: where matter-js keeps `nativeBody.position`. */
+  /** `nativeBody.position` in meters: the centre of mass in world space (see the class doc). */
   private get worldCentreOfMass(): Point2 {
     return fromMatterPoint(this.nativeBody.position);
   }
@@ -231,7 +240,9 @@ export class MatterRigidBodyComponent implements IRigidBody2dComponent<MatterPhy
    * @param canSleep - whether the body may sleep. `false` sets `nativeBody.sleepThreshold` to
    * `Infinity`.
    * @param centreOfMass - where `nativeBody.position` sits in the shape's own frame, in meters (see
-   * the class doc); the origin by default, which makes `position` the native position.
+   * the class doc); the origin by default, which makes `position` the native position. For a body
+   * built from parts, matter-js puts `nativeBody.position` at the centre of mass only when the parts
+   * were built non-static; with static parts it is the plain mean of their centres.
    */
   constructor(
     public nativeBody: Body,

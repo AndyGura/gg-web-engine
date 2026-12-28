@@ -112,6 +112,8 @@ where one exists.
 - core: a character's `pushMass` no longer resets to the adapter default (80) when it crouches or
   stands up, or spawns crouched: the rebuilt capsule left it out, so `pushMass: 0` started pushing
   bodies after the first crouch.
+- matter: a concave `POLYGON` too small for matter-js, every convex part of it under 0.001 m², is
+  refused with an error saying so. The error named the shape as not implemented.
 
 ## [0.0.94] - 2026-12-27
 

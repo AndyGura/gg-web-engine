@@ -276,6 +276,42 @@ describe('MatterRigidBodyComponent on a static surface', () => {
   });
 });
 
+describe('MatterFactory shapes', () => {
+  const factory = new MatterFactory(new MatterWorldComponent());
+  const box = (x: number, y: number) => ({ shape: 'BOX' as const, dimensions: { x, y } });
+
+  it('puts the centre of mass of a static COMPOUND at its centroid, as for a dynamic one', () => {
+    // a 1 x 1 box at the origin and a 3 x 1 box at x = 2.5: the centroid is at (3 * 2.5) / 4
+    const shape = {
+      shape: 'COMPOUND' as const,
+      children: [{ shape: box(1, 1) }, { shape: box(3, 1), position: { x: 2.5, y: 0 } }],
+    };
+    for (const bodyType of ['static', 'dynamic'] as const) {
+      const body = factory.createRigidBody({ shape, body: { bodyType, mass: 1 } }, { position: { x: 4, y: 0 } });
+      expect(body.centreOfMass.x).toBeCloseTo(1.875);
+      expect(body.centreOfMass.y).toBeCloseTo(0);
+      expect(body.position.x).toBeCloseTo(4);
+      expect(body.nativeBody.isStatic).toBe(bodyType === 'static');
+    }
+  });
+
+  it('refuses a concave POLYGON so small that matter-js drops all of its parts, saying why', () => {
+    // a 3 cm L: each convex part is under the 0.001 m² matter-js keeps
+    const tinyL = [
+      { x: 0, y: 0 },
+      { x: 0.03, y: 0 },
+      { x: 0.03, y: 0.01 },
+      { x: 0.01, y: 0.01 },
+      { x: 0.01, y: 0.03 },
+      { x: 0, y: 0.03 },
+    ];
+    const shape = { shape: 'POLYGON' as const, vertices: tinyL };
+    expect(() => factory.createRigidBody({ shape, body: { bodyType: 'dynamic', mass: 1 } })).toThrow(
+      /POLYGON too small.*0\.001 m²/,
+    );
+  });
+});
+
 describe('MatterFactory capsule rigid body', () => {
   it('applies body options to a capsule, like every other shape', async () => {
     const world = new MatterWorldComponent();

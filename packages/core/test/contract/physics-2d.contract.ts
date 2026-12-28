@@ -469,6 +469,50 @@ export function describePhysics2dContract(
         expect(hitX(10.6, 'left')).toBeCloseTo(1, 2);
       });
 
+      it.each(['static', 'kinematic_pos'] as const)(
+        'puts a concave %s POLYGON with parts of unequal area where its vertices say',
+        bodyType => {
+          // one arm twice as long as the other: the convex parts the adapters split it into differ
+          // in area, so the centre of mass is not the mean of their centres
+          const longL = [
+            { x: 0, y: 0 },
+            { x: 2, y: 0 },
+            { x: 2, y: 0.3 },
+            { x: 0.3, y: 0.3 },
+            { x: 0.3, y: 1 },
+            { x: 0, y: 1 },
+          ];
+          add(
+            world.factory.createRigidBody(
+              { shape: { shape: 'POLYGON', vertices: longL }, body: { bodyType } },
+              { position: { x: 5, y: 0 } },
+            ),
+          );
+          add(
+            world.factory.createRigidBody(
+              {
+                shape: {
+                  shape: 'COMPOUND',
+                  children: [
+                    { shape: { shape: 'POLYGON', vertices: longL }, position: { x: 1, y: 0 } },
+                    { shape: { shape: 'BOX', dimensions: { x: 0.5, y: 0.5 } }, position: { x: -1, y: 0.5 } },
+                  ],
+                },
+                body: { bodyType },
+              },
+              { position: { x: 0, y: 10 } },
+            ),
+          );
+          steps(1);
+          expect(hitX(0.1, 'right')).toBeCloseTo(7, 2);
+          expect(hitX(0.6, 'right')).toBeCloseTo(5.3, 2);
+          expect(hitX(0.6, 'left')).toBeCloseTo(5, 2);
+          expect(hitX(10.1, 'right')).toBeCloseTo(3, 2);
+          expect(hitX(10.6, 'right')).toBeCloseTo(1.3, 2);
+          expect(hitX(10.6, 'left')).toBeCloseTo(-1.25, 2);
+        },
+      );
+
       it('reads an off-centre dynamic body back at its pose, and keeps its origin when turned or cloned', () => {
         world.gravity = { x: 0, y: 0 };
         const body = add(

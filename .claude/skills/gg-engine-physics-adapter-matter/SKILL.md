@@ -178,7 +178,7 @@ and `MATTER_GRAVITY_SCALE`, which fold in matter-js's own time base and inertia 
 is exported from the package: `nativeBody`, `matterEngine`/`matterWorld` are in native units and
 documented as such. Where each conversion is applied:
 
-- Shapes: `createShapeParts` (`matter-rigid-body-builder.ts`) converts every dimension, radius,
+- Shapes: `createShapeBody` (`matter-rigid-body-builder.ts`) converts every dimension, radius,
   vertex and `COMPOUND` child offset for rigid bodies, triggers and clones alike; the character
   controller's capsule in its own constructor. `debugBodySettings` keeps the meter descriptor.
 - Transforms: construction transform (builder), `position` get/set on the rigid body and character
@@ -291,7 +291,7 @@ another `COMPOUND`) by recursively calling a single "build one full `Body`" help
 nested body straight into the parent's `parts` array produced a parent with only 3 parts where 5
 leaf shapes were expected.
 
-The fix (see `MatterFactory.createShapeParts`) is to make the recursive shape-building helper
+The fix (see `createShapeParts` in `matter-rigid-body-builder.ts`) is to make the recursive shape-building helper
 return a **flat array of leaf part `Body`s** rather than one `Body`, with `COMPOUND` itself
 recursing and flattening: for each child, recursively get its own flat leaf-part array, then
 re-home every one of those parts by rotating its already-set local `position` by this level's
@@ -311,20 +311,35 @@ splitting a concave outline into convex parts), and `Body.create({ parts })` set
 position to the parts' mass centre. The engine's `position` is the shape's origin, as on rapier2d,
 pixi and the debug view (which draws the descriptor at `position`). So:
 
-- `createShapeParts` returns parts in the shape's own frame. A hull or polygon goes through
-  `inShapeFrame`, which moves the `fromVertices` result to `Vertices.centre` of the outline and
-  returns a split polygon's leaf parts. A concave `POLYGON` inside a `COMPOUND` is flattened like
-  any other child; nested as one multi-part body, matter-js collided it as its convex hull. The
-  outline's centroid is the centre of mass up to the slivers under 10 native units² matter-js leaves
-  out of a split.
-- `createShapeBody` returns the body in that frame, so its `position` is the centre of mass there.
-  The builder keeps it as `centreOfMass` (meters, passed to the component's constructor) and places
-  the body with `placeBody`: the centre to `position + rot(centreOfMass, angle)`, then
+- `createShapeBody` builds the body in the shape's own frame: primitives at the origin, a
+  `COMPOUND` as `Body.create({ parts })` of the leaves `createShapeParts` flattens, a hull or
+  polygon through `fromVerticesInShapeFrame`, which moves the `fromVertices` result (a split concave
+  outline's multi-part body included, used as it is) to `Vertices.centre` of the outline. A concave
+  `POLYGON` inside a `COMPOUND` is flattened into its convex parts like any other child; nested as
+  one multi-part body, matter-js collided it as its convex hull. The outline's centroid is the
+  centre of mass up to the slivers under 10 native units² matter-js leaves out of a split.
+  `fromVertices` returns `undefined` when it leaves out every part (a concave outline of a few
+  centimeters); `fromVerticesInShapeFrame` throws an error naming the 0.001 m² limit instead of
+  letting the next line fail on `undefined`.
+- **Every body is built dynamic, whatever its type, and made static afterwards** (`makeStatic`;
+  the trigger's constructor calls `Body.setStatic` itself). A static part has mass `Infinity`, and
+  `Body._totalProperties` (which `Body.create({ parts })` and so `Bodies.fromVertices` place the
+  parent by) counts it as 1: a body of static parts sits at the plain mean of their centres, not at
+  the centroid. Built with `isStatic: true`, a static or kinematic concave `POLYGON` (or one inside
+  a static `COMPOUND`) collided shifted off its vertices by `fromVerticesInShapeFrame`'s move, and
+  a static `COMPOUND`'s `centreOfMass` was the mean of its part centres. `Body.setStatic` doesn't
+  move the body. An L whose two halves have equal area hides this; the contract test uses one arm
+  twice as long as the other.
+- The builder keeps the body's `position` in that frame as `centreOfMass` (meters, passed to the
+  component's constructor) and places the body with `placeBody`: the centre to
+  `nativeCentreOfMass(position, angle, centreOfMass)` = `position + rot(centreOfMass, angle)`, then
   `Body.setAngle` about it.
-- `MatterRigidBodyComponent.position` reads `native - rot(centreOfMass, angle)` and writes the
-  inverse. The `rotation` setter turns about the origin: matter turns about the centre of mass, so
-  it puts `position` back after `Body.setAngle`. `applyForce`/`applyImpulse` take a world point's
-  lever arm from the centre of mass. A trigger inherits all of it.
+- `MatterRigidBodyComponent.position` reads `native - rot(centreOfMass, angle)` and writes through
+  the same `nativeCentreOfMass` the builder uses. The `rotation` setter turns about the origin:
+  matter turns about the centre of mass, so it puts `position` back after `Body.setAngle`. Both
+  skip the mapping when `centreOfMass` is the origin (`offCentre` false: every symmetric shape),
+  since `position` is read on every body every tick. `applyForce`/`applyImpulse` take a world
+  point's lever arm from the centre of mass. A trigger inherits all of it.
 
 Without this, a `CONVEX_HULL`/`POLYGON` whose centroid isn't its origin, or a lopsided `COMPOUND`,
 collided shifted by minus its centroid from where it was drawn. Regressions: the 2D contract's
@@ -332,13 +347,13 @@ collided shifted by minus its centroid from where it was drawn. Regressions: the
 
 ## Static bodies keep the friction and restitution they were given
 
-`Body.setStatic` (which `Body.create` runs for `isStatic: true`) sets every part's `friction` to 1,
-`restitution` to 0 and `mass` to `Infinity`. matter-js gives a pair the smaller friction and the
-larger restitution (`Pair.update`, read from the parents), so a static floor could be neither ice
-nor a trampoline. `restoreStaticMaterial` writes the requested values back on every part after the
-build. What wasn't requested keeps 1 and 0, which leave the choice to the other body; matter's own
-default friction, 0.1, would cap every body on an unconfigured floor at 0.1. `bodyOptions.mass` is 0
-for a body static natively (static or kinematic). Regressions: the contracts' static material case,
+`Body.setStatic` sets every part's `friction` to 1, `restitution` to 0 and `mass` to `Infinity`.
+matter-js gives a pair the smaller friction and the larger restitution (`Pair.update`, read from the
+parents), so a static floor could be neither ice nor a trampoline. `makeStatic` writes the requested
+values back on every part right after its `Body.setStatic`. What wasn't requested keeps 1 and 0,
+which leave the choice to the other body; matter's own default friction, 0.1, would cap every body
+on an unconfigured floor at 0.1. `bodyOptions.mass` is 0 for a body static natively (static or
+kinematic). Regressions: the contracts' static material case,
 `matter-rigid-body.component.spec.ts`'s `on a static surface` block.
 
 ## Critical: `MatterFactory.createRigidBody`/`createTrigger` must move a freshly-built shape via `Body.setPosition`/`Body.setAngle`, never a raw `.position =`/`.angle =` field write
