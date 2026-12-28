@@ -2665,7 +2665,7 @@ adds the fallback for app-registered classes (`LevelEntityJson`: a built-in `cla
 branch, any other to plain `EntityJson`) and a top-level `$schema` key.
 
 ```bash
-npm run level-schema        # regenerate both files in place; commit them with the type change
+npm run level-schema        # regenerate both files in place; commit them with the change (to a type the level settings reach, its doc comments included)
 npm run check:level-schema  # regenerate to a temp dir, fail if the committed files differ (PR CI, release preflight)
 npm run validate:levels     # validate every level in examples/ and templates/ (PR CI)
 ```

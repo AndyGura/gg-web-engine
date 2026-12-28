@@ -67,9 +67,10 @@ undocumented ones than at the last release, so new public API comes with its doc
 - A constructor's `@param` also documents a parameter property (`constructor(readonly url: string)`),
   and `@property name - text` tags on a one-line object type document its members: no need to
   reformat code to fit a comment in.
-- Level settings types feed `packages/core/schema/level-*.schema.json`: their comments become the
-  schema's descriptions, and "Default `0.5`." in one becomes its `default`. Run
-  `npm run level-schema` at the root after editing them (PR CI checks it).
+- Level settings types, and every type they reach (`BodyOptions`, the shape descriptors, `Point3`,
+  ...), feed `packages/core/schema/level-*.schema.json`: their comments become the schema's
+  descriptions, and "Default `0.5`." in one becomes its `default`. Run `npm run level-schema` at the
+  root after editing any of them, a doc comment alone included (PR CI checks it).
 - `packages/core/src/version.ts` is rewritten by core's build (`update-version`), comment included:
   change its comment in that script.
 - Comments are plain English, factual, no history ("used to", "now").
@@ -154,7 +155,9 @@ for an example that throws or draws nothing, which makes it a smoke test of the 
 settings go in examples.json as `"banner": { "waitMs": 6000, "click": "#play" }`. A hand-picked
 image committed under the same name works too (any 16:9 JPEG; the cards crop to fill): the script
 skips existing files unless `--force`, which re-captures and replaces them. `--check` runs the
-smoke test on every example and writes nothing; the release uses that.
+smoke test on every example and writes nothing; the release uses that. The examples gallery
+(`examples/index.html`) shows the same files by their URL on the deployed site, so renaming one, or
+the naming scheme, leaves that example without a picture in the gallery.
 
 ## Showcase
 

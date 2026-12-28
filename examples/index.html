@@ -11,6 +11,9 @@
     example's rendering/physics backend in place - each example reads `?physics=` / `?visual=` from
     its own URL, so swapping just reloads the frame with a different query.
 
+    The list shows each example's screenshot from the docs site, which publishes them with its
+    Examples page (documentation/public/examples); the header links to the docs.
+
     URL scheme (bookmarkable):  ?example=3d/primitives&physics=rapier3d&visual=three
     Every other query parameter (a multiplayer room id, say) is passed through to the example
     untouched, so a link an example produces still works when wrapped in the gallery.
@@ -109,7 +112,9 @@
       list-style: none;
     }
     #list li button {
-      display: block;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.65rem;
       width: 100%;
       text-align: left;
       border: 0;
@@ -123,6 +128,17 @@
       background: var(--accent);
       color: var(--accent-text);
     }
+    #list .thumb {
+      flex: none;
+      width: 5.5rem;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      margin-top: 0.15rem;
+      border-radius: 4px;
+      background: var(--panel-2);
+    }
+    #list .text { min-width: 0; }
     #list .title { display: block; font-weight: 600; }
     #list .desc {
       display: block;
@@ -256,6 +272,7 @@
   <div id="brand">
     <h1>GG Web Engine examples</h1>
     <p>Pick an example, then swap its rendering or physics backend in place.
+      <a href="https://andygura.github.io/gg-web-engine/" target="_blank" rel="noopener">Docs</a> ·
       <a href="https://github.com/AndyGura/gg-web-engine" target="_blank" rel="noopener">GitHub</a></p>
   </div>
   <div id="dims" role="tablist" aria-label="Dimension">
@@ -294,6 +311,9 @@
     const VISUAL_LABELS = { three: 'three.js', pixi: 'pixi.js' };
     const PHYSICS_LABELS = { ammo: 'Ammo.js (Bullet)', rapier3d: 'Rapier 3D', rapier2d: 'Rapier 2D', matter: 'matter-js' };
     const label = (map, id) => map[id] ?? id;
+    /** The docs site publishes a screenshot of every example, named after its dir with `/` as `-`. */
+    const screenshotUrl = example =>
+      `https://andygura.github.io/gg-web-engine/examples/${example.dir.replaceAll('/', '-')}.jpg`;
 
     const manifest = await (await fetch('./examples.json', { cache: 'no-cache' })).json();
     const examples = manifest.examples.map(e => ({ ...e, dim: e.dir.split('/')[0] }));
@@ -384,7 +404,13 @@
         const li = document.createElement('li');
         const button = document.createElement('button');
         button.setAttribute('aria-current', String(e === example));
-        button.innerHTML = `<span class="title"></span><span class="desc"></span>`;
+        button.innerHTML =
+          `<img class="thumb" alt="" loading="lazy" decoding="async" width="640" height="360">` +
+          `<span class="text"><span class="title"></span><span class="desc"></span></span>`;
+        const thumb = button.querySelector('.thumb');
+        // an example the docs site has no screenshot of yet is listed without one
+        thumb.onerror = () => thumb.remove();
+        thumb.src = screenshotUrl(e);
         button.querySelector('.title').textContent = e.title;
         button.querySelector('.desc').textContent = e.description ?? '';
         button.onclick = () => {
