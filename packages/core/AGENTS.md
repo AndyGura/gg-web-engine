@@ -150,7 +150,10 @@ audio, pausing polling/network calls, etc. Separately, `maxTickDelta?: number` i
 args (default 250ms, forwarded to `world.worldClock.maxTickDelta`) bounds how large a single tick's
 delta can ever be, so returning to a long-backgrounded tab (if you didn't opt into
 `pauseWhenHidden`) can't hand physics/animation one huge catch-up frame - pass `0` only if your app
-genuinely needs unbounded ticks.
+genuinely needs unbounded ticks. World time moves in ticks: `world.worldTime` (and any
+`PausableClock`'s `elapsedTime`) is the time of the last tick, the sum of every tick delta since
+`start()`, so it equals the `elapsed` a `tick$` handler receives and stands still between ticks; the
+first tick after `start()`/`resumeWorld()` counts only from that call.
 
 ## Opt-in fixed physics timestep
 

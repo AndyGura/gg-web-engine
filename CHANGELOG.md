@@ -29,8 +29,19 @@ where one exists.
 
 ## [Unreleased]
 
+### Changed
+
+- core: a `PausableClock`'s `elapsedTime` (so also `world.worldTime`) is the time of its last tick,
+  the sum of the deltas `tick$` emitted since `start()`: it equals the `elapsed` a tick carries and
+  stands still between ticks. It ran live from the parent's time, ahead of the tick by the time
+  spent in earlier handlers. `pause()` keeps the last tick's time.
+
 ### Fixed
 
+- core: a `PausableClock`'s first tick after `start()` or `resume()` counts from that call. It
+  carried the parent's whole frame, time before the call included, and when `maxTickDelta` clamped
+  it, `elapsedTime` fell behind the ticks by the dropped part (seconds, after a stall as a world
+  starts).
 - core: `GgGlobalClock.tick$` emits the current time, as `IClock.tick$` documents; it emitted the
   previous frame's.
 

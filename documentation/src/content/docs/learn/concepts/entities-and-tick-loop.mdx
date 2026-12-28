@@ -150,7 +150,9 @@ Four rules complete the picture:
   one added during a tick first ticks on the next one. Every other entity still ticks exactly once.
 
 `tick$` carries world time, not wall time: `delta` is scaled by the clock's time scale and clamped
-to `maxTickDelta` (250 ms by default), and nothing ticks while the world is paused.
+to `maxTickDelta` (250 ms by default), and nothing ticks while the world is paused. `elapsed` is the
+sum of every `delta` since `world.start()`, and `world.worldTime` read anywhere during the tick
+gives the same value.
 
 ### Choosing a tick order
 

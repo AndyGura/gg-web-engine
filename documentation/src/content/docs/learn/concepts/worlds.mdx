@@ -202,6 +202,12 @@ scene is paused too. `world.resumeWorld()` continues from the same instant. `pau
 report the state, and `world.worldTime` is the clock's time in ms since `start()`. Pausing doesn't
 switch off input: the keyboard still reports keys, so a key can resume the game.
 
+World time moves in ticks. `worldTime` is the time of the last tick, the sum of every tick's delta,
+so it stands still between ticks and every entity reads the same value during one. The first tick
+after `start()` or `resumeWorld()` counts only the time since that call, even when the page was busy
+before it (a level loading synchronously). Pausing keeps the last tick's time and drops the part of
+the frame after it.
+
 `worldClock.timeScale` multiplies every tick's delta: `0.25` is slow motion for physics, animation
 and particles alike. Setting it to `0` pauses the world, and setting a non-zero value again resumes
 that pause (not one made with `pauseWorld()`).

@@ -1121,20 +1121,38 @@ started. Extend that test when a screen or a world gains something that needs re
 
 ## Clock: bounding tick delta and reacting to tab visibility
 
+**A `PausableClock`'s time moves in ticks.** `elapsedTime` of a started clock is the elapsed value
+of its last emitted tick (`lastFiredTickElapsed`): the sum of every delta `tick$` emitted since
+`start()`, 0 until the first tick, frozen while paused. It does not read the parent live, so a tick
+handler reads exactly the time its tick carries, in a real browser too (a live `performance.now()`
+read runs ahead of the tick by however long the handlers before it took). Each tick's delta is
+measured on the parent's `elapsedTime` (read in the tick, never the time the parent's tick carries
+- `GgGlobalClock`'s once lagged a frame, and an app's `IClock` may emit anything) since the last
+point the clock counted up to (`lastParentTime`): the previous parent tick, `start()`, `resume()` or
+a `timeScale` change. So the first tick after `start()`/`resume()` carries only the time since that
+call - the parent's own delta covers its whole frame, which began before the call, and a long
+synchronous load before `start()` used to arrive as one huge first tick. A `timeScale` change counts
+the parent's time before it at the old scale into `pendingTime`, for the next tick. `pause()` rolls
+`countedElapsed` back to the last emitted tick: the time since then (part of a frame, or what
+`tickRateLimit` held back) is dropped, which is what keeps `step()` and the first tick after
+`resume()` consistent with the sum of deltas. A child of another `PausableClock` reads its parent's
+tick time, so a child started inside a parent tick counts from that tick exactly. Specs drive a
+parent mock whose frames come at fixed times (`test/base/clock/pausable-clock.spec.ts`), and check
+inside every tick handler that the emitted elapsed equals `elapsedTime` and the sum of deltas.
+
 `PausableClock` (`base/clock/pausable-clock.ts`) has a public `maxTickDelta: number` field
-(milliseconds, defaults to `250`) that bounds every single tick's *scaled* delta (`parentTickDelta *
-timeScale`) before it reaches `tick$`. A tick whose scaled delta would exceed `maxTickDelta` is
-clamped to exactly `maxTickDelta` - the dropped remainder is discarded, never carried into a later
-tick - which also means `elapsedTime` only advances by the clamped amount, not the full wall-time
-delta, for that tick: `elapsedTime` and real wall-clock time deliberately diverge, by the sum of
-every dropped remainder, once clamping has ever triggered. This protects anything driven by ticks
-(physics integration, animation, a controller's own per-tick math) from ever seeing an implausibly
-huge single-frame delta after a long stall - a backgrounded/minimized tab throttling
-`requestAnimationFrame` way down is the common real-world cause. Set `maxTickDelta = 0` to disable
-clamping entirely (falls back to the old unbounded behavior). `PausableClock.step()` - the
-frame-by-frame debug/console-driven advance - is never subject to this clamp; it always reports
-exactly the delta it was called with, since its whole purpose is deterministic manual control, not
-real-time playback.
+(milliseconds, defaults to `250`) that bounds every single tick's *scaled* delta (the parent's time
+since the clock last counted, times `timeScale`) before it reaches `tick$`. A tick whose scaled
+delta would exceed `maxTickDelta` is clamped to exactly `maxTickDelta` - the dropped remainder is
+discarded, never carried into a later tick - so `elapsedTime` only advances by the clamped amount:
+`elapsedTime` and real wall-clock time deliberately diverge, by the sum of every dropped remainder,
+once clamping has ever triggered. This protects anything driven by ticks (physics integration,
+animation, a controller's own per-tick math) from ever seeing an implausibly huge single-frame delta
+after a long stall - a backgrounded/minimized tab throttling `requestAnimationFrame` way down is the
+common real-world cause. Set `maxTickDelta = 0` to disable clamping entirely.
+`PausableClock.step()` - the frame-by-frame debug/console-driven advance - is never subject to this
+clamp; it always reports exactly the delta it was called with, since its whole purpose is
+deterministic manual control, not real-time playback.
 
 `GgWorld`'s constructor takes an optional `maxTickDelta?: number`, forwarded straight to
 `worldClock.maxTickDelta` (so omitting it keeps `PausableClock`'s own 250ms default) - this is the
@@ -1164,9 +1182,9 @@ that hasn't started yet. `PausableClock` therefore treats pausing and starting a
   nothing either, except taking over a pause made by `timeScale = 0`, which a non-zero `timeScale`
   then no longer ends.
 - `step()` throws unless the clock is started and paused.
-- `start()` resets the tick bookkeeping (`oldRelativeTime`, and `lastFiredTickElapsed`, which every
-  tick's delta and the `tickRateLimit` filter read), so a restarted clock counts from 0, not from
-  where its previous run stopped.
+- `start()` resets the tick bookkeeping (`countedElapsed`, `lastFiredTickElapsed`, which every
+  tick's delta and the `tickRateLimit` filter read, and `pendingTime`) and sets `lastParentTime`, so
+  a restarted clock counts from 0 and from the call, not from where its previous run stopped.
 
 The invariant to keep: the clock is subscribed to its parent's ticks exactly when it is started and
 not paused. `isRunning` reads the subscription and `isPaused` reads `pausedAt`, so code that breaks
