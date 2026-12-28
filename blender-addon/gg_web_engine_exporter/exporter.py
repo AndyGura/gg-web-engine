@@ -578,7 +578,7 @@ def used_material_names(objects):
 def collect_material_properties():
     """The material settings of every material of the blend file that has any, as
     `{material name: {setting: value}}`, read from its `gg_<setting>` custom properties (see
-    `MATERIAL_SETTINGS`), unchecked: a material counts only if it reaches the .glb."""
+    `MATERIAL_SETTINGS`). Not validated here: only the materials that reach the .glb are checked."""
     result = {}
     for material in bpy.data.materials:
         keys = set(material.keys())

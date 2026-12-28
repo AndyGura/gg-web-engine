@@ -443,8 +443,8 @@ export class Rapier3dRaycastVehicleComponent
 
   /**
    * A new vehicle on a clone of the chassis body, with the same wheels (each with its current
-   * `frictionSlip` and ground offset) and this vehicle's collision groups, which may have changed since the chassis
-   * body was built. Not added to any world; steering, engine and brake forces start at 0.
+   * `frictionSlip` and ground offset) and this vehicle's current collision groups. Not added to any
+   * world; steering, engine and brake forces start at 0.
    */
   public clone(): Rapier3dRaycastVehicleComponent {
     const comp = new Rapier3dRaycastVehicleComponent(this.world, this.chassisBody.clone());

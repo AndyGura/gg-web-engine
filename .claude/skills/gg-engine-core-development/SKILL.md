@@ -133,15 +133,16 @@ whatever the loader currently expects), bump `GG_META_FORMAT_VERSION` in
 `blender-addon/gg_web_engine_exporter/exporter.py` and update `blender-addon/README.md`'s
 object-convention table to match — the two sides aren't type-checked against each other.
 
-`exporter.py` has to stay one self-contained module importing only `bpy`, `rna_prop_ui` and the
-standard library: other tools download that single file from GitHub `main` and import it on its
-own (no add-on install), and pass `export_glb_meta` keyword arguments only after checking the
-downloaded copy accepts them by name - so a new option is a new keyword argument with a default
-that changes nothing, never a renamed one, and helper code goes into `exporter.py`, not a sibling
-module. Its `.glb` material patch (`patch_glb_materials`, the `gg_*` material properties) is a plain
-function of the file's bytes; `blender-addon/tests` unit-tests it with `bpy` stubbed
-(`python3 -m unittest discover -s blender-addon/tests`, also a step of the Blender e2e workflow),
-and `e2e/blender-export` checks the real export.
+`exporter.py` has to stay one self-contained module that imports only `bpy`, `rna_prop_ui` and the
+standard library. Other tools download that single file from GitHub `main` and import it without
+installing the add-on, and they check that the downloaded copy accepts an `export_glb_meta` keyword
+argument by name before passing it. So a new option is a new keyword argument whose default changes
+nothing, never a renamed one, and helper code goes into `exporter.py`, not a sibling module.
+
+Its `.glb` material patch (`patch_glb_materials`, driven by the `gg_*` material properties) is a
+plain function of the file's bytes. `blender-addon/tests` unit-tests it with `bpy` stubbed
+(`python3 -m unittest discover -s blender-addon/tests`, also a step of the Blender e2e workflow), and
+`e2e/blender-export` checks the real export.
 
 ## World frame switch: `Gg3dWorld.switchFrame` and `IFrameSwitchable`
 
@@ -1131,44 +1132,42 @@ started. Extend that test when a screen or a world gains something that needs re
 
 ## Clock: bounding tick delta and reacting to tab visibility
 
-**A `PausableClock`'s time moves in ticks.** `elapsedTime` of a started clock is the elapsed value
-of its last emitted tick (`lastFiredTickElapsed`): the sum of every delta `tick$` emitted since
-`start()`, 0 until the first tick, frozen while paused. It does not read the parent live, so a tick
-handler reads exactly the time its tick carries, in a real browser too (a live `performance.now()`
-read runs ahead of the tick by however long the handlers before it took). Each tick's delta is the
-parent's tick delta as the parent emits it, scaled: every clock on one parent advances by the same
-amount (two worlds on the global clock both count the frame time; reading `performance.now()` in
-each handler would give the second world the first one's frame time on top), and a parent that is
-stopped and started again (its time back at 0) doesn't run its children backwards. Only the first
-tick after a call - `start()`, `resume()`, a `timeScale` change, which read the parent's live
-`elapsedTime` into `lastParentTime` and set `countingFromCall` - counts the parent's time since the
-call (`parentTime - lastParentTime`, plus `pendingTime`, the part before a `timeScale` change at the
-old scale): the parent's delta covers its whole frame, which began before the call, and a long
-synchronous load before `start()` would otherwise arrive as one huge first tick. That measure is
-used only when the parent time it counts (`pendingParentTime` plus the part since the call) lies
-between 0 and the parent's delta (1e-6 ms of rounding allowed); otherwise the parent restarted since
-the call and the parent's delta is taken whole. Negative parent deltas (a parent with a negative
-time scale) pass the same check. `pause()` rolls
-`countedElapsed` back to the last emitted tick: the time since then (part of a frame, or what
-`tickRateLimit` held back) is dropped, which is what keeps `step()` and the first tick after
-`resume()` consistent with the sum of deltas. A child of another `PausableClock` reads its parent's
-tick time, so a child started inside a parent tick counts from that tick exactly. Specs drive a
-parent mock whose frames come at fixed times (`test/base/clock/pausable-clock.spec.ts`), and check
-inside every tick handler that the emitted elapsed equals `elapsedTime` and the sum of deltas.
+**A `PausableClock`'s time moves in ticks.** A started clock's `elapsedTime` is the elapsed value of
+its last emitted tick (`lastFiredTickElapsed`): the sum of every delta `tick$` emitted since
+`start()`. It is 0 until the first tick and frozen while paused. It never reads the parent live, so
+a tick handler sees exactly the time its tick carries. In a browser, a live `performance.now()` read
+would run ahead of the tick by however long the earlier handlers took.
 
-`PausableClock` (`base/clock/pausable-clock.ts`) has a public `maxTickDelta: number` field
-(milliseconds, defaults to `250`) that bounds every single tick's *scaled* delta (the parent's time
-since the clock last counted, times `timeScale`) before it reaches `tick$`. A tick whose scaled
-delta would exceed `maxTickDelta` is clamped to exactly `maxTickDelta` - the dropped remainder is
-discarded, never carried into a later tick - so `elapsedTime` only advances by the clamped amount:
-`elapsedTime` and real wall-clock time deliberately diverge, by the sum of every dropped remainder,
-once clamping has ever triggered. This protects anything driven by ticks (physics integration,
-animation, a controller's own per-tick math) from ever seeing an implausibly huge single-frame delta
-after a long stall - a backgrounded/minimized tab throttling `requestAnimationFrame` way down is the
-common real-world cause. Set `maxTickDelta = 0` to disable clamping entirely.
-`PausableClock.step()` - the frame-by-frame debug/console-driven advance - is never subject to this
-clamp; it always reports exactly the delta it was called with, since its whole purpose is
-deterministic manual control, not real-time playback.
+Each tick's delta is the delta the parent emitted, times `timeScale`, so every clock on one parent
+advances by the same amount. Two worlds on the global clock both count the frame time; reading
+`performance.now()` in each handler would add the first world's frame time to the second's. A parent
+that is stopped and started again goes back to 0, and its children still don't run backwards.
+
+The first tick after `start()`, `resume()` or a `timeScale` change is the exception. These calls read
+the parent's live `elapsedTime` into `lastParentTime` and set `countingFromCall`, and that tick counts
+only the parent's time since the call (`parentTime - lastParentTime`, plus `pendingTime` for the part
+before a `timeScale` change, at the old scale). The parent's delta covers its whole frame, which began
+before the call, so counting it would turn a long synchronous load before `start()` into one huge
+first tick. The measure is used only if the parent time it covers (`pendingParentTime` plus the part
+since the call) lies between 0 and the parent's delta, with 1e-6 ms allowed for rounding. Outside that
+range the parent restarted after the call, and the parent's delta is used whole. The check works the
+same for negative deltas (a parent with a negative time scale).
+
+`pause()` rolls `countedElapsed` back to the last emitted tick and drops the time since then (part of
+a frame, or what `tickRateLimit` held back). That keeps `step()` and the first tick after `resume()`
+consistent with the sum of deltas. A child of another `PausableClock` reads its parent's tick time,
+so a child started inside a parent tick counts from that tick exactly. The specs
+(`test/base/clock/pausable-clock.spec.ts`) drive a parent mock whose frames come at fixed times, and
+check in every tick handler that the emitted elapsed equals `elapsedTime` and the sum of deltas.
+
+`PausableClock` (`base/clock/pausable-clock.ts`) has a public `maxTickDelta` field (milliseconds,
+default `250`) that caps each tick's scaled delta (the parent's delta times `timeScale`) before it
+reaches `tick$`. A larger delta is clamped to `maxTickDelta` and the rest is dropped, not carried into
+a later tick, so `elapsedTime` falls behind wall-clock time by everything ever dropped. This keeps
+anything driven by ticks (physics, animation, a controller's per-tick math) from seeing one huge
+delta after a long stall, usually a backgrounded tab that throttled `requestAnimationFrame`.
+`maxTickDelta = 0` turns clamping off. `PausableClock.step()`, the frame-by-frame advance the debug
+console uses, is never clamped: it reports exactly the delta it was called with.
 
 `GgWorld`'s constructor takes an optional `maxTickDelta?: number`, forwarded straight to
 `worldClock.maxTickDelta` (so omitting it keeps `PausableClock`'s own 250ms default) - this is the

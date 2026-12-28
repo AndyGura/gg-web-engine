@@ -94,20 +94,12 @@ export class PausableClock extends IClock {
   public tickRateLimit: number = 0;
 
   /**
-   * Upper bound, in milliseconds, on the scaled delta of any single tick reaching `tick$` -
-   * protects against a huge, unrepresentative delta after a long stall (a backgrounded/minimized
-   * tab being one common cause - see `GgWorld.pauseWhenHidden` for pausing the clock outright
-   * instead, which avoids producing a tick at all) blowing up physics/animation that assumes a
-   * roughly real-time delta. When the time since the clock's previous tick, scaled by `timeScale`,
-   * exceeds this value, the tick reaching `tick$` (and the amount `elapsedTime` advances by) is
-   * clamped to exactly `maxTickDelta`; the remainder is simply dropped, not carried over to a later
-   * tick. This means `elapsedTime` and real wall-clock time deliberately diverge by the sum of every
-   * dropped remainder once clamping has ever triggered - `elapsedTime` under-counts wall time by
-   * design, so that anything driven by clock ticks (physics integration, animation) never has to
-   * reason about an implausibly large single-frame delta. Defaults to 250 (ms); set to 0 to disable
-   * clamping entirely. `step()` is never subject to this clamp - it always reports exactly the
-   * `delta` it was called with, since it exists for deterministic frame-by-frame control, not
-   * real-time playback.
+   * Upper bound, in milliseconds, on the scaled delta of a single tick. A larger delta is clamped to
+   * `maxTickDelta` and the rest is dropped, not carried over, so `elapsedTime` falls behind
+   * wall-clock time by everything dropped. This keeps physics and animation from seeing one huge
+   * delta after a long stall, such as a backgrounded tab (`GgWorld.pauseWhenHidden` pauses the clock
+   * instead). Defaults to 250; 0 turns clamping off. `step()` is never clamped: it reports exactly the
+   * delta it was given.
    */
   public maxTickDelta: number = 250;
 
@@ -263,14 +255,14 @@ export class PausableClock extends IClock {
   }
 
   /**
-   * Counts the parent's tick, scaled and clamped to `maxTickDelta`, and fires a tick unless
-   * `tickRateLimit` holds it back. The parent's delta, as it emits it, is what every clock on that
-   * parent counts (each world on the global clock advances by the same frame time, whatever the
-   * worlds ticked before it took), and a parent going back to 0 (stopped and started again) doesn't
-   * run this clock backwards. Only after a `start()`, `resume()` or `timeScale` change is the
-   * parent's time measured from the call, the parent's delta covering time before it; when that
-   * measure doesn't fit within the parent's delta (the parent restarted since the call), the delta
-   * is taken whole.
+   * Counts one parent tick and fires a tick unless `tickRateLimit` holds it back. The delta is the
+   * parent's delta, scaled and clamped to `maxTickDelta`. Using the parent's delta rather than its
+   * live time gives every clock on one parent the same delta, and a parent restarting from 0 can't
+   * run this clock backwards.
+   *
+   * The first tick after `start()`, `resume()` or a `timeScale` change counts only the parent's time
+   * since that call, because the parent's delta also covers time before it. If the parent restarted
+   * after the call, that measure falls outside the parent's delta, and the delta is used whole.
    */
   private onParentTick(parentTime: number, parentDelta: number) {
     let delta = parentDelta * this._timeScale;

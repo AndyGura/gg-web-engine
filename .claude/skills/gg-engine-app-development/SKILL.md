@@ -672,9 +672,9 @@ following; a path fixed in space is written in global coordinates and mapped wit
   keeping a pixel font crisp).
   `anchor` is the point at the position (`{ x: 0.5, y: 1 }` stands it on its bottom edge; `y: 1 +
   gap / height` lifts it `gap` above, in the size's unit). Tint `color`, `opacity`,
-  `angle`, `region` (an atlas frame; a negative `width`/`height` mirrors it, so one texture
-  serves both sides: `{ x: 1, y: 0, width: -1, height: 1 }` is the whole image flipped left to right)
-  and `depthBias` change live; `blending`, `alphaTest`,
+  `angle`, `region` (an atlas frame; a negative `width`/`height` mirrors it, so
+  `{ x: 1, y: 0, width: -1, height: 1 }` is the whole image flipped left to right) and `depthBias`
+  change live; `blending`, `alphaTest`,
   `depthTest`/`depthWrite`, `fog`, `renderOrder`, `billboard` (`'vertical'` for trees and signs)
   and `textureAlpha` are set at creation. A cut-out marker is `{ alphaTest: 0.5, depthWrite: true
   }`; a label over everything is `{ depthTest: false, renderOrder: 1000 }` (plus a render layer

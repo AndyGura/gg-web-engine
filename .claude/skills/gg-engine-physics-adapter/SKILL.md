@@ -379,24 +379,29 @@ tyres slide and for surface changes, instead of reaching into the backend.
 
 `setWheelGroundOffset(wheelIndex, meters)`/`getWheelGroundOffset` make a wheel meet the ground as if
 it were `meters` higher along the suspension axis. Neither shipped engine can change a ray's hit
-distance, so both adapters lower the wheel's native chassis connection point along the suspension
-axis by the offset (Bullet `set_m_chassisConnectionPointCS`, Rapier
-`setWheelChassisConnectionPointCs`): the ray keeps its length and line, so it hits the same ground
-point `meters` sooner, and the suspension length, spring/damper forces, travel limits and contact
-gained or lost are those of the raised ground. What the engine reports in world space is then
-corrected back by the offset along the chassis' up: `getWheelContact`'s point (the normal stays),
-and the wheel's centre in `getWheelTransform` wherever it is derived from the shifted hard point
-(Ammo; Rapier composes it from the unshifted connection point and the native suspension length,
-which already lands on the raised ground). Store the requested value and apply it to the native
-wheel right before the native step (`prepareStep`/`stepVehicleController`), so the corrections
-always use the offset the last cast was made with, and never touch the native wheel while the
-requested and applied values are equal - an offset of `0` must leave the vehicle bit for bit as it
-was (the contract suite runs the same car in two worlds, one given `0` every tick, and compares
-poses exactly). A wheel added to a rebuilt native vehicle starts at applied `0`. The forces stay at
-the ray's real hit point, which the interface doc states. Test against a twist, not a full bump:
-one raised wheel on a car with four equal springs compresses that spring and its diagonal by a
-quarter of the offset and extends the other two by a quarter (both engines agree), while the drawn
-wheel and the contact point rise by the full offset.
+distance, so both adapters lower the wheel's native chassis connection point by the offset instead
+(Bullet `set_m_chassisConnectionPointCS`, Rapier `setWheelChassisConnectionPointCs`). The ray keeps
+its length and direction, so it hits the same ground point `meters` sooner. The suspension length,
+spring and damper forces, travel limits and contact all follow the raised ground.
+
+World-space results are then moved back up by the offset along the chassis' up axis:
+
+- `getWheelContact`'s point (the normal stays as it is);
+- the wheel centre in `getWheelTransform`, where it is derived from the shifted connection point.
+  Ammo does this; Rapier builds the centre from the unshifted connection point and the native
+  suspension length, which already lands on the raised ground.
+
+Store the requested offset and apply it to the native wheel right before the native step
+(`prepareStep`/`stepVehicleController`), so the corrections always use the offset of the last cast.
+Don't touch the native wheel while the requested and applied values are equal: an offset of `0` must
+leave the vehicle exactly as it was. The contract suite checks this by running the same car in two
+worlds, one given `0` every tick, and comparing poses exactly. A wheel added to a rebuilt native
+vehicle starts at an applied offset of `0`. The forces stay at the ray's real hit point, as the
+interface doc says.
+
+Test with a twist rather than a full bump. One raised wheel on a car with four equal springs
+compresses that spring and its diagonal by a quarter of the offset and extends the other two by a
+quarter (both engines agree), while the drawn wheel and the contact point rise by the full offset.
 
 ## Raycast vehicle component (3D only): wheel contact
 
@@ -687,12 +692,13 @@ ground-snap/jump and push pitfalls.
    (`Shape2DDescriptor`: `BOX`/`CIRCLE`/`CAPSULE`/`CONVEX_HULL`/`POLYGON`/`COMPOUND`;
    `Shape3DDescriptor`: `PLANE`/`BOX`/`CONE`/`CYLINDER`/`CAPSULE`/`SPHERE`/`COMPOUND`/
    `CONVEX_HULL`/`MESH` — see `packages/core/src/{2d,3d}/models/shapes.ts`) and build the native
-   collider shape(s). Read a `MESH` through core's `meshShapeArrays`: its geometry comes as
-   `Point3`s and index triples or as a `Float32Array` and a `Uint32Array`, and the helper returns
-   typed arrays either way (without copying the typed form) and refuses an index past the vertices
-   before it can reach native code. Build from the indices as given - no welding, no per-triangle
-   copies - since a level mesh has tens of thousands of vertices. Throw `Shape "<x>" not implemented for <Lib>` for anything unsupported
-   instead of guessing. `COMPOUND`'s `children` are `{ position?, rotation?, shape }` - a 2D
+   collider shape(s). Read a `MESH` through core's `meshShapeArrays`. Its geometry comes either as
+   `Point3`s and index triples or as a `Float32Array` and a `Uint32Array`; the helper returns typed
+   arrays in both cases (the typed form uncopied) and rejects an index past the vertices before it
+   reaches native code. Build from the indices as given, with no welding and no per-triangle copies,
+   since a level mesh has tens of thousands of vertices. Refuse a `MESH` with no faces with an error
+   (the 3D contract suite checks it). Throw `Shape "<x>" not implemented for <Lib>` for anything
+   unsupported instead of guessing. `COMPOUND`'s `children` are `{ position?, rotation?, shape }` - a 2D
    `rotation` is a plain radians scalar (added to a child's own accumulated rotation when
    composing), unlike 3D's `Point4` quaternion. If the native library has no way to nest a compound
    shape natively as one collider (matter-js; Rapier's `ColliderDesc` is likewise always flat), the

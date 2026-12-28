@@ -172,7 +172,7 @@ export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTy
         // (quadratic in the vertex count); without it, it stored three vertices per triangle
         const { positions, indices } = meshShapeArrays(descriptor);
         if (indices.length === 0) {
-          // Bullet's BVH build writes out of bounds and recurses until the stack runs out on none
+          // with no triangles, Bullet's BVH build writes out of bounds and then overflows the stack
           throw new Error('A MESH shape needs at least one face for Ammo.js');
         }
         const mesh = new Ammo.btTriangleMesh(true, true);

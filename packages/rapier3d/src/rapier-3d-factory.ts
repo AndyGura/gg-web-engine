@@ -192,7 +192,7 @@ export class Rapier3dFactory implements IPhysicsBody3dComponentFactory<Rapier3dP
         // Rapier reads both arrays when it builds the collider: typed arrays go in as they are
         const { positions, indices } = meshShapeArrays(descriptor);
         if (indices.length === 0) {
-          // Rapier builds no collider from it, and fails later with a message naming none of this
+          // Rapier builds no collider from it and fails later with an unrelated error
           throw new Error('A MESH shape needs at least one face for Rapier 3D');
         }
         return [ColliderDesc.trimesh(positions, indices)];

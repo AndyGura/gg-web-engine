@@ -81,8 +81,8 @@ or text (`true` / `false`, `yes` / `no`, `on` / `off`, `1` / `0`, in any case):
 Samplers are shared: one per distinct filter and wrap combination, and a texture used by materials
 asking for different ones gets an entry per combination (the image is stored once). Textures and
 samplers left unused are removed, and the `gg_*` properties don't stay in the materials' `extras`.
-A value the exporter can't use fails the export with the material and the property named, for a
-material that reaches the `.glb`: one that no exported object uses is left alone. With no
+A value the exporter can't use fails the export, naming the material and the property. Only
+materials that reach the `.glb` are checked; one that no exported object uses is ignored. With no
 option given and no material carrying a property, the `.glb` is exactly Blender's; otherwise only
 its JSON chunk is rewritten (the binary chunk stays byte for byte, for tools that patch the file
 afterwards). The patch is `exporter.patch_glb_materials(glb_bytes, material_properties, defaults)`,

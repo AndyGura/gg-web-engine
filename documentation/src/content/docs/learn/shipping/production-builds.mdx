@@ -40,11 +40,12 @@ Each package's own code, and the library it wraps, gzipped:
 <BundleSizeChart />
 
 The physics engine is the largest part of most games. The Rapier packages carry Rapier's
-WebAssembly inlined as base64, well over a megabyte gzipped; the Ammo adapter includes its Bullet
-build (WebAssembly, inlined) in its own code; Matter.js is a few tens of kilobytes. In 2D, choosing Matter.js over Rapier
-changes the download more than anything else, at the cost of the features Matter.js lacks (no
-continuous collision detection, no kinematic bodies; see [Backends](/backends/)). The renderers are
-a few hundred kilobytes each, and core is smaller than either of them.
+WebAssembly inlined as base64, well over a megabyte gzipped; the Ammo adapter carries its own
+Bullet build, also inlined WebAssembly; Matter.js is a few tens of kilobytes. In 2D, choosing
+Matter.js over Rapier changes the download more than anything else, at the cost of the features
+Matter.js lacks (no continuous collision detection, no kinematic bodies; see
+[Backends](/backends/)). The renderers are a few hundred kilobytes each, and core is smaller than
+either of them.
 
 These numbers keep every export of a package. An app imports less, so its bundle is smaller than
 the sum of its packages. The README's

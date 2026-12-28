@@ -14,13 +14,13 @@ type OwnedShape = {
 };
 
 /**
- * The shapes `AmmoFactory` built from descriptors, by native pointer. Bullet shapes are shared by
- * the bodies built on them (a clone shares its original's), and an app may hand the factory a shape
- * of its own (`createRigidBodyFromShape`/`createTriggerFromShape`), so a body can't tell alone
- * whether to free its shape: the factory registers what it built (`ownShape`), every native body
- * built on a shape takes a use of it (`useShape`) and gives it back when it is destroyed
- * (`releaseShape`), and the last one frees it. A shape that isn't registered is the app's and is left alone. An entry lives only as
- * long as its shape, since a freed pointer can be reused.
+ * The shapes `AmmoFactory` built from descriptors, by native pointer. Bodies share shapes (a clone
+ * shares its original's), and an app may pass in a shape of its own
+ * (`createRigidBodyFromShape`/`createTriggerFromShape`), so a body can't decide alone whether to
+ * free its shape. Instead the factory registers each shape it builds (`ownShape`), every native body
+ * built on a shape takes a use of it (`useShape`) and returns it when destroyed (`releaseShape`),
+ * and the last use frees the shape. An unregistered shape belongs to the app and is never freed. An
+ * entry lives only as long as its shape, since a freed pointer can be reused.
  */
 const ownedShapes = new Map<number, OwnedShape>();
 

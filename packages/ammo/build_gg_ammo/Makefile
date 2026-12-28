@@ -27,10 +27,10 @@ replace:
 	cd ammo.js/bullet && git diff > ../../bullet_patches.txt
 
 build:
-	# `run`, not `up`: `up` exits 0 whatever the compile does, and the step after it would export an
-	# empty builds/. The container runs as root, so on a Linux host (CI) builds/ comes out root's and
-	# the host's `npm run build:export` can't write the typings there (EACCES): a second run hands
-	# it back to the calling user (macOS's Docker Desktop shows bind-mounted files as the user's anyway).
+	# `run`, not `up`: `up` exits 0 even when the compile fails, and the next step would then export
+	# an empty builds/. On a Linux host (CI) the container, running as root, leaves builds/ owned by
+	# root, so the host's `npm run build:export` can't write the typings there (EACCES). The second
+	# run gives the folder back to the calling user; Docker Desktop on macOS needs no such step.
 	cd ammo.js && npm i && npm run build:clean && docker-compose build \
 		&& docker-compose run --rm -T builder \
 		&& docker-compose run --rm -T builder chown -R $$(id -u):$$(id -g) builds \

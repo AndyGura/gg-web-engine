@@ -54,13 +54,13 @@ where one exists.
   binary is inlined in the package's `ammo.js`, so there is still no file to serve and nothing to
   configure, but a Content Security Policy has to allow WebAssembly (`'wasm-unsafe-eval'`), as for
   Rapier. Bullet's heap grows past its initial 64 MB instead of aborting with `Aborted(OOM)`.
-- ammo: a shape `AmmoFactory` builds from a descriptor (`createRigidBody`, `createTrigger`, so every
-  body a level or an entity creates) is freed when the last body using it is disposed, its clones
-  counting as users. It was never freed: a `MESH` leaked all its triangles and its BVH. A shape the
-  app builds and passes to `createRigidBodyFromShape`/`createTriggerFromShape` stays the app's.
-  Migration: an app that kept a factory-built shape (`nativeBody.getCollisionShape()`) past its
-  bodies, to build another body on it or to free it itself, now holds a freed object: build that
-  shape itself and pass it in.
+- ammo: a shape `AmmoFactory` builds from a descriptor (in `createRigidBody` or `createTrigger`, so
+  for every body a level or an entity creates) is freed when the last body using it, clones
+  included, is disposed. It used to be never freed, and a `MESH` leaked all its triangles and its
+  BVH. A shape the app builds and passes to `createRigidBodyFromShape`/`createTriggerFromShape`
+  still belongs to the app. Migration: an app that keeps a factory-built shape
+  (`nativeBody.getCollisionShape()`) after its bodies are disposed, to reuse or free it, now holds a
+  freed object. Build that shape in the app and pass it in instead.
 - core: a `PausableClock`'s `elapsedTime` (so also `world.worldTime`) is the time of its last tick,
   the sum of the deltas `tick$` emitted since `start()`: it equals the `elapsed` a tick carries and
   stands still between ticks. It ran live from the parent's time, ahead of the tick by the time
@@ -68,10 +68,9 @@ where one exists.
 
 ### Fixed
 
-- core: a `PausableClock`'s first tick after `start()` or `resume()` counts from that call. It
-  carried the parent's whole frame, time before the call included, and when `maxTickDelta` clamped
-  it, `elapsedTime` fell behind the ticks by the dropped part (seconds, after a stall as a world
-  starts).
+- core: a `PausableClock`'s first tick after `start()` or `resume()` counts only the time since that
+  call. It used to carry the parent's whole frame, including time before the call. After a stall as
+  a world started, `maxTickDelta` clamped that tick and `elapsedTime` fell seconds behind the ticks.
 - core: `GgGlobalClock.tick$` emits the current time, as `IClock.tick$` documents; it emitted the
   previous frame's.
 - core: `CarHandlingController` no longer steers faster than `maxSteerDeltaPerSecond` while a
@@ -81,8 +80,8 @@ where one exists.
   character controller its `pushMass`, and of a rigid body or trigger its collision groups. A cloned
   car had no wheels.
 - rapier3d: `clone()` of a raycast vehicle keeps collision groups set on the vehicle after it was
-  created, and gives the copy's wheels the positions and suspension they were added with: it used
-  the objects passed to `addWheel`, as the app may have changed them since.
+  created, and gives the copy's wheels the positions and suspension they were added with, even if
+  the app has since changed the objects it passed to `addWheel`.
 - ammo: a `MESH` shape builds in linear time (each vertex was searched for among all earlier ones:
   1.4 s for 15k vertices).
 - ammo, rapier3d: a `MESH` shape without faces is refused with an error saying so. On Ammo it wrote

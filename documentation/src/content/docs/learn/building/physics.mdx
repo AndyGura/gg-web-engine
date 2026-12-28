@@ -169,10 +169,11 @@ model's geometry already has: `vertices` as a `Float32Array` of `x, y, z` per ve
 a `Uint32Array` of three indices per triangle (<Api name="MeshShapeGeometry" />), with no object per
 vertex. Shared vertices stay shared, and a face index past the vertices is refused. The body and the
 physics debug view read those arrays, so leave them unchanged afterwards. A `MESH` needs at least
-one face. A body frees its `MESH`, and every other shape built for it, when the last body sharing it
-(its clones) is disposed. On Ammo, don't keep such a shape (`nativeBody.getCollisionShape()`) to
-build another body on or to free yourself: build that shape yourself and pass it to
-`createRigidBodyFromShape`, which leaves it yours.
+one face.
+
+A body frees its shape when the last body sharing it (its clones) is disposed. On Ammo, don't hold on
+to that shape through `nativeBody.getCollisionShape()` to reuse or free it later. If you need to,
+build the shape yourself and pass it to `createRigidBodyFromShape`; a shape you built stays yours.
 
 Every physics backend builds every shape, and `addPrimitiveRigidBody` asks the visual factory for a
 mesh of the same shape. In `@gg-web-engine/three` a `MESH` is smooth-shaded where triangles share

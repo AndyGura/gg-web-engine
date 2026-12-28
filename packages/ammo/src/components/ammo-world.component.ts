@@ -26,9 +26,10 @@ const AMMO_ASYNC_INIT = 'Ammo loads its WASM module asynchronously, so `init()` 
 /**
  * The 3D physics world backed by Bullet (ammo.js): pass a new one as `physicsWorld` of a
  * `Gg3dWorld`; `world.init()` initializes the bundled ammo.js build (Bullet compiled to
- * WebAssembly, inlined in the package's JavaScript). Behaves differently from `Rapier3dWorldComponent` behind the same API: the character
- * controller is the adapter's own capsule sweep, CCD sweeps an approximating sphere, and
- * `kinematic_vel` bodies are moved by the adapter once per tick - retune after switching.
+ * WebAssembly, inlined in the package's JavaScript). Behaves differently from
+ * `Rapier3dWorldComponent` behind the same API: the character controller is the adapter's own
+ * capsule sweep, CCD sweeps an approximating sphere, and `kinematic_vel` bodies are moved by the
+ * adapter once per tick - retune after switching.
  *
  * @example
  * ```ts

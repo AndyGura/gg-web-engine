@@ -18,14 +18,18 @@ Ammo is Bullet compiled by Emscripten with manually-tracked native handles (`Amm
 allocation). The bundled `src/ammo.js/ammo.js` is WebAssembly with the binary inlined into the
 glue code (`-s WASM=1 -s SINGLE_FILE=1`, see `build_gg_ammo/`): one file a consumer imports like any
 module, no `.wasm` to serve, and jest runs it as it is. Its objects live in the WebAssembly memory
-("WASM memory" below), which starts at 64 MB and grows on demand (`ALLOW_MEMORY_GROWTH=1`). Don't
-build it as Emscripten's wasm2js JavaScript (`-s WASM=0`): its physics steps are about 3x slower
-(Node: 3.1 ms against 0.9 ms for 1000 boxes falling onto a ground box; Chromium and WebKit: 2-4x on
-example scenes) and the file is larger (660 KB gzipped against 516 KB). Emscripten 6's
-`SINGLE_FILE` encodes the inlined binary more compactly than base64 by default. `make copy` normalizes the regenerated typings (`declare module
-Ammo`, which TypeScript 6 rejects for a namespace, and webidl2ts's own formatting), so an unchanged
-`ammo.idl` leaves `ammo.d.ts`/`ammo-ambient.d.ts` unchanged. The leak
-`gg-engine-physics-adapter`'s general contract section warns about was real here:
+("WASM memory" below), which starts at 64 MB and grows on demand (`ALLOW_MEMORY_GROWTH=1`).
+
+Don't build it as Emscripten's wasm2js JavaScript (`-s WASM=0`). Its physics steps are about 3x
+slower (in Node, 3.1 ms against 0.9 ms for 1000 boxes falling onto a ground box; 2-4x in Chromium and
+WebKit on example scenes), and the file is larger (660 KB gzipped against 516 KB). Emscripten 6's
+`SINGLE_FILE` encodes the inlined binary more compactly than base64 by default.
+
+`make copy` normalizes the regenerated typings: it rewrites `declare module Ammo`, which TypeScript 6
+rejects for a namespace, and applies the repo's formatting over webidl2ts's own. An unchanged
+`ammo.idl` therefore leaves `ammo.d.ts`/`ammo-ambient.d.ts` unchanged.
+
+The leak `gg-engine-physics-adapter`'s general contract section warns about was real here:
 `AmmoCharacterControllerComponent.removeFromWorld` only called `removeCollisionObject` and never
 freed the ghost object or its capsule shape. Fixed by having `AmmoBodyComponent.removeFromWorld` call
 `this.dispose()` when `dispose` is `true` (every Ammo body/trigger/character-controller subclass
@@ -156,24 +160,30 @@ deactivation Bullet's own bookkeeping will honor on some later internal step - `
 one source of truth for whether a body reads as asleep, whether from the debug view or from
 `IRigidBodyComponent.isSleeping` directly.
 
-**Shapes are freed by reference count, through `src/owned-shapes.ts`.** Bullet shapes are shared
-by the bodies built on them (a rigid body's or trigger's `clone()` reuses `getCollisionShape()`),
-and `createRigidBodyFromShape`/`createTriggerFromShape` accept a shape the app built, so no body
-frees its shape outright. `AmmoFactory.createShape` registers every shape it builds from a
-descriptor (`ownShape`, with a `MESH`'s `btTriangleMesh` and a `COMPOUND`'s children, which neither
-`btBvhTriangleMeshShape` nor `btCompoundShape` frees); `createRigidBodyFromShape`/
-`createTriggerFromShape` take a use of the shape for each native body (`useShape`); and
-`AmmoBodyComponent.dispose()` gives it back after destroying the native body (`releaseShape`),
-which frees the shape, then its mesh or children, when the count reaches 0. An unregistered shape
-(the app's) is never freed, and an app must not keep a registered one past its last body (the
-rigid body's class doc says so). A `COMPOUND` whose child fails to build frees the children built
-before it and the `btCompoundShape` (`discardShape`, which frees a registered shape no body uses
-yet) before rethrowing: no body will ever take a use of them. The count is per native body, not per component: a raycast vehicle
-shares its chassis body's native body and only the vehicle disposes it, so a count per component
-would never reach 0. The registry is keyed by native pointer and an entry is deleted as its shape is
-freed, since the heap reuses pointers. The character controller builds and frees its own capsule,
-outside the registry. The temporaries the factory allocates while building bodies (transforms,
-vectors, construction info, motion state) are a separate, still open leak.
+**Shapes are freed by reference count, through `src/owned-shapes.ts`.** Bodies share Bullet shapes
+(a rigid body's or trigger's `clone()` reuses `getCollisionShape()`), and
+`createRigidBodyFromShape`/`createTriggerFromShape` accept a shape the app built, so no body frees
+its shape outright. The bookkeeping has three steps:
+
+- `AmmoFactory.createShape` registers every shape it builds from a descriptor (`ownShape`), together
+  with a `MESH`'s `btTriangleMesh` or a `COMPOUND`'s children, since `btBvhTriangleMeshShape` and
+  `btCompoundShape` free neither.
+- `createRigidBodyFromShape`/`createTriggerFromShape` take a use of the shape for each native body
+  (`useShape`).
+- `AmmoBodyComponent.dispose()` returns that use after destroying the native body (`releaseShape`).
+  At 0 uses the shape is freed, then its mesh or children.
+
+An unregistered shape belongs to the app and is never freed. The app must not keep a registered one
+past its last body, as the rigid body's class doc says. If a `COMPOUND` child fails to build, the
+factory frees the children built so far and the `btCompoundShape` (`discardShape`) before
+rethrowing, since no body will ever use them.
+
+The count is per native body, not per component: a raycast vehicle shares its chassis body's native
+body and only the vehicle disposes it, so a count per component would never reach 0. The registry is
+keyed by native pointer, and an entry is deleted when its shape is freed, since the heap reuses
+pointers. The character controller builds and frees its own capsule outside the registry. The
+temporaries the factory allocates while building bodies (transforms, vectors, construction info,
+motion state) are a separate leak that is still open.
 
 ## A freshly-created collider not being visible to a query the very same tick
 
@@ -1223,21 +1233,22 @@ shape is smaller than the shape itself, not equal to it).
 
 ## `MESH` shapes: indexed, unwelded, quantized below 2^21 triangles
 
-`AmmoFactory.createShape`'s `MESH` case reads the descriptor through core's `meshShapeArrays` (typed
-arrays as given, or `Point3`s and index triples converted; indices validated, since an index past the
-vertices would make Bullet read outside the mesh) and adds each vertex once in order with
-`findOrAddVertex(v, false)` and each face with `addTriangleIndices`. Don't build it with
-`addTriangle(a, b, c, true)`: that welds, Bullet's `findOrAddVertex` searching every vertex added so
-far for each corner, quadratic in the vertex count (1.4 s for 15k vertices, against 0.1 s for 58k
-indexed), while the descriptor is indexed already. The triangles are the same either way:
-`ammo-mesh-shape.spec.ts` casts rays off the edges against both builds (a ray through a shared edge
-may report either triangle's normal).
+`AmmoFactory.createShape`'s `MESH` case reads the descriptor through core's `meshShapeArrays`, which
+returns typed arrays and rejects an index past the vertices (Bullet would read outside the mesh).
+It adds each vertex once, in order, with `findOrAddVertex(v, false)`, and each face with
+`addTriangleIndices`.
+
+Don't build it with `addTriangle(a, b, c, true)`. That welds vertices: for every corner Bullet's
+`findOrAddVertex` searches all vertices added so far, which is quadratic in the vertex count (1.4 s
+for 15k vertices, against 0.1 s for 58k indexed). The descriptor is already indexed, and both builds
+give the same triangles: `ammo-mesh-shape.spec.ts` casts rays near the edges against both (a ray
+through a shared edge may report either triangle's normal).
 
 A `MESH` without faces is refused before anything native is built: Bullet's BVH build over zero
 triangles writes outside its memory ("memory access out of bounds") and corrupts the heap every Ammo
 world on the page shares, so every world after it fails too. The check is in the factory, not in
 `meshShapeArrays`: three draws an empty `MESH` fine, and an app may pass one as the debug
-descriptor of a body built on its own shape. Rapier refuses it with the same message (3D contract
+descriptor of a body built on its own shape. Rapier refuses it with a similar error (3D contract
 suite).
 
 The `btBvhTriangleMeshShape` uses quantized AABB compression (a quarter of the BVH memory; the
@@ -1250,10 +1261,10 @@ mesh (a real 2-million-triangle BVH takes seconds and hundreds of MB). A leak sp
 constructors must track liveness per pointer: the scratch vector freed during the build can hand its
 address to the BVH shape created right after.
 
-An older bug built every triangle's three corners as `(vertices[f[0]].x, vertices[f[1]].y,
-vertices[f[2]].z)`, a degenerate point nothing collided with; `ammo-frame-rate-independence.spec.ts`'s
-"collides with a triangle mesh" drops a box on a mesh for it. A test that only checks a body *was
-created* from a descriptor misses a broken mesh - drop something on it.
+A test that only checks that a body *was created* from a descriptor misses a broken mesh: a mesh
+whose corners are mixed up (say `x` from one vertex and `y` from another) builds fine and collides
+with nothing. Drop something on it, as `ammo-frame-rate-independence.spec.ts`'s "collides with a
+triangle mesh" does.
 
 ## Frame switch (`onFrameSwitch`): every copy of the pose Bullet keeps
 

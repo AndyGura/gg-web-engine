@@ -83,8 +83,9 @@ adapter of its dimension and its visual adapter, and nothing of the libraries un
 `three`/`@types/three`, `pixi.js`, `matter-js`/`@types/matter-js` and the rapier compat builds are
 dependencies of the adapter that wraps them, pinned there, so an example never pins them a second
 time (or in `overrides`) and can't drift from the version the adapter was built against. Ammo needs
-no setup either: Bullet's build (Emscripten output: WebAssembly inlined in one JavaScript file) ships inside `@gg-web-engine/ammo`, whose own `browser` field stubs
-the Node built-ins it references, so no `browser` field or `resolve.fallback` belongs in an example.
+no setup either: Bullet's build (WebAssembly inlined in one JavaScript file) ships inside
+`@gg-web-engine/ammo`, whose own `browser` field stubs the Node built-ins it references, so no
+`browser` field or `resolve.fallback` belongs in an example.
 `npm run lint:examples` rejects all of these. Keep a trailing comma after every `@gg-web-engine/*` line (i.e.
 never let one be the last dependency) - the release script's version bump matches `"...": "x.y.z",`
 with the comma. `rxjs` is that last dependency: every engine package pins it at the same exact
@@ -229,20 +230,20 @@ adapter's renderer compares against the other copy's, treats the fill as a textu
 `Failed to execute 'createPattern' on 'CanvasRenderingContext2D'` on the first render (three's
 classes and rxjs types fail similarly). The script's `dedupe_peer_deps` replaces the example's copy of
 each linked package's peer with a symlink to the copy that package resolves, which fixes webpack and
-`tsc` at once. A published install never has the problem
-(peers dedupe). The symlinked copy still resolves its own dependencies from the example's
-`node_modules` (Angular's `preserveSymlinks`, and webpack resolving a symlink's imports where the
-symlink is), installed for the example's pin: when the engine's pixi.js/three/firebase are newer
-than the example pins, the engine's copy loads the example's old dependencies (pixi.js 8.23 imports
-`colord`, 8.22 shipped `@pixi/colord`; firebase 13 loaded an app's 12.x `@firebase/*`). So before
-`npm install` the script's `align_library_pins` rewrites every such library the example pins (in
-`dependencies` or `devDependencies`) to the version installed for the engine, found the way the
-dedupe step finds the copy, and it deletes `.angular/cache` (an Angular app's pre-bundled
-dependencies, made from the libraries as they were before the run) at the end. It reads the pristine
-`package.json`, before the `@gg-web-engine/*` lines are stripped. Verified on a clone of an Angular
-app pinning older pixi.js/three/firebase: pins rewritten, every deduped library at the pin's version,
-the dev server pre-bundling them with no resolve error. To confirm one copy in a running dev server: `curl -s localhost:<port>/main.js | grep
--o '"[^"]*node_modules/pixi.js/lib/index.mjs"' | sort -u` prints one path.
+`tsc` at once. A published install never has the problem (peers dedupe).
+
+The symlinked copy still resolves its own dependencies from the example's `node_modules` (Angular's
+`preserveSymlinks`, and webpack resolving a symlink's imports where the symlink is), and those are
+installed for the example's pin. When the engine's pixi.js/three/firebase are newer than that pin,
+the engine's copy loads the example's old dependencies: pixi.js 8.23 imports `colord` where 8.22
+shipped `@pixi/colord`, and firebase 13 loads an app's 12.x `@firebase/*`. So before `npm install`,
+the script's `align_library_pins` rewrites each such library the example pins (in `dependencies` or
+`devDependencies`) to the version installed for the engine, found the same way the dedupe step finds
+the copy. It reads the committed `package.json`, before the `@gg-web-engine/*` lines are stripped.
+At the end the script deletes `.angular/cache`, whose pre-bundled dependencies were built from the
+old libraries. To confirm a running dev server loads one copy, check that
+`curl -s localhost:<port>/main.js | grep -o '"[^"]*node_modules/pixi.js/lib/index.mjs"' | sort -u`
+prints one path.
 
 The script resets `package.json`/`tsconfig.json`/`webpack.dev.config.js`/`angular.json` with `git
 checkout -- $(git ls-files ...)`, i.e. only the ones the example tracks: `git checkout` with any
