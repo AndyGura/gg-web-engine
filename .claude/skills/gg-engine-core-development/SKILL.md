@@ -2825,7 +2825,7 @@ Caveats:
   package uses that the example pins too to the engine's installed version (see
   `gg-engine-examples` for why), and deletes `.angular/cache`; undo it with
   `etc/restore_example_from_local_gg.sh examples/<example-dir>` to go back to the published
-  `@gg-web-engine/*` versions.
+  `@gg-web-engine/*` versions (it deletes `.angular/cache` too, made from the local builds).
 - If you ever add a new `packages/<name>/tsconfig.json` (new adapter package) or otherwise touch
   the composite-project setup: every package's tsconfig explicitly sets `rootDir` and
   `tsBuildInfoFile` (both under `./dist/`) alongside `outDir`/`baseUrl`, and this is load-bearing,

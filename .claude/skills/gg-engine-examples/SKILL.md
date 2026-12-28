@@ -193,7 +193,8 @@ that `package.json` line first, or link the extra package by hand afterwards wit
 `npm link <repo>/packages/<each already-linked package> <repo>/packages/<new package>` (a single
 `npm link` call replaces the previous links, so list them all) and re-apply the peer-dependency
 symlinks, which that call reinstalls as real copies. `restore_example_from_local_gg.sh` resets
-`package.json` the same way.
+`package.json` the same way, reinstalls from the registry and deletes `.angular/cache`, whose
+pre-bundled dependencies were made from the local builds.
 
 **A brand-new example has no committed `package.json` to go back to.** The script still works on it
 (its `git checkout` has nothing to restore), but it strips the `@gg-web-engine/*` lines from the only
