@@ -11,9 +11,10 @@
  * `../../fixture/build_scene.py`'s docstring for exactly what objects the fixture
  * contains and why (and what's deliberately left out).
  *
- * The last block reads the fixture's `scene_stripped` export (same scene, optional
- * vertex attributes and lights switched off) straight from the files instead of
- * loading it: it checks the exporter's options, not the loader.
+ * The last blocks read the fixture's `scene_stripped` export (same scene, optional
+ * vertex attributes and lights switched off) and `scene_materials` export (two
+ * meshes with material settings added) straight from the files instead of
+ * loading them: they check the exporter's options, not the loader.
  */
 import * as fs from 'fs';
 import * as path from 'path';
@@ -26,6 +27,7 @@ import { StaticFixtureServer } from './static-fixture-server';
 const FIXTURE_DIR = path.resolve(__dirname, '../../fixture/dist');
 const FIXTURE_NAME = 'scene';
 const STRIPPED_FIXTURE_NAME = 'scene_stripped';
+const MATERIALS_FIXTURE_NAME = 'scene_materials';
 
 const server = new StaticFixtureServer();
 let world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
@@ -33,7 +35,7 @@ let entities: Entity3d[];
 let meta: GgMeta;
 
 beforeAll(async () => {
-  for (const p of [FIXTURE_NAME, STRIPPED_FIXTURE_NAME].flatMap(name =>
+  for (const p of [FIXTURE_NAME, STRIPPED_FIXTURE_NAME, MATERIALS_FIXTURE_NAME].flatMap(name =>
     ['.glb', '.meta'].map(ext => path.join(FIXTURE_DIR, name + ext)),
   )) {
     if (!fs.existsSync(p)) {
@@ -191,5 +193,41 @@ describe('export options', () => {
   it('writes the same .meta whatever the options say', () => {
     const read = (name: string) => fs.readFileSync(path.join(FIXTURE_DIR, name + '.meta'), 'utf8');
     expect(read(STRIPPED_FIXTURE_NAME)).toEqual(read(FIXTURE_NAME));
+  });
+});
+
+describe('material settings', () => {
+  const materialNamed = (gltf: any, name: string) => gltf.materials.find((m: any) => m.name === name);
+  const srgbToLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+
+  it('writes an unlit, cut-out, double-sided material with a nearest, clamped texture from its custom properties', () => {
+    const gltf = readGlbJson(MATERIALS_FIXTURE_NAME);
+    expect(gltf.extensionsUsed).toContain('KHR_materials_unlit');
+    const panel = materialNamed(gltf, 'PanelMaterial');
+    expect(panel.extensions).toEqual({ KHR_materials_unlit: {} });
+    expect(panel.alphaMode).toBe('MASK');
+    expect(panel.alphaCutoff).toBe(1);
+    // the property wins over the export-wide material_double_sided=False
+    expect(panel.doubleSided).toBe(true);
+    // textured: white, so the texture shows as it is
+    expect(panel.pbrMetallicRoughness.baseColorFactor).toEqual([1, 1, 1, 1]);
+    expect(panel.extras?.gg_unlit).toBeUndefined();
+    const texture = gltf.textures[panel.pbrMetallicRoughness.baseColorTexture.index];
+    expect(gltf.samplers[texture.sampler]).toEqual({ magFilter: 9728, minFilter: 9728, wrapS: 33071, wrapT: 33648 });
+  });
+
+  it('writes a flat sRGB color as linear values, unlit and single-sided from the export-wide options', () => {
+    const gltf = readGlbJson(MATERIALS_FIXTURE_NAME);
+    const strip = materialNamed(gltf, 'StripMaterial');
+    expect(strip.extensions).toEqual({ KHR_materials_unlit: {} });
+    expect(strip.doubleSided).toBeUndefined();
+    const [r, g, b, a] = strip.pbrMetallicRoughness.baseColorFactor;
+    expect(r).toBeCloseTo(srgbToLinear(200 / 255), 6);
+    expect([g, b, a]).toEqual([0, 0, 1]);
+  });
+
+  it('leaves a file exported without material settings with no unlit material', () => {
+    const gltf = readGlbJson(FIXTURE_NAME);
+    expect(gltf.extensionsUsed ?? []).not.toContain('KHR_materials_unlit');
   });
 });

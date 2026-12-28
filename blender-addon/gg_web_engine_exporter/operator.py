@@ -1,11 +1,25 @@
 import os
 
 import bpy
-from bpy.props import BoolProperty, EnumProperty, StringProperty
+from bpy.props import BoolProperty, EnumProperty, FloatProperty, StringProperty
 from bpy.types import Operator
 from bpy_extras.io_utils import ExportHelper
 
 from .exporter import export_glb_meta
+
+# "As exported" keeps what Blender's glTF exporter wrote; a material's own `gg_<setting>`
+# custom property wins over any of these (see exporter.MATERIAL_SETTINGS).
+_KEEP = ("KEEP", "As Exported", "Leave it as Blender's glTF exporter writes it")
+_WRAPS = [
+    _KEEP,
+    ("clamp", "Clamp", "Clamp to the edge"),
+    ("repeat", "Repeat", "Repeat"),
+    ("mirror", "Mirror", "Mirrored repeat"),
+]
+
+
+def _kept(value):
+    return None if value == "KEEP" else value
 
 
 class GG_OT_export_scene(Operator, ExportHelper):
@@ -81,6 +95,51 @@ class GG_OT_export_scene(Operator, ExportHelper):
         default=True,
     )
 
+    # Material settings for every material - see exporter.export_glb_meta's docstring.
+    material_unlit: EnumProperty(
+        name="Shading",
+        description="Draw materials with or without lighting (KHR_materials_unlit)",
+        items=[_KEEP, ("UNLIT", "Unlit", "No lighting: three.js loads MeshBasicMaterial"), ("LIT", "Lit", "Lit (PBR)")],
+        default="KEEP",
+    )
+    material_alpha_mode: EnumProperty(
+        name="Alpha",
+        description="How materials use alpha",
+        items=[
+            _KEEP,
+            ("opaque", "Opaque", "Ignore alpha"),
+            ("cutout", "Cutout", "Draw only where alpha reaches the cutoff (glTF MASK)"),
+            ("blend", "Blend", "Blend with what is behind"),
+        ],
+        default="KEEP",
+    )
+    material_alpha_cutoff: FloatProperty(
+        name="Cutoff",
+        description="Alpha a cut-out material is drawn from",
+        min=0.0,
+        max=1.0,
+        default=0.5,
+    )
+    material_texture_filter: EnumProperty(
+        name="Texture Filter",
+        description="How textures are sampled",
+        items=[
+            _KEEP,
+            ("nearest", "Nearest", "Nearest texel, no mipmaps (pixel art, original game textures)"),
+            ("linear", "Linear", "Linear, no mipmaps"),
+            ("linear_mipmap", "Linear Mipmap", "Linear with mipmaps"),
+        ],
+        default="KEEP",
+    )
+    material_wrap_s: EnumProperty(name="Wrap U", description="Texture wrap along U", items=_WRAPS, default="KEEP")
+    material_wrap_t: EnumProperty(name="Wrap V", description="Texture wrap along V", items=_WRAPS, default="KEEP")
+    material_double_sided: EnumProperty(
+        name="Sides",
+        description="Draw back faces too",
+        items=[_KEEP, ("ON", "Double-Sided", "Both sides"), ("OFF", "Single-Sided", "Front faces only")],
+        default="KEEP",
+    )
+
     def draw(self, context):
         layout = self.layout
         layout.prop(self, "export_format")
@@ -94,6 +153,17 @@ class GG_OT_export_scene(Operator, ExportHelper):
         sub.prop(self, "export_tangents")
         col.prop(self, "export_lights")
         layout.prop(self, "export_vertex_color")
+        col = layout.column(heading="Materials")
+        col.active = self.export_materials
+        col.prop(self, "material_unlit")
+        col.prop(self, "material_alpha_mode")
+        sub = col.column()
+        sub.active = self.material_alpha_mode == "cutout"
+        sub.prop(self, "material_alpha_cutoff")
+        col.prop(self, "material_texture_filter")
+        col.prop(self, "material_wrap_s")
+        col.prop(self, "material_wrap_t")
+        col.prop(self, "material_double_sided")
 
     def execute(self, context):
         filepath = os.path.splitext(self.filepath)[0]
@@ -108,6 +178,13 @@ class GG_OT_export_scene(Operator, ExportHelper):
                     export_tangents=self.export_tangents,
                     export_vertex_color=self.export_vertex_color,
                     export_lights=self.export_lights,
+                    material_unlit={"UNLIT": True, "LIT": False}.get(self.material_unlit),
+                    material_alpha_mode=_kept(self.material_alpha_mode),
+                    material_alpha_cutoff=self.material_alpha_cutoff if self.material_alpha_mode == "cutout" else None,
+                    material_texture_filter=_kept(self.material_texture_filter),
+                    material_wrap_s=_kept(self.material_wrap_s),
+                    material_wrap_t=_kept(self.material_wrap_t),
+                    material_double_sided={"ON": True, "OFF": False}.get(self.material_double_sided),
                 )
             else:
                 raise NotImplementedError(f"Unknown export format {self.export_format}")

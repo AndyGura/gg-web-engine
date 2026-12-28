@@ -11,7 +11,10 @@ Writes `<output-path>.glb` + `<output-path>.meta`, read back by
 as `<output-path>_stripped.glb` + `.meta` with every optional vertex attribute
 and the lights switched off, which the spec only parses (glTF JSON chunk and
 `.meta`) - it checks that `export_glb_meta`'s options reach Blender's glTF
-exporter on the Blender version CI runs. Keep the object names/values
+exporter on the Blender version CI runs. Then it adds two meshes with
+materials (`add_material_fixture`) and writes `<output-path>_materials.glb`
+with material settings (custom properties and export-wide options), which the
+spec also only parses. Keep the object names/values
 below and the expectations in that spec file in sync - neither reads the other.
 
 Covers:
@@ -114,6 +117,44 @@ def build_scene():
         child.rigid_body.collision_shape = "BOX"
 
 
+def add_material_fixture():
+    """Two meshes for the `_materials` export, added after the other two exports so those stay as
+    they were: "BodyPanel" with an image texture and every material setting as `gg_*` custom
+    properties, "TailStrip" with a flat (sRGB) color and no texture, made unlit by the export-wide
+    option. Blender writes both as PBR materials; the exporter patches them."""
+    image = bpy.data.images.new("PanelTexture", 4, 4)
+    image.pixels = [0.5, 0.25, 1.0, 1.0] * 16
+    image.pack()
+
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 4, 0))
+    panel = bpy.context.object
+    panel.name = "BodyPanel"
+    material = bpy.data.materials.new("PanelMaterial")
+    material.use_nodes = True
+    bsdf = material.node_tree.nodes["Principled BSDF"]
+    texture = material.node_tree.nodes.new("ShaderNodeTexImage")
+    texture.image = image
+    material.node_tree.links.new(texture.outputs["Color"], bsdf.inputs["Base Color"])
+    material["gg_unlit"] = True
+    material["gg_alpha_mode"] = "cutout"
+    material["gg_alpha_cutoff"] = 1.0
+    material["gg_texture_filter"] = "nearest"
+    material["gg_wrap_s"] = "clamp"
+    material["gg_wrap_t"] = "mirror"
+    material["gg_double_sided"] = True
+    panel.data.materials.append(material)
+
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(2, 4, 0))
+    strip = bpy.context.object
+    strip.name = "TailStrip"
+    material = bpy.data.materials.new("StripMaterial")
+    material.use_nodes = True
+    # what Blender's OBJ importer does with an MTL `Kd` of 200 0 0 (/255): the sRGB value as is
+    material.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (200 / 255, 0, 0, 1)
+    material["gg_color"] = "c80000"
+    strip.data.materials.append(material)
+
+
 def main():
     argv = sys.argv
     argv = argv[argv.index("--") + 1 :] if "--" in argv else []
@@ -133,6 +174,9 @@ def main():
         export_lights=False,
     )
     print(f"Exported fixture to {out_path}_stripped.glb / {out_path}_stripped.meta")
+    add_material_fixture()
+    exporter.export_glb_meta(out_path + "_materials", material_unlit=True, material_double_sided=False)
+    print(f"Exported fixture to {out_path}_materials.glb / {out_path}_materials.meta")
 
 
 if __name__ == "__main__":

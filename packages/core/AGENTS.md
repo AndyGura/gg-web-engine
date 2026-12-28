@@ -559,7 +559,12 @@ following; a path fixed in space is written in global coordinates and mapped wit
 - **GLB scene loading (3D)**: GLB + `.gg` meta sidecar, driven by `packages/core/src/3d/loader.ts`
   and the adapter's own `<lib>-loader.ts` (e.g. `ThreeLoader`). Levels are authored in Blender and
   exported with the `GG Web Engine Exporter` add-on in `blender-addon/` (see `blender-addon/README.md`
-  for install/usage). `world.loader.loadGgGlb(path, options)` returns ready-to-add `Entity3d`s (plus
+  for install/usage). Material custom properties (`gg_unlit`, `gg_color` in sRGB `"rrggbb"`,
+  `gg_alpha_mode` `"opaque"`/`"cutout"`/`"blend"`, `gg_alpha_cutoff`, `gg_texture_filter`
+  `"nearest"`/`"linear"`/`"linear_mipmap"`, `gg_wrap_s`/`gg_wrap_t`, `gg_double_sided`), or the
+  export panel's options for every material, write unlit/alpha/sampler settings into the `.glb`:
+  three.js loads an unlit one as a `MeshBasicMaterial`, so the app converts no material after
+  loading. `world.loader.loadGgGlb(path, options)` returns ready-to-add `Entity3d`s (plus
   recursively loaded props) whose names are scoped under `options.nameScope` as
   `` `${nameScope}__${blenderObjectName}` `` - by default a fresh process-unique scope per call
   (`glb_0__Suzanne`, `glb_1__Suzanne`, ...), so spawning the same file repeatedly never trips

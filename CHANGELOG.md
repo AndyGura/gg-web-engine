@@ -41,6 +41,11 @@ where one exists.
   index past the vertices is refused.
 - core, three: a sprite's `region` (single sprites and sprite batch entries) with a negative `width`
   / `height` draws the image mirrored, now documented on `SpriteRegion`.
+- Blender exporter 1.2.0: unlit materials (`KHR_materials_unlit`), alpha modes, base colors given in
+  sRGB, and texture filters and wraps (nearest or linear without mipmaps, clamp / repeat / mirror
+  per axis), per material (`gg_*` custom properties) or for the whole export (`material_*` options,
+  also in the export panel and the CLI): three.js loads such materials as `MeshBasicMaterial` with
+  no code.
 
 ### Changed
 

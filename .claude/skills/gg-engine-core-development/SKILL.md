@@ -133,6 +133,16 @@ whatever the loader currently expects), bump `GG_META_FORMAT_VERSION` in
 `blender-addon/gg_web_engine_exporter/exporter.py` and update `blender-addon/README.md`'s
 object-convention table to match — the two sides aren't type-checked against each other.
 
+`exporter.py` has to stay one self-contained module importing only `bpy`, `rna_prop_ui` and the
+standard library: other tools download that single file from GitHub `main` and import it on its
+own (no add-on install), and pass `export_glb_meta` keyword arguments only after checking the
+downloaded copy accepts them by name - so a new option is a new keyword argument with a default
+that changes nothing, never a renamed one, and helper code goes into `exporter.py`, not a sibling
+module. Its `.glb` material patch (`patch_glb_materials`, the `gg_*` material properties) is a plain
+function of the file's bytes; `blender-addon/tests` unit-tests it with `bpy` stubbed
+(`python3 -m unittest discover -s blender-addon/tests`, also a step of the Blender e2e workflow),
+and `e2e/blender-export` checks the real export.
+
 ## World frame switch: `Gg3dWorld.switchFrame` and `IFrameSwitchable`
 
 `switchFrame(newFrame)` computes `delta = newFrame.inverse().compose(frame)` and moves the world's

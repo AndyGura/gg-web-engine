@@ -48,11 +48,44 @@ gets you install *and* future updates, which a one-off manual download doesn't.)
 | Include: Tangents | On by default. Only needed by normal maps; written only with Normals and UVs on, and for meshes with a UV map. |
 | Include: Lights | On by default. Uncheck to leave lights out of the `.glb` (`KHR_lights_punctual`). |
 | Vertex Colors | `Material` (default, the glTF exporter's own: the color attributes the materials use), `Active` (the active color attribute) or `None` (no `COLOR_n`). |
+| Materials: Shading, Alpha (+ Cutoff), Texture Filter, Wrap U / V, Sides | Material settings for every material, `As Exported` by default - see "Material settings" below. |
 
 The `.meta` sidecar is the same whatever these options say. The same options exist as keyword
 arguments of `exporter.export_glb_meta` (`export_materials`, `copyright`, `export_texcoords`,
-`export_normals`, `export_tangents`, `export_lights`, `export_vertex_color`) and as flags of the
-headless CLI below, all with the same defaults.
+`export_normals`, `export_tangents`, `export_lights`, `export_vertex_color`, and the
+`material_*` ones below) and as flags of the headless CLI below, all with the same defaults.
+
+### Material settings
+
+Blender's glTF exporter writes an unlit material, an alpha cutout or texture filtering without
+mipmaps only for node trees of particular shapes, never a different texture wrap per axis, and
+writes Base Color as the linear socket value (so an MTL `Kd` the OBJ importer copied in unconverted
+comes out too bright). The exporter therefore patches these settings into the `.glb` after
+Blender's export, so that three.js's `GLTFLoader` loads the materials the way the game draws them,
+with no code after loading (an unlit material arrives as a `MeshBasicMaterial`). A setting comes
+from a custom property on the material (Material Properties > Custom Properties), or from the
+export-wide option of the same name, which applies to every material that doesn't set it itself;
+neither set, it stays as Blender exported it:
+
+| Material property | Keyword argument / CLI flag | Values |
+|---|---|---|
+| `gg_unlit` | `material_unlit` / `--unlit`, `--lit` | bool: `KHR_materials_unlit` on or off. Unlit drops the metallic-roughness, normal, occlusion and emissive textures, the emissive factor and every other `KHR_materials_*` extension, keeps the base color texture, and makes a textured material's color white unless `gg_color` is set. |
+| `gg_color` | - | `"rrggbb"` (or `"#rrggbb"`) in sRGB, as the game's data has it: the base color factor, converted to the linear values glTF stores (its alpha is kept). |
+| `gg_alpha_mode` | `material_alpha_mode` / `--alpha-mode` | `"opaque"`, `"cutout"` (glTF `MASK`) or `"blend"`. |
+| `gg_alpha_cutoff` | `material_alpha_cutoff` / `--alpha-cutoff` | 0..1 (1.0 included), default 0.5: the cutout threshold. |
+| `gg_texture_filter` | `material_texture_filter` / `--texture-filter` | `"nearest"` or `"linear"` (both without mipmaps) or `"linear_mipmap"`. |
+| `gg_wrap_s`, `gg_wrap_t` | `material_wrap_s`, `material_wrap_t` / `--wrap-s`, `--wrap-t` | `"clamp"`, `"repeat"` or `"mirror"`, per texture axis. |
+| `gg_double_sided` | `material_double_sided` / `--double-sided`, `--single-sided` | bool. |
+
+Samplers are shared: one per distinct filter and wrap combination, and a texture used by materials
+asking for different ones gets an entry per combination (the image is stored once). Textures and
+samplers left unused are removed, and the `gg_*` properties don't stay in the materials' `extras`.
+A value the exporter can't use fails the export with the material and the property named. With no
+option given and no material carrying a property, the `.glb` is exactly Blender's; otherwise only
+its JSON chunk is rewritten (the binary chunk stays byte for byte, for tools that patch the file
+afterwards). The patch is `exporter.patch_glb_materials(glb_bytes, material_properties, defaults)`,
+a plain function of the file's bytes; `blender-addon/tests` tests it without Blender
+(`python3 -m unittest discover -s blender-addon/tests`).
 
 Picking a filename `foo.glb` writes `foo.glb` and `foo.meta` next to each other; point
 `Gg3dLoader.loadGgGlb('.../foo')` (no extension) at that pair.
@@ -93,7 +126,8 @@ blender --background --python blender-addon/scripts/export_cli.py -- path/to/sce
 Each `.blend` is opened, exported to a `.glb`/`.meta` pair next to it, and the next one is loaded in
 the same background process. The options apply to every file and match the export panel's:
 `--skip-textures` (Export Materials off), `--no-texcoords`, `--no-normals`, `--no-tangents`,
-`--no-lights` and `--vertex-color MATERIAL|ACTIVE|NONE`; `-h` lists them.
+`--no-lights`, `--vertex-color MATERIAL|ACTIVE|NONE` and the material settings above; `-h` lists
+them.
 
 A pipeline that needs more control (or runs its own Blender script) can import `exporter.py`
 itself and call `export_glb_meta(path, ...)` with the keyword arguments listed above.

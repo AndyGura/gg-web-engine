@@ -172,6 +172,15 @@ conventions:
   `CONVEX_HULL`, `MESH` or `COMPOUND`, whose children are the rigid-body objects parented to it. Any
   other shape fails the export rather than producing a body the engine can't build.
 
+**Materials as the game draws them.** Blender's own glTF exporter writes every material lit (PBR),
+opaque and with mipmapped texture filtering, unless its node tree happens to match a few patterns.
+The add-on writes the settings a game needs into the `.glb` instead, from custom properties on a
+material or from export-wide options: `gg_unlit` (three.js then loads a `MeshBasicMaterial`, no code
+after loading), `gg_color` (an sRGB `"rrggbb"`, stored as glTF's linear value), `gg_alpha_mode`
+(`"opaque"`, `"cutout"` with `gg_alpha_cutoff`, or `"blend"`), `gg_texture_filter` (`"nearest"` and
+`"linear"` without mipmaps, or `"linear_mipmap"`), `gg_wrap_s`/`gg_wrap_t` (`"clamp"`, `"repeat"`,
+`"mirror"`) and `gg_double_sided`. The add-on's README has the details.
+
 The export panel can leave out materials, UVs, normals, tangents, lights or vertex colors to make
 files smaller. For a build pipeline, `blender --background --python
 blender-addon/scripts/export_cli.py -- scene.blend` exports headlessly with the same options; the
