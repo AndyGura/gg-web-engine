@@ -3,7 +3,7 @@ import { Body, Collision, Detector, Engine, Events, IEventCollision, Pair, Query
 import { MatterRigidBodyComponent } from './matter-rigid-body.component';
 import { buildMatterTriggerBody } from '../matter-rigid-body-builder';
 import { MatterCharacterControllerComponent } from './matter-character-controller.component';
-import { DebugBody2DSettings, ITrigger2dComponent, Shape2DDescriptor } from '@gg-web-engine/core';
+import { DebugBody2DSettings, ITrigger2dComponent, Pnt2, Point2, Shape2DDescriptor } from '@gg-web-engine/core';
 import { MatterWorldComponent } from './matter-world.component';
 import { MatterGgWorld, MatterPhysicsTypeDocRepo } from '../types';
 
@@ -205,12 +205,21 @@ export class MatterTriggerComponent
     return collisions;
   }
 
+  /**
+   * Wraps a body as a static sensor; `MatterFactory.createTrigger` builds one from a shape.
+   * @param nativeBody - the matter-js body, in matter-js's native units.
+   * @param shape - the shape descriptor (in meters) the body was built from.
+   * @param world - the world whose bodies this trigger reports.
+   * @param centreOfMass - where `nativeBody.position` sits in the shape's own frame, in meters (see
+   * `MatterRigidBodyComponent`).
+   */
   constructor(
     nativeBody: Body,
     public readonly shape: Shape2DDescriptor,
     protected readonly world: MatterWorldComponent,
+    centreOfMass: Point2 = Pnt2.O,
   ) {
-    super(nativeBody, shape);
+    super(nativeBody, shape, undefined, undefined, undefined, centreOfMass);
     this.nativeBody.isSensor = true;
     // A trigger is a fixed volume: left non-static, matter-js integrates its sensor body under
     // gravity like any dynamic body, and since a sensor never collides it falls through the level
@@ -379,8 +388,11 @@ export class MatterTriggerComponent
 
   clone(): MatterTriggerComponent {
     // rebuilt from the shape, for the same reason as in `MatterRigidBodyComponent.clone()`
-    const clonedBody = buildMatterTriggerBody(this.shape, { position: this.position, rotation: this.rotation });
-    const component = new MatterTriggerComponent(clonedBody, this.shape, this.world);
+    const { nativeBody, centreOfMass } = buildMatterTriggerBody(this.shape, {
+      position: this.position,
+      rotation: this.rotation,
+    });
+    const component = new MatterTriggerComponent(nativeBody, this.shape, this.world, centreOfMass);
     component.ownCollisionGroups = this.ownCollisionGroups;
     component.interactWithCollisionGroups = this.interactWithCollisionGroups;
     return component;

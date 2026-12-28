@@ -28,25 +28,38 @@ import {
 /**
  * A rigid body backed by a matter-js `Body`. Every member of the engine's API is in meters,
  * kilograms and seconds; `nativeBody` is in matter-js's native units (see `matter-units.ts` for the
- * conversion every getter/setter here applies).
+ * conversion every getter/setter here applies). `position` and `rotation` are the pose of the
+ * shape's origin, as on the other backends; matter-js keeps `nativeBody.position` at the centre of
+ * mass, `centreOfMass` away from that origin, and turns the body about it.
  */
 export class MatterRigidBodyComponent implements IRigidBody2dComponent<MatterPhysicsTypeDocRepo> {
   private addedToWorld: boolean = false;
 
   public get position(): Point2 {
-    return fromMatterPoint(this.nativeBody.position);
+    return Pnt2.sub(this.worldCentreOfMass, Pnt2.rot(this.centreOfMass, this.nativeBody.angle));
   }
 
   public set position(value: Point2) {
-    Body.setPosition(this.nativeBody, toMatterPoint(value));
+    Body.setPosition(
+      this.nativeBody,
+      toMatterPoint(Pnt2.add(value, Pnt2.rot(this.centreOfMass, this.nativeBody.angle))),
+    );
   }
 
   public get rotation(): number {
     return this.nativeBody.angle;
   }
 
+  /** Turns the body about its origin, which stays where it is (matter-js turns it about its centre of mass). */
   public set rotation(value: number) {
+    const origin = this.position;
     Body.setAngle(this.nativeBody, value);
+    this.position = origin;
+  }
+
+  /** The centre of mass in world space, in meters: where matter-js keeps `nativeBody.position`. */
+  private get worldCentreOfMass(): Point2 {
+    return fromMatterPoint(this.nativeBody.position);
   }
 
   /**
@@ -80,7 +93,7 @@ export class MatterRigidBodyComponent implements IRigidBody2dComponent<MatterPhy
     }
     Body.applyForce(this.nativeBody, this.nativeBody.position, Pnt2.scalarMult(force, MATTER_FORCE_SCALE));
     if (worldPoint) {
-      const r = Pnt2.sub(worldPoint, this.position);
+      const r = Pnt2.sub(worldPoint, this.worldCentreOfMass);
       this.nativeBody.torque += (r.x * force.y - r.y * force.x) * MATTER_TORQUE_SCALE;
     }
     this.wakeUp();
@@ -94,7 +107,7 @@ export class MatterRigidBodyComponent implements IRigidBody2dComponent<MatterPhy
     const mass = this.nativeBody.mass;
     this.linearVelocity = Pnt2.add(this.linearVelocity, Pnt2.scalarMult(impulse, 1 / mass));
     if (worldPoint) {
-      const r = Pnt2.sub(worldPoint, this.position);
+      const r = Pnt2.sub(worldPoint, this.worldCentreOfMass);
       this.applyTorqueImpulse(r.x * impulse.y - r.y * impulse.x);
     }
     this.wakeUp();
@@ -152,7 +165,9 @@ export class MatterRigidBodyComponent implements IRigidBody2dComponent<MatterPhy
    * off the native matter-js body (a plain JS object - `.mass`/`.friction`/`.restitution` are
    * ordinary fields, resolved to matter-js's own defaults by `Body.create` for whichever of them
    * weren't explicitly given, so this reflects the body's *actual* resolved values, not just
-   * whatever was requested). `bodyType`/`ccd` are stored as originally requested rather than
+   * whatever was requested). A body that is static natively (a static or kinematic one) reports mass
+   * 0, as on the other backends, where matter-js holds `Infinity`; when built without `friction` or
+   * `restitution` it reports matter-js's static values, 1 and 0. `bodyType`/`ccd` are stored as originally requested rather than
    * derived from the native body: matter-js has no kinematic body concept at all (a requested
    * `kinematic_pos`/`kinematic_vel` degrades to a plain `isStatic` body - see `transformOptions` in
    * `matter-rigid-body-builder.ts`) and no CCD, so neither is recoverable from - or even meaningfully
@@ -162,7 +177,7 @@ export class MatterRigidBodyComponent implements IRigidBody2dComponent<MatterPhy
   get bodyOptions(): Readonly<BodyOptions> {
     return {
       bodyType: this.bodyType,
-      mass: this.nativeBody.mass,
+      mass: this.nativeBody.isStatic ? 0 : this.nativeBody.mass,
       friction: this.nativeBody.friction,
       restitution: this.nativeBody.restitution,
       ccd: this.ccd,
@@ -214,6 +229,8 @@ export class MatterRigidBodyComponent implements IRigidBody2dComponent<MatterPhy
    * no effect.
    * @param canSleep - whether the body may sleep. `false` sets `nativeBody.sleepThreshold` to
    * `Infinity`.
+   * @param centreOfMass - where `nativeBody.position` sits in the shape's own frame, in meters (see
+   * the class doc); the origin by default, which makes `position` the native position.
    */
   constructor(
     public nativeBody: Body,
@@ -221,6 +238,7 @@ export class MatterRigidBodyComponent implements IRigidBody2dComponent<MatterPhy
     public readonly bodyType: BodyType = 'dynamic',
     public readonly ccd: boolean = false,
     public readonly canSleep: boolean = true,
+    public readonly centreOfMass: Point2 = Pnt2.O,
   ) {
     this.updateCollisionFilter();
     if (!canSleep) {
@@ -334,13 +352,8 @@ export class MatterRigidBodyComponent implements IRigidBody2dComponent<MatterPhy
     // Rebuilt from the shape and options rather than `Body.create({ ...this.nativeBody })`: a native
     // body references itself (`parts[0]` and `parent` are the body itself), so matter-js's deep
     // option merge recurses forever on it.
-    const { mass, ...options } = this.bodyOptions;
     return buildMatterRigidBody(
-      {
-        shape: this.shape,
-        // a static body reports an infinite mass, which isn't a valid option to build one from
-        body: this.bodyType === 'dynamic' ? { ...options, mass } : options,
-      },
+      { shape: this.shape, body: this.bodyOptions },
       { position: this.position, rotation: this.rotation },
     );
   }

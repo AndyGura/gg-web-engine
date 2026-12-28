@@ -313,6 +313,16 @@ export function describePhysics3dContract(
         expect(body.clone().bodyOptions.friction).toBe(0);
       });
 
+      it('reads a static body back with mass 0 and the friction and restitution it was given', () => {
+        const body = world.factory.createRigidBody({
+          shape: { shape: 'BOX', dimensions: { x: 1, y: 1, z: 1 } },
+          body: { bodyType: 'static', friction: 0.2, restitution: 0.6 },
+        });
+        expect(body.bodyOptions.mass).toBe(0);
+        expect(body.bodyOptions.friction).toBeCloseTo(0.2);
+        expect(body.bodyOptions.restitution).toBeCloseTo(0.6);
+      });
+
       it('only reads the body options it is given', () => {
         const options = Object.freeze({ bodyType: 'static' as const, mass: 5, friction: 0.3 });
         const descriptor = Object.freeze({

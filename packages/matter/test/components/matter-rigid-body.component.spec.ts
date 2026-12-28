@@ -194,6 +194,66 @@ describe('MatterRigidBodyComponent.clone', () => {
   });
 });
 
+describe('MatterRigidBodyComponent on a static surface', () => {
+  let world: MatterWorldComponent;
+  let factory: MatterFactory;
+  const ggWorld = () => ({ physicsWorld: world }) as any;
+  const step = (seconds: number) => {
+    for (let i = 0; i < Math.round(seconds * 60); i++) world.simulate(1000 / 60);
+  };
+
+  beforeEach(async () => {
+    world = new MatterWorldComponent();
+    factory = new MatterFactory(world);
+    await world.init();
+  });
+
+  afterEach(() => {
+    world.dispose();
+  });
+
+  // matter-js combines a pair's friction as the smaller one and its restitution as the larger one,
+  // so a static surface decides both as often as the body on it
+
+  it('lets a body slide on a static floor with friction 0 without slowing down', () => {
+    const floor = factory.createRigidBody(
+      { shape: { shape: 'BOX', dimensions: { x: 40, y: 1 } }, body: { bodyType: 'static', friction: 0 } },
+      { position: { x: 0, y: 0.5 } },
+    );
+    floor.addToWorld(ggWorld());
+    const box = factory.createRigidBody(
+      { shape: { shape: 'BOX', dimensions: { x: 0.5, y: 0.5 } }, body: { bodyType: 'dynamic', mass: 1, friction: 0.5 } },
+      { position: { x: -10, y: -0.26 } },
+    );
+    box.nativeBody.frictionAir = 0;
+    box.addToWorld(ggWorld());
+    step(0.5);
+    box.linearVelocity = { x: 3, y: 0 };
+    step(1);
+    expect(box.linearVelocity.x).toBeGreaterThan(2.9);
+  });
+
+  it('bounces a body off a static floor with restitution 1', () => {
+    const floor = factory.createRigidBody(
+      { shape: { shape: 'BOX', dimensions: { x: 40, y: 1 } }, body: { bodyType: 'static', restitution: 1 } },
+      { position: { x: 0, y: 0.5 } },
+    );
+    floor.addToWorld(ggWorld());
+    const ball = factory.createRigidBody(
+      { shape: { shape: 'CIRCLE', radius: 0.2 }, body: { bodyType: 'dynamic', mass: 1, restitution: 0 } },
+      { position: { x: 0, y: -1 } },
+    );
+    ball.addToWorld(ggWorld());
+    let fastestUp = 0;
+    for (let i = 0; i < 90; i++) {
+      world.simulate(1000 / 60);
+      fastestUp = Math.max(fastestUp, -ball.linearVelocity.y);
+    }
+    // it hits the floor at about 4 m/s (0.8 m of fall)
+    expect(fastestUp).toBeGreaterThan(2);
+  });
+});
+
 describe('MatterFactory capsule rigid body', () => {
   it('applies body options to a capsule, like every other shape', async () => {
     const world = new MatterWorldComponent();

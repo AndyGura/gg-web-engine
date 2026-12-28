@@ -96,6 +96,13 @@ where one exists.
   the body options passed to it. A trigger created at a rotation with `w` 0 (half a turn) keeps it;
   it came out a quarter turn off. Bodies, triggers and character controllers no longer leak native
   memory (about 0.7 KB per rigid body).
+- matter: `CONVEX_HULL`, `POLYGON` and lopsided `COMPOUND` bodies and triggers sit around their
+  origin, where they are drawn and where Rapier puts them; they collided shifted by their centroid.
+  `position` is the origin's, `rotation` turns the body about it, and a force or impulse at a point
+  takes its lever arm from the centre of mass. A concave `POLYGON` inside a `COMPOUND` keeps its
+  outline (it collided as its convex hull). A static body keeps the `friction` and `restitution` it
+  was given (matter-js replaced them with 1 and 0, so no ice floor or trampoline) and reports mass 0
+  (it reported `Infinity`, `null` in JSON).
 
 ## [0.0.94] - 2026-12-27
 

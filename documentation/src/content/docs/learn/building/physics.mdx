@@ -242,8 +242,8 @@ turntable.objectBody!.angularVelocity = { x: 0, y: 0, z: 0.5 }; // rad/s around 
 
 `friction` (0 is ice) and `restitution` (0 absorbs a hit, 1 bounces back fully) describe the
 surface. Each engine has its own defaults (Rapier: 0.5 and 0.1, Bullet: 0.5 and 0, matter-js: 0.1
-and 0) and its own rule for combining the values of two touching bodies, so set them where they
-matter. `entity.objectBody.bodyOptions` reads the full set back. Only the collision groups change
+and 0, and for a static body 1 and 0, which leave both to the body touching it) and its own rule for
+combining the values of two touching bodies, so set them where they matter. `entity.objectBody.bodyOptions` reads the full set back. Only the collision groups change
 after creation: to change mass or type, create a new body.
 
 ## Forces, impulses and velocity

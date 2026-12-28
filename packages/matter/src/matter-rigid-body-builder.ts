@@ -10,7 +10,7 @@ import {
 import { Bodies, Body, Common, IChamferableBodyDefinition, Vector, Vertices } from 'matter-js';
 import * as decomp from 'poly-decomp';
 import { MatterRigidBodyComponent } from './components/matter-rigid-body.component';
-import { MATTER_INERTIA_SCALE, toMatterLength, toMatterPoint } from './matter-units';
+import { fromMatterPoint, MATTER_INERTIA_SCALE, toMatterLength, toMatterPoint } from './matter-units';
 
 /**
  * `Bodies.fromVertices` (used for the `POLYGON` shape below) only actually decomposes a concave
@@ -51,30 +51,22 @@ export function buildMatterRigidBody(
 ): MatterRigidBodyComponent {
   // every shape goes through `createShapeParts`, which converts the descriptor's meters into
   // matter-js's native units (see `matter-units.ts`); a single-part shape is used as the body itself
-  const nativeBody: Body | null = createShapeBody(descriptor.shape, transformOptions(descriptor.body));
-  if (!nativeBody) {
-    throw new Error(`Shape "${descriptor.shape}" not implemented for Matter.js`);
-  }
-  // Must go through `Body.setPosition`/`Body.setAngle` (not a raw `nativeBody.position = ...`
-  // field assignment) - see `gg-engine-physics-adapter-matter`'s own note on this: a body's
-  // `vertices`/`bounds` (what every actual collision query reads) are only ever translated to
-  // match `.position` at creation time, using whatever position was passed into
-  // `Bodies.rectangle`/`Bodies.circle`/`Bodies.fromVertices` itself (always `(0, 0)` here) - a
-  // later raw field write changes what `.position` *reports* without moving the real collision
-  // geometry at all, permanently desyncing the two until something else (ordinary simulation,
-  // which this character-controller-adjacent code path can't rely on) happens to correct it.
+  const nativeBody = createShapeBody(descriptor.shape, transformOptions(descriptor.body));
+  const centreOfMass = fromMatterPoint(nativeBody.position);
   const bodyType: BodyType = descriptor.body.bodyType ?? (descriptor.body.mass ? 'dynamic' : 'static');
   if (bodyType === 'dynamic') {
     applyMass(nativeBody, descriptor.body.mass || 1);
+  } else {
+    restoreStaticMaterial(nativeBody, descriptor.body);
   }
-  Body.setPosition(nativeBody, toMatterPoint(transform?.position ?? Pnt2.O));
-  Body.setAngle(nativeBody, transform?.rotation || 0);
+  placeBody(nativeBody, centreOfMass, transform);
   const component = new MatterRigidBodyComponent(
     nativeBody,
     descriptor.shape,
     bodyType,
     !!descriptor.body.ccd,
     descriptor.body.canSleep !== false,
+    centreOfMass,
   );
   // `transformOptions` (used to build `nativeBody` above) only ever reads
   // `bodyType`/`mass`/`restitution`/`friction` - `ownCollisionGroups`/`interactWithCollisionGroups`
@@ -89,6 +81,39 @@ export function buildMatterRigidBody(
     component.interactWithCollisionGroups = descriptor.body.interactWithCollisionGroups;
   }
   return component;
+}
+
+/**
+ * Moves a body built in its shape's own frame (see `createShapeBody`) so that the frame's origin
+ * lands on `transform.position`, turned by `transform.rotation` about that origin. matter-js keeps
+ * `position` at the centre of mass, which is at `centreOfMass` (meters) in the shape's frame.
+ *
+ * Through `Body.setPosition`/`Body.setAngle`, never raw `position`/`angle` field writes: matter-js
+ * moves a body's `vertices`/`bounds` (what every collision query reads) only in those functions, so
+ * a raw write changes what `position` reports and leaves the collision geometry where it was, until
+ * a simulation step happens to drag it along (see `gg-engine-physics-adapter-matter`).
+ */
+function placeBody(body: Body, centreOfMass: Point2, transform?: { position?: Point2; rotation?: number }): void {
+  const angle = transform?.rotation || 0;
+  Body.setPosition(body, toMatterPoint(Pnt2.add(transform?.position ?? Pnt2.O, Pnt2.rot(centreOfMass, angle))));
+  Body.setAngle(body, angle);
+}
+
+/**
+ * Puts back the friction and restitution a static body was asked for: `Body.setStatic` (run for
+ * `isStatic: true`) replaces them with 1 and 0 on every part. matter-js gives a pair the smaller of
+ * the two frictions and the larger restitution, so those values leave both to the other body, and
+ * stay for whichever of the two wasn't asked for.
+ */
+function restoreStaticMaterial(body: Body, options: Partial<Body2DOptions>): void {
+  for (const part of body.parts) {
+    if (options.friction !== undefined) {
+      part.friction = options.friction;
+    }
+    if (options.restitution !== undefined) {
+      part.restitution = options.restitution;
+    }
+  }
 }
 
 /**
@@ -116,9 +141,9 @@ function applyMass(body: Body, mass: number): void {
 }
 
 /**
- * The leaf part bodies of `shape`, each built at the local origin in matter-js's native units
- * (every length of the descriptor is meters, converted here - see `matter-units.ts`). A `COMPOUND`
- * is flattened recursively into its leaf parts, each re-homed by its level's `position`/`rotation`.
+ * The leaf part bodies of `shape`, in the shape's own frame and matter-js's native units (every
+ * length of the descriptor is meters, converted here - see `matter-units.ts`). A `COMPOUND` is
+ * flattened recursively into its leaf parts, each re-homed by its level's `position`/`rotation`.
  */
 function createShapeParts(shape: Shape2DDescriptor, options: IChamferableBodyDefinition): Body[] {
   switch (shape.shape) {
@@ -139,10 +164,14 @@ function createShapeParts(shape: Shape2DDescriptor, options: IChamferableBodyDef
           },
         ),
       ];
-    case 'CONVEX_HULL':
-      return [Bodies.fromVertices(0, 0, [Pnt2.hull(shape.vertices).map(toMatterPoint)], options)];
-    case 'POLYGON':
-      return [Bodies.fromVertices(0, 0, [shape.vertices.map(toMatterPoint)], options)];
+    case 'CONVEX_HULL': {
+      const hull = Pnt2.hull(shape.vertices).map(toMatterPoint);
+      return inShapeFrame(Bodies.fromVertices(0, 0, [hull], options), hull);
+    }
+    case 'POLYGON': {
+      const outline = shape.vertices.map(toMatterPoint);
+      return inShapeFrame(Bodies.fromVertices(0, 0, [outline], options), outline);
+    }
     case 'COMPOUND': {
       const parts: Body[] = [];
       for (const { position, rotation, shape: childShape } of shape.children) {
@@ -158,20 +187,37 @@ function createShapeParts(shape: Shape2DDescriptor, options: IChamferableBodyDef
       }
       return parts;
     }
+    default:
+      throw new Error(`Shape "${(shape as Shape2DDescriptor).shape}" not implemented for Matter.js`);
   }
 }
 
-/** One native body for `shape`: the single part itself, or `Body.create({ parts })` of a `COMPOUND`'s leaves. */
+/**
+ * `Bodies.fromVertices` centres what it builds on its centre of mass, after splitting a concave
+ * outline into convex parts: moves it back to where `vertices` are and returns its leaf parts. The
+ * centre of mass is the outline's centroid, up to the slivers under 10 native units² that matter-js
+ * leaves out of a split.
+ */
+function inShapeFrame(body: Body, vertices: Vector[]): Body[] {
+  Body.setPosition(body, Vertices.centre(vertices));
+  return body.parts.length === 1 ? [body] : body.parts.slice(1);
+}
+
+/**
+ * One native body for `shape`, in the shape's own frame: its vertices where the descriptor puts
+ * them, so its `position` (matter-js's centre of mass) is the centre of mass in that frame. A single
+ * part is the body itself; a `COMPOUND`'s leaves or a concave `POLYGON`'s convex pieces go into
+ * `Body.create({ parts })`.
+ */
 export function createShapeBody(shape: Shape2DDescriptor, options: IChamferableBodyDefinition): Body {
-  if (shape.shape !== 'COMPOUND') {
-    return createShapeParts(shape, options)[0];
-  }
-  return Body.create({ parts: createShapeParts(shape, options), ...options });
+  const parts = createShapeParts(shape, options);
+  return parts.length === 1 && shape.shape !== 'COMPOUND' ? parts[0] : Body.create({ parts, ...options });
 }
 
 /**
  * Builds the sensor body of a trigger, for `MatterFactory.createTrigger` and
- * `MatterTriggerComponent.clone()`.
+ * `MatterTriggerComponent.clone()`, with its centre of mass in the shape's frame (meters) for the
+ * component (see `MatterRigidBodyComponent.centreOfMass`).
  */
 export function buildMatterTriggerBody(
   shape: Shape2DDescriptor,
@@ -179,13 +225,11 @@ export function buildMatterTriggerBody(
     position?: Point2;
     rotation?: number;
   },
-): Body {
+): { nativeBody: Body; centreOfMass: Point2 } {
   const nativeBody = createShapeBody(shape, { isSensor: true });
-  // `Body.setPosition`/`Body.setAngle` rather than raw field writes, for the same reason as in
-  // `buildMatterRigidBody` above
-  Body.setPosition(nativeBody, toMatterPoint(transform?.position ?? Pnt2.O));
-  Body.setAngle(nativeBody, transform?.rotation || 0);
-  return nativeBody;
+  const centreOfMass = fromMatterPoint(nativeBody.position);
+  placeBody(nativeBody, centreOfMass, transform);
+  return { nativeBody, centreOfMass };
 }
 
 /**

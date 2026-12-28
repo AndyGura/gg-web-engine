@@ -44,7 +44,8 @@ export class MatterFactory implements IPhysicsBody2dComponentFactory<MatterPhysi
       throw new Error('MatterFactory: World not set. Make sure the factory is created by MatterWorldComponent.');
     }
 
-    return new MatterTriggerComponent(buildMatterTriggerBody(descriptor, transform), descriptor, this.world);
+    const { nativeBody, centreOfMass } = buildMatterTriggerBody(descriptor, transform);
+    return new MatterTriggerComponent(nativeBody, descriptor, this.world, centreOfMass);
   }
 
   createCharacterController(
