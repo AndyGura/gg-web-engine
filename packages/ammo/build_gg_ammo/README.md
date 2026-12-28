@@ -63,6 +63,11 @@ out identical to the committed ones.
 1) commit the resulting changes under `../src/ammo.js` along with any `Makefile`/`*_patches.txt`
    changes
 
+It works on macOS and on a Linux host alike. The compile container runs as root, so on Linux what it
+writes into `ammo.js/builds/` is root's; the `build` target hands that folder back to the calling
+user before the host's `npm run build:export` writes the typings there. A failed compile stops
+`make` there, instead of exporting an empty `builds/` and leaving the committed binary in place.
+
 Or trigger the `Rebuild self-built ammo.js` GitHub Actions workflow (`workflow_dispatch`) instead -
 it runs the same `make all` in CI and commits the result back to the branch, so this no longer
 requires a local Docker install. That workflow also runs automatically (without committing) on any
