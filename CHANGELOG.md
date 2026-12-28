@@ -39,6 +39,8 @@ where one exists.
   vertex) and its `faces` as a `Uint32Array` (three indices per triangle), with no object per vertex
   (`MeshShapeGeometry`); `meshShapeArrays`/`meshShapePoints` convert between the two forms. A face
   index past the vertices is refused.
+- core, three: a sprite's `region` (single sprites and sprite batch entries) with a negative `width`
+  / `height` draws the image mirrored, now documented on `SpriteRegion`.
 
 ### Changed
 

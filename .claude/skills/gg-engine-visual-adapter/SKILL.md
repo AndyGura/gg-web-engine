@@ -198,7 +198,10 @@ Every adapter component class then `implements I<Thing>Component<<Lib>VisualType
   camera at the same place and size on screen (perspective: the quad scaled towards the camera;
   orthographic: moved along the view axis), but never nearer than the camera's near plane, where
   it would be clipped. `region`, tint (sRGB), opacity and every material option
-  mean what they do for particles. `onBeforeDraw` must run for every camera that draws the sprite,
+  mean what they do for particles, and a region with a negative `width`/`height` mirrors the image
+  within the quad (`SpriteRegion`), single sprites and batch entries alike: map the quad's texture
+  coordinates as `x + u * width`, `y + v * height` with no clamp or `abs`, and keep anything else
+  reading the region (pixel snapping, sizing) off its sign. `onBeforeDraw` must run for every camera that draws the sprite,
   with that camera (a mirror's included), right before the draw, and what it returns applies to
   that draw only; `false` draws nothing for that camera. `createSpriteBatch(options)` returns the
   `spriteBatch` member, an `ISpriteBatch3dComponent`: the same per sprite, for `capacity` sprites

@@ -422,7 +422,9 @@ glow.sprite.onBeforeDraw = view => {
 ```
 
 `color`, `opacity`, `angle`, `region` (an atlas frame), `size` and `depthBias` change live on
-`entity.sprite`. `blending`, `alphaTest`, `depthTest`/`depthWrite`, `fog`, `renderOrder` and
+`entity.sprite`. A region with a negative `width` or `height` mirrors the image within the same
+quad: `{ x: 1, y: 0, width: -1, height: 1 }` is the whole image flipped left to right, so one glow
+texture serves a car's left and right lights. `blending`, `alphaTest`, `depthTest`/`depthWrite`, `fog`, `renderOrder` and
 `billboard` (`'vertical'` keeps trees and signs upright) are fixed at creation. A cut-out sprite
 that hides what is behind it is `{ alphaTest: 0.5, depthWrite: true }`.
 

@@ -49,11 +49,19 @@ export type SpriteMaterial3dOptions<Tex = unknown> = {
 
 /**
  * Part of a texture, normalized: `x`, `y` the top-left corner (image coordinates, `y` down),
- * `width`, `height` its size - `{ x: 0, y: 0, width: 1, height: 1 }` is the whole image.
- * @property x - Left edge, as a fraction of the image's width (`0` the left edge of the image).
- * @property y - Top edge, as a fraction of the image's height (`0` the top of the image).
- * @property width - Width of the region, as a fraction of the image's width.
- * @property height - Height of the region, as a fraction of the image's height.
+ * `width`, `height` its size - `{ x: 0, y: 0, width: 1, height: 1 }` is the whole image. A negative
+ * `width` or `height` mirrors: the region runs left (or up) from `x`, `y`, so
+ * `{ x: 1, y: 0, width: -1, height: 1 }` is the whole image flipped left to right, and `{ x: 0.5,
+ * y: 0.25, width: 0.25, height: -0.25 }` the atlas frame from `0.5, 0` to `0.75, 0.25` upside down.
+ * The quad stays where it is: `anchor` and `size` refer to the sprite as drawn.
+ * @property x - Left edge, as a fraction of the image's width (`0` the left edge of the image); the
+ * right edge for a negative `width`.
+ * @property y - Top edge, as a fraction of the image's height (`0` the top of the image); the bottom
+ * edge for a negative `height`.
+ * @property width - Width of the region, as a fraction of the image's width; negative mirrors it left
+ * to right.
+ * @property height - Height of the region, as a fraction of the image's height; negative mirrors it
+ * upside down.
  */
 export type SpriteRegion = { x: number; y: number; width: number; height: number };
 

@@ -352,7 +352,10 @@ the stable contract that lets an app stop matching the shader's text. Pitfalls m
 - **Atlas orientation.** `particleUv` is in image coordinates (top-left origin); the vertex shader
   flips `v` through the `uFlipY` uniform, set from `texture.flipY` before each render, so
   `TextureLoader`/canvas textures (`flipY = true`) and `ImageBitmap`/GLTF textures (`false`) both
-  map right.
+  map right. The `imageUv` line is `x + u * width`, `y + (1 - v) * height` with no clamp, which is
+  what makes a sprite region with a negative `width`/`height` mirror (`SpriteRegion`):
+  `three-sprite.component.spec.ts` evaluates that very line of `THREE_PARTICLE_VERTEX_SHADER` at the
+  quad's corners, so keep its `vec2 imageUv = vec2(..., ...);` shape or update the spec's regex.
 
 The jest spec (`test/components/three-particle-system.component.spec.ts`) covers material options,
 the scene hook, sorting order (anchors included), the shader hooks and clone. Shader compilation and blending were verified by rendering in
