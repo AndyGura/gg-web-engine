@@ -10,7 +10,17 @@ Options (defaults match the add-on's export panel; see `exporter.export_glb_meta
     --no-tangents                no TANGENT
     --vertex-color MODE          MATERIAL (default), ACTIVE or NONE
     --no-lights                  no lights
+    --unlit / --lit              every material unlit (KHR_materials_unlit) / lit
+    --alpha-mode MODE            every material opaque, cutout or blend
+    --alpha-cutoff N             the cutout threshold, 0..1 (default 0.5)
+    --texture-filter FILTER      nearest, linear (both without mipmaps) or linear_mipmap
+    --wrap-s WRAP, --wrap-t WRAP clamp, repeat or mirror, per texture axis
+    --double-sided / --single-sided
     -h, --help                   print this text
+
+The material options apply to every material, except where a material sets the same
+thing in a `gg_<setting>` custom property (see `exporter.MATERIAL_SETTINGS`); left out,
+a setting stays as Blender exports it.
 
 Imports `exporter.py` straight from the add-on folder next to this script, so a
 pipeline just needs a checkout of this repo (or a copy of `blender-addon/`) - the
@@ -46,6 +56,15 @@ def main():
     parser.add_argument("--no-tangents", action="store_true")
     parser.add_argument("--vertex-color", choices=exporter.VERTEX_COLOR_MODES, default="MATERIAL")
     parser.add_argument("--no-lights", action="store_true")
+    parser.add_argument("--unlit", dest="unlit", action="store_const", const=True, default=None)
+    parser.add_argument("--lit", dest="unlit", action="store_const", const=False)
+    parser.add_argument("--alpha-mode", choices=exporter.ALPHA_MODES)
+    parser.add_argument("--alpha-cutoff", type=float)
+    parser.add_argument("--texture-filter", choices=tuple(exporter.TEXTURE_FILTERS))
+    parser.add_argument("--wrap-s", choices=tuple(exporter.TEXTURE_WRAPS))
+    parser.add_argument("--wrap-t", choices=tuple(exporter.TEXTURE_WRAPS))
+    parser.add_argument("--double-sided", dest="double_sided", action="store_const", const=True, default=None)
+    parser.add_argument("--single-sided", dest="double_sided", action="store_const", const=False)
     args = parser.parse_intermixed_args(argv)
     if args.help:
         print(__doc__)
@@ -66,6 +85,13 @@ def main():
             export_tangents=not args.no_tangents,
             export_vertex_color=args.vertex_color,
             export_lights=not args.no_lights,
+            material_unlit=args.unlit,
+            material_alpha_mode=args.alpha_mode,
+            material_alpha_cutoff=args.alpha_cutoff,
+            material_texture_filter=args.texture_filter,
+            material_wrap_s=args.wrap_s,
+            material_wrap_t=args.wrap_t,
+            material_double_sided=args.double_sided,
         )
         print(f"Exported {out_path}.glb / {out_path}.meta")
 

@@ -34,6 +34,18 @@ describe(`Gg3dRaycastVehicleEntity`, () => {
     });
   });
 
+  describe('wheel ground offset', () => {
+    it('passes a wheel ground offset to the vehicle component and reads it back from it', () => {
+      const vehicle = mockRaycastVehicle();
+      vehicle.getWheelGroundOffset = jest.fn(() => 0.04);
+      const car = new RaycastVehicle3dEntity(mockCarProperties(), mock3DObject(), vehicle);
+      car.setWheelGroundOffset(2, 0.04);
+      expect(vehicle.setWheelGroundOffset).toHaveBeenCalledWith(2, 0.04);
+      expect(car.getWheelGroundOffset(2)).toBe(0.04);
+      expect(vehicle.getWheelGroundOffset).toHaveBeenCalledWith(2);
+    });
+  });
+
   // a vehicle whose wheels touch the ground while `ground.touching` is true, with `ground.normal`
   type MockVehicle = IRaycastVehicleComponent & { onCollisionStart: Subject<CollisionEvent<Point3, any>> };
   const spawnCar = (ground = { touching: true, normal: { x: 0, y: 0, z: 1 } as Point3 }) => {

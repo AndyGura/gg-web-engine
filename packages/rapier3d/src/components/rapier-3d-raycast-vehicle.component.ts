@@ -29,6 +29,13 @@ type WheelEntry = {
   /** Radians, as last set (`setSteering`), and as the last `updateVehicle` used it. */
   steering: number;
   stepSteering: number;
+  /**
+   * Meters, as last set (`setWheelGroundOffset`), and the one the native connection point is
+   * lowered by (`stepVehicleController` applies the first to the second; 0 for a wheel just added
+   * to the controller).
+   */
+  groundOffset: number;
+  appliedGroundOffset: number;
 };
 
 /**
@@ -169,8 +176,18 @@ export class Rapier3dRaycastVehicleComponent
     // unconverted force braked in proportion to the frame rate (0.16 / 0.32 / 0.76 g at 30 / 60 /
     // 144 FPS for the same value). The impulse of a force over this tick is force × dt.
     for (let i = 0; i < this.wheels.length; i++) {
-      this._nativeVehicle.setWheelBrake(i, this.wheels[i].brakeForce * dt);
-      this.wheels[i].stepSteering = this.wheels[i].steering;
+      const wheel = this.wheels[i];
+      this._nativeVehicle.setWheelBrake(i, wheel.brakeForce * dt);
+      wheel.stepSteering = wheel.steering;
+      if (wheel.groundOffset !== wheel.appliedGroundOffset) {
+        // the ground offset as a lower connection point: the ray is cast along `directionCs` (-Z)
+        this._nativeVehicle.setWheelChassisConnectionPointCs(i, {
+          x: wheel.connectionPointCs.x,
+          y: wheel.connectionPointCs.y,
+          z: wheel.connectionPointCs.z - wheel.groundOffset,
+        });
+        wheel.appliedGroundOffset = wheel.groundOffset;
+      }
     }
     this.wheelContactsReset = false;
     this.castFrameDelta = null;
@@ -179,6 +196,8 @@ export class Rapier3dRaycastVehicleComponent
 
   private attachWheel(nativeVehicle: DynamicRayCastVehicleController, wheel: WheelEntry): void {
     nativeVehicle.addWheel(wheel.connectionPointCs, wheel.directionCs, wheel.axleCs, wheel.restLength, wheel.radius);
+    // the next `stepVehicleController` lowers the new native wheel's connection point by the offset
+    wheel.appliedGroundOffset = 0;
     const i = nativeVehicle.numWheels() - 1;
     nativeVehicle.setWheelSuspensionStiffness(i, wheel.suspension.stiffness);
     nativeVehicle.setWheelSuspensionRelaxation(i, wheel.suspension.damping);
@@ -214,11 +233,14 @@ export class Rapier3dRaycastVehicleComponent
       axleCs: Pnt3.X,
       restLength: suspensionOptions.restLength,
       radius: options.tyreRadius,
-      options,
-      suspension: suspensionOptions,
+      // copied: `clone()` adds the same wheels from these, whatever the app does with its objects
+      options: { ...options, position: Pnt3.clone(options.position) },
+      suspension: { ...suspensionOptions },
       brakeForce: 0,
       steering: 0,
       stepSteering: 0,
+      groundOffset: 0,
+      appliedGroundOffset: 0,
     };
     this.wheels.push(wheel);
     if (this._nativeVehicle) {
@@ -234,6 +256,27 @@ export class Rapier3dRaycastVehicleComponent
     // kept on the entry too, so a re-add (`attachWheel`) rebuilds the wheel with the live value
     wheel.options = { ...wheel.options, frictionSlip };
     this.nativeVehicle?.setWheelFrictionSlip(wheelIndex, frictionSlip);
+  }
+
+  /**
+   * Stores the offset; `stepVehicleController` lowers the wheel's chassis connection point along
+   * its suspension axis (`-Z`) by it before the next `updateVehicle`. The controller casts the ray
+   * from there with its usual length, so it finds the ground `meters` sooner (or later): the
+   * suspension length, its forces, the contact gained or lost and the travel limits are those of a
+   * ground `meters` higher. `getWheelContact` moves the contact point back up by the offset;
+   * `getWheelTransform` hangs the wheel from the connection point as given, by the native
+   * suspension length, which already places it on the raised ground. The forces stay where Rapier
+   * applies them, at the ray's hit on the real ground.
+   */
+  setWheelGroundOffset(wheelIndex: number, meters: number): void {
+    const wheel = this.wheels[wheelIndex];
+    if (wheel) {
+      wheel.groundOffset = meters;
+    }
+  }
+
+  getWheelGroundOffset(wheelIndex: number): number {
+    return this.wheels[wheelIndex]?.groundOffset ?? 0;
   }
 
   getWheelFrictionSlip(wheelIndex: number): number {
@@ -305,17 +348,24 @@ export class Rapier3dRaycastVehicleComponent
     const castPoint = castDelta ? castDelta.toGlobalPoint(point) : Pnt3.clone(point);
     const groundNormal = castDelta ? castDelta.toGlobalDirection(normal) : Pnt3.clone(normal);
     const ray = this.currentWheelRay(wheel);
+    // the hard point the ray was cast from: lowered by the ground offset (see `setWheelGroundOffset`)
+    const groundOffset = wheel.appliedGroundOffset;
+    const castFrom =
+      groundOffset !== 0 ? Pnt3.add(ray.hardPoint, Pnt3.scalarMult(ray.direction, groundOffset)) : ray.hardPoint;
     // the cast contact's distance along the ray, from the current hard point: the contact carried
     // with the chassis, on the wheel's current ray (a distance, the same in any frame)
-    const carried = Pnt3.add(ray.hardPoint, Pnt3.scalarMult(ray.direction, Pnt3.dist(point, castHardPoint)));
+    const carried = Pnt3.add(castFrom, Pnt3.scalarMult(ray.direction, Pnt3.dist(point, castHardPoint)));
     // slide it along that ray back onto the ground plane (along the normal instead for a ray nearly
     // parallel to the ground, which would otherwise meet the plane far away)
     const offGround = Pnt3.dot(Pnt3.sub(carried, castPoint), groundNormal);
     const rayAlongNormal = Pnt3.dot(ray.direction, groundNormal);
-    const onGround =
+    const onRealGround =
       Math.abs(rayAlongNormal) > 0.1
         ? Pnt3.sub(carried, Pnt3.scalarMult(ray.direction, offGround / rayAlongNormal))
         : Pnt3.sub(carried, Pnt3.scalarMult(groundNormal, offGround));
+    // where the wheel met the ground: `groundOffset` up the ray from where the ray hit it
+    const onGround =
+      groundOffset !== 0 ? Pnt3.sub(onRealGround, Pnt3.scalarMult(ray.direction, groundOffset)) : onRealGround;
     return buildWheelContact({
       point: onGround,
       normal: groundNormal,
@@ -391,11 +441,19 @@ export class Rapier3dRaycastVehicleComponent
     this.castFrameDelta = this.castFrameDelta ? delta.compose(this.castFrameDelta) : delta;
   }
 
+  /**
+   * A new vehicle on a clone of the chassis body, with the same wheels (each with its current
+   * `frictionSlip` and ground offset) and this vehicle's current collision groups. Not added to any
+   * world; steering, engine and brake forces start at 0.
+   */
   public clone(): Rapier3dRaycastVehicleComponent {
     const comp = new Rapier3dRaycastVehicleComponent(this.world, this.chassisBody.clone());
-    for (const wheel of this.wheels) {
+    comp.ownCollisionGroups = this.ownCollisionGroups;
+    comp.interactWithCollisionGroups = this.interactWithCollisionGroups;
+    this.wheels.forEach((wheel, i) => {
       comp.addWheel(wheel.options, wheel.suspension);
-    }
+      comp.setWheelGroundOffset(i, wheel.groundOffset);
+    });
     return comp;
   }
 

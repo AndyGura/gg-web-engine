@@ -346,6 +346,22 @@ export class RaycastVehicle3dEntity<
     }
   }
 
+  /**
+   * Moves the ground under one wheel by `meters` along its suspension axis, for road bumps and
+   * surface noise: the wheel meets the ground as if it were that much higher (negative: lower), and
+   * its suspension, contact and drawn transform follow. Applied from the next physics step, kept
+   * until changed - see `IRaycastVehicleComponent.setWheelGroundOffset`. `wheelIndex` follows
+   * `wheelOptions`, or for a `wheelBase` layout: front left, front right, rear left, rear right.
+   */
+  public setWheelGroundOffset(wheelIndex: number, meters: number) {
+    this.vehicleComponent.setWheelGroundOffset(wheelIndex, meters);
+  }
+
+  /** The wheel's ground offset as last set, in meters - see `setWheelGroundOffset`. */
+  public getWheelGroundOffset(wheelIndex: number): number {
+    return this.vehicleComponent.getWheelGroundOffset(wheelIndex);
+  }
+
   /** How many wheels `axle` has (`'both'`: all wheels). */
   public wheelCount(axle: 'front' | 'rear' | 'both'): number {
     return (

@@ -19,7 +19,7 @@ sources:
   - examples/3d/raycast-vehicle
   - examples/3d/fly-city
   - examples/3d/car-race
-verified: '35a1eee7'
+verified: '03f3f872'
 ---
 import Api from '../../../../components/guides/Api.astro';
 import ApiCards from '../../../../components/guides/ApiCards.astro';
@@ -111,6 +111,37 @@ set in `shared` or per axle):
 Street tyres are around 1.0-1.2. Far higher values glue the car to the road: the raycast-vehicle
 example uses `1000` for an arcade feel. `vehicle.setFrictionSlip('rear', 0.6)` changes the grip
 while driving (a handbrake slide, ice).
+
+### Road bumps
+
+`vehicle.setWheelGroundOffset(wheelIndex, meters)` moves the ground under one wheel along its
+suspension axis: the wheel meets the ground as if it were that much higher (negative: lower). The
+spring and damper work on the moved ground, the wheel can lift off or touch down through the
+offset, the contact point moves with it (not the normal), and the drawn wheel rides the bump. It
+applies from the next physics step and stays until changed, so a game sets it every tick from its
+own road noise, per wheel. `0`, the default, is exactly a wheel without an offset.
+
+```ts
+import { RaycastVehicle3dEntity, TickOrder, TypedGg3dWorld, createInlineTickController } from '@gg-web-engine/core';
+import { ThreeGgWorld } from '@gg-web-engine/three';
+import { Rapier3dGgWorld } from '@gg-web-engine/rapier3d';
+declare const world: TypedGg3dWorld<ThreeGgWorld, Rapier3dGgWorld>;
+declare const vehicle: RaycastVehicle3dEntity;
+// ---cut---
+// cobbles: a 3 cm bump every 25 cm driven, out of step between the wheels
+let distance = 0;
+createInlineTickController(world, TickOrder.PHYSICS_SIMULATION - 1).subscribe(([, delta]) => {
+  distance += (Math.abs(vehicle.getSpeed()) * delta) / 1000;
+  for (let i = 0; i < vehicle.wheelCount('both'); i++) {
+    vehicle.setWheelGroundOffset(i, 0.015 * (1 + Math.sin((2 * Math.PI * (distance + i * 0.1)) / 0.25)));
+  }
+});
+```
+
+One raised wheel twists a car on four equal springs: that spring and the diagonal one compress by a
+quarter of the bump and the other two extend by a quarter, while the raised wheel itself rides the
+full bump. The engines still apply the wheel's forces where its ray meets the real ground, a few
+centimeters from the point reported, which changes the chassis' pitch and roll torque negligibly.
 
 ### Driving it
 

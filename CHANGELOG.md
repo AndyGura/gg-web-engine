@@ -29,6 +29,66 @@ where one exists.
 
 ## [Unreleased]
 
+### Added
+
+- core, ammo, rapier3d: raycast vehicles' `setWheelGroundOffset(wheel, meters)` (and
+  `getWheelGroundOffset`, also on `RaycastVehicle3dEntity`): the wheel meets the ground as if it
+  were that much higher (or lower), for road bumps and noise; its suspension, contact and drawn
+  transform follow. `clone()` copies it, `resetSuspension()` keeps it.
+- core, ammo, rapier3d, three: a `MESH` shape takes its `vertices` as a `Float32Array` (`x, y, z` per
+  vertex) and its `faces` as a `Uint32Array` (three indices per triangle), with no object per vertex
+  (`MeshShapeGeometry`); `meshShapeArrays`/`meshShapePoints` convert between the two forms. A face
+  index past the vertices is refused.
+- core, three: a sprite's `region` (single sprites and sprite batch entries) with a negative `width`
+  / `height` draws the image mirrored, now documented on `SpriteRegion`.
+- Blender exporter 1.2.0: unlit materials (`KHR_materials_unlit`), alpha modes, base colors given in
+  sRGB, and texture filters and wraps (nearest or linear without mipmaps, clamp / repeat / mirror
+  per axis), per material (`gg_*` custom properties) or for the whole export (`material_*` options,
+  also in the export panel and the CLI): three.js loads such materials as `MeshBasicMaterial` with
+  no code.
+
+### Changed
+
+- ammo: Bullet runs as WebAssembly instead of JavaScript: about 3x faster per physics step (2-4x in
+  Chromium and WebKit on example scenes) and a smaller download (516 KB gzipped, was 660 KB). The
+  binary is inlined in the package's `ammo.js`, so there is still no file to serve and nothing to
+  configure, but a Content Security Policy has to allow WebAssembly (`'wasm-unsafe-eval'`), as for
+  Rapier. Bullet's heap grows past its initial 64 MB instead of aborting with `Aborted(OOM)`.
+- ammo: a shape `AmmoFactory` builds from a descriptor (in `createRigidBody` or `createTrigger`, so
+  for every body a level or an entity creates) is freed when the last body using it, clones
+  included, is disposed. It used to be never freed, and a `MESH` leaked all its triangles and its
+  BVH. A shape the app builds and passes to `createRigidBodyFromShape`/`createTriggerFromShape`
+  still belongs to the app. Migration: an app that keeps a factory-built shape
+  (`nativeBody.getCollisionShape()`) after its bodies are disposed, to reuse or free it, now holds a
+  freed object. Build that shape in the app and pass it in instead.
+- core: a `PausableClock`'s `elapsedTime` (so also `world.worldTime`) is the time of its last tick,
+  the sum of the deltas `tick$` emitted since `start()`: it equals the `elapsed` a tick carries and
+  stands still between ticks. It ran live from the parent's time, ahead of the tick by the time
+  spent in earlier handlers. `pause()` keeps the last tick's time.
+
+### Fixed
+
+- core: a `PausableClock`'s first tick after `start()` or `resume()` counts only the time since that
+  call. It used to carry the parent's whole frame, including time before the call. After a stall as
+  a world started, `maxTickDelta` clamped that tick and `elapsedTime` fell seconds behind the ticks.
+- core: `GgGlobalClock.tick$` emits the current time, as `IClock.tick$` documents; it emitted the
+  previous frame's.
+- core: `CarHandlingController` no longer steers faster than `maxSteerDeltaPerSecond` while a
+  gamepad stick, touch stick or tilt input moves (up to twice the rate: a step per tick and another
+  per change of the input).
+- ammo: `clone()` of a raycast vehicle copies its wheels (with their current `frictionSlip`), of a
+  character controller its `pushMass`, and of a rigid body or trigger its collision groups. A cloned
+  car had no wheels.
+- rapier3d: `clone()` of a raycast vehicle keeps collision groups set on the vehicle after it was
+  created, and gives the copy's wheels the positions and suspension they were added with, even if
+  the app has since changed the objects it passed to `addWheel`.
+- ammo: a `MESH` shape builds in linear time (each vertex was searched for among all earlier ones:
+  1.4 s for 15k vertices).
+- ammo, rapier3d: a `MESH` shape without faces is refused with an error saying so. On Ammo it wrote
+  outside Bullet's memory, breaking every Ammo world on the page; on Rapier it failed later with an
+  unrelated message.
+- rapier3d: `MESH` and `CONVEX_HULL` shapes build in linear time.
+
 ## [0.0.94] - 2026-12-27
 
 ### Added

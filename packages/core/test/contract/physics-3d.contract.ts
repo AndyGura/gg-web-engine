@@ -204,6 +204,50 @@ export function describePhysics3dContract(
         }
       }
 
+      if (!unsupported.has('MESH')) {
+        it('builds a static MESH ground from typed arrays that stops a falling body', () => {
+          add(
+            world.factory.createRigidBody({
+              shape: {
+                shape: 'MESH',
+                vertices: new Float32Array([-5, -5, 0, 5, -5, 0, 5, 5, 0, -5, 5, 0]),
+                faces: new Uint32Array([0, 1, 2, 0, 2, 3]),
+              },
+              body: { bodyType: 'static', mass: 0 },
+            }),
+          );
+          const body = ball({ x: 0, y: 0, z: 3 });
+          simulate(3);
+          expect(body.position.z).toBeGreaterThan(0.2);
+          expect(body.position.z).toBeLessThan(1);
+        });
+
+        it('refuses a MESH whose faces index past its vertices', () => {
+          expect(() =>
+            world.factory.createRigidBody({
+              shape: { shape: 'MESH', vertices: new Float32Array(9), faces: new Uint32Array([0, 1, 3]) },
+              body: { bodyType: 'static', mass: 0 },
+            }),
+          ).toThrow();
+        });
+
+        it('refuses a MESH without faces with an error saying so, and the world keeps working', () => {
+          for (const shape of [
+            { shape: 'MESH', vertices: [], faces: [] },
+            { shape: 'MESH', vertices: new Float32Array(9), faces: new Uint32Array(0) },
+          ] as Shape3DDescriptor[]) {
+            expect(() => world.factory.createRigidBody({ shape, body: { bodyType: 'static', mass: 0 } })).toThrow(
+              'A MESH shape needs at least one face',
+            );
+          }
+          staticBox({ x: 0, y: 0, z: -0.5 }, { x: 10, y: 10, z: 1 });
+          const body = ball({ x: 0, y: 0, z: 3 });
+          simulate(3);
+          expect(body.position.z).toBeGreaterThan(0.2);
+          expect(body.position.z).toBeLessThan(1);
+        });
+      }
+
       it('reports the transform it was created with', () => {
         const rotation = Qtrn.fromEuler({ x: 0, y: 0, z: Math.PI / 2 });
         const body = world.factory.createRigidBody(
@@ -304,6 +348,20 @@ export function describePhysics3dContract(
         add(copy);
         copy.position = { x: 10, y: 0, z: 0 };
         expect(body.position.x).toBeCloseTo(1);
+      });
+
+      it('clones with the same friction, restitution and collision groups', () => {
+        const g = world.registerCollisionGroup();
+        const body = world.factory.createRigidBody({
+          shape: { shape: 'SPHERE', radius: 0.5 },
+          body: { bodyType: 'dynamic', mass: 2, friction: 0.3, restitution: 0.6, ownCollisionGroups: [g] },
+        });
+        // groups changed after the body was built count too
+        body.interactWithCollisionGroups = [world.mainCollisionGroup, g];
+        const copy = body.clone();
+        expect(copy.bodyOptions).toEqual(body.bodyOptions);
+        expect(copy.ownCollisionGroups).toEqual([g]);
+        expect([...copy.interactWithCollisionGroups].sort()).toEqual([world.mainCollisionGroup, g].sort());
       });
 
       it('fires onCollisionStart on both bodies when they touch', () => {
@@ -423,6 +481,17 @@ export function describePhysics3dContract(
         expect(entered).toContain(inG);
         expect(entered).not.toContain(inMain);
       });
+
+      it('clones with the same collision groups', () => {
+        const g = world.registerCollisionGroup();
+        const trigger = world.factory.createTrigger({ shape: 'BOX', dimensions: { x: 2, y: 2, z: 2 } });
+        trigger.ownCollisionGroups = [g];
+        trigger.interactWithCollisionGroups = [world.mainCollisionGroup, g];
+        const copy = trigger.clone();
+        expect(copy).not.toBe(trigger);
+        expect(copy.ownCollisionGroups).toEqual([g]);
+        expect([...copy.interactWithCollisionGroups].sort()).toEqual([world.mainCollisionGroup, g].sort());
+      });
     });
 
     describe('raycast', () => {
@@ -509,6 +578,182 @@ export function describePhysics3dContract(
         // the wheels carry the car's weight (N), give or take what the springs still oscillate
         expect(load).toBeGreaterThan(CAR_MASS * 9.8 * 0.8);
         expect(load).toBeLessThan(CAR_MASS * 9.8 * 1.2);
+      });
+
+      it('clones with its wheels, their current grip and its collision groups, and the copy settles on them', () => {
+        const g = world.registerCollisionGroup();
+        const vehicle = car({ x: 0, y: 0, z: 1 });
+        vehicle.ownCollisionGroups = [world.mainCollisionGroup, g];
+        vehicle.setWheelFrictionSlip(2, 0.7);
+        const copy = vehicle.clone();
+        expect(copy).not.toBe(vehicle);
+        expect([...copy.ownCollisionGroups].sort()).toEqual([world.mainCollisionGroup, g].sort());
+        copy.position = { x: 8, y: 0, z: 1 };
+        add(copy);
+        simulate(3);
+        for (let i = 0; i < 4; i++) {
+          copy.getWheelTransform(i);
+          expect(copy.getWheelContact(i)).not.toBeNull();
+        }
+        expect(copy.getWheelFrictionSlip(2)).toBeCloseTo(0.7);
+        expect(copy.getWheelFrictionSlip(0)).toBeCloseTo(1.2);
+        // on its wheels: the chassis' bottom (0.3 below its centre) stays clear of the ground
+        expect(copy.position.z).toBeGreaterThan(0.45);
+      });
+
+      describe('wheel ground offset', () => {
+        // the wheel's centre below its connection point, measured in the chassis' frame
+        const suspensionLength = (vehicle: IRaycastVehicleComponent, i: number): number => {
+          const center = vehicle.getWheelTransform(i).position;
+          const local = Pnt3.rot(Pnt3.sub(center, vehicle.position), Qtrn.conjugate(vehicle.rotation));
+          return WHEEL_POSITIONS[i].z - local.z;
+        };
+
+        it('meets the ground as if it were that much higher: shorter suspension, contact and wheel raised', () => {
+          const plain = car({ x: -4, y: 0, z: 1 });
+          const bumped = car({ x: 4, y: 0, z: 1 });
+          simulate(3);
+          bumped.setWheelGroundOffset(0, 0.05);
+          expect(bumped.getWheelGroundOffset(0)).toBe(0.05);
+          simulate(2);
+          const plainWheel = plain.getWheelTransform(0).position;
+          const bumpedWheel = bumped.getWheelTransform(0).position;
+          // the tyre (radius 0.35) stands on the raised ground
+          expect(plainWheel.z).toBeCloseTo(0.35, 2);
+          expect(bumpedWheel.z).toBeCloseTo(0.4, 2);
+          const contact = bumped.getWheelContact(0)!;
+          expect(contact).not.toBeNull();
+          expect(contact.point.z).toBeCloseTo(0.05, 2);
+          expect(contact.normal.z).toBeGreaterThan(0.99);
+          // a rigid chassis on four equal springs takes a bump of h under one wheel as a twist: that
+          // spring and the diagonal one compress by h/4, the other two extend by h/4
+          const shorter = (i: number) => suspensionLength(plain, i) - suspensionLength(bumped, i);
+          for (const [i, expected] of [
+            [0, 0.0125],
+            [3, 0.0125],
+            [1, -0.0125],
+            [2, -0.0125],
+          ]) {
+            expect(Math.abs(shorter(i) - expected)).toBeLessThan(0.005);
+          }
+          // the other wheels stay on the real ground
+          for (let i = 1; i < 4; i++) {
+            expect(bumped.getWheelContact(i)!.point.z).toBeCloseTo(0, 1);
+          }
+        });
+
+        it('meets a lowered ground too', () => {
+          const vehicle = car({ x: 0, y: 0, z: 1 });
+          simulate(3);
+          vehicle.setWheelGroundOffset(3, -0.05);
+          simulate(2);
+          expect(vehicle.getWheelTransform(3).position.z).toBeCloseTo(0.3, 2);
+          expect(vehicle.getWheelContact(3)!.point.z).toBeCloseTo(-0.05, 2);
+        });
+
+        it('loses the ground through an offset beyond the wheel reach', () => {
+          const vehicle = car({ x: 0, y: 0, z: 1 });
+          simulate(3);
+          expect(vehicle.isWheelTouchesGround(1)).toBe(true);
+          vehicle.setWheelGroundOffset(1, -1);
+          simulate(1 / 60);
+          expect(vehicle.isWheelTouchesGround(1)).toBe(false);
+          expect(vehicle.getWheelContact(1)).toBeNull();
+          expect(vehicle.isWheelTouchesGround(0)).toBe(true);
+        });
+
+        it('leaves a vehicle with offset 0 exactly as one never given an offset', async () => {
+          const plain = car({ x: 0, y: 0, z: 1 });
+          // the same car in a world of its own, given offset 0 on every wheel before every step
+          const mainWorld = world;
+          const mainGgWorld = ggWorld;
+          const otherWorld = createWorld();
+          await otherWorld.init();
+          world = otherWorld;
+          ggWorld = { physicsWorld: otherWorld };
+          staticBox({ x: 0, y: 0, z: -0.5 }, { x: 60, y: 60, z: 1 });
+          const zeroed = car({ x: 0, y: 0, z: 1 });
+          world = mainWorld;
+          ggWorld = mainGgWorld;
+          try {
+            for (let step = 0; step < 120; step++) {
+              for (let i = 0; i < 4; i++) {
+                zeroed.setWheelGroundOffset(i, 0);
+                plain.applyEngineForce(i, step > 60 ? 800 : 0);
+                zeroed.applyEngineForce(i, step > 60 ? 800 : 0);
+              }
+              mainWorld.simulate(STEP_MS);
+              otherWorld.simulate(STEP_MS);
+            }
+            expect(zeroed.position).toEqual(plain.position);
+            expect(zeroed.rotation).toEqual(plain.rotation);
+            for (let i = 0; i < 4; i++) {
+              expect(zeroed.getWheelTransform(i)).toEqual(plain.getWheelTransform(i));
+            }
+          } finally {
+            otherWorld.dispose();
+          }
+        });
+
+        it('keeps the offset through resetSuspension(), and clone() copies it', () => {
+          const vehicle = car({ x: 0, y: 0, z: 1 });
+          vehicle.setWheelGroundOffset(2, 0.03);
+          vehicle.resetSuspension();
+          expect(vehicle.getWheelGroundOffset(2)).toBe(0.03);
+          expect(vehicle.getWheelGroundOffset(0)).toBe(0);
+          expect(vehicle.getWheelGroundOffset(4)).toBe(0);
+          const copy = vehicle.clone();
+          expect(copy.getWheelGroundOffset(2)).toBe(0.03);
+          copy.position = { x: 8, y: 0, z: 1 };
+          add(copy);
+          simulate(3);
+          expect(copy.getWheelContact(2)!.point.z).toBeCloseTo(0.03, 2);
+        });
+
+        it('keeps the wheel positions it was given when the app changes those objects afterwards', () => {
+          const chassis = world.factory.createRigidBody(
+            {
+              shape: { shape: 'BOX', dimensions: { x: 1.8, y: 4, z: 0.6 } },
+              body: { bodyType: 'dynamic', mass: CAR_MASS, canSleep: false },
+            },
+            { position: { x: 0, y: 0, z: 1 } },
+          );
+          const vehicle = world.factory.createRaycastVehicle(chassis);
+          const given = WHEEL_POSITIONS.map(p => ({ ...p }));
+          for (const position of given) {
+            vehicle.addWheel(
+              {
+                isFront: position.y > 0,
+                isLeft: position.x < 0,
+                tyreRadius: 0.35,
+                tyreWidth: 0.25,
+                frictionSlip: 1.2,
+                rollInfluence: 0.2,
+                maxTravel: 0.3,
+                position,
+              },
+              { stiffness: 30, damping: 2.3, compression: 4.4, restLength: 0.3 },
+            );
+          }
+          add(vehicle);
+          given.forEach(p => {
+            p.x += 5;
+            p.z += 1;
+          });
+          vehicle.setWheelGroundOffset(0, 0.02);
+          const copy = vehicle.clone();
+          copy.position = { x: 8, y: 0, z: 1 };
+          add(copy);
+          simulate(3);
+          for (const v of [vehicle, copy]) {
+            for (let i = 0; i < 4; i++) {
+              const center = v.getWheelTransform(i).position;
+              const local = Pnt3.rot(Pnt3.sub(center, v.position), Qtrn.conjugate(v.rotation));
+              expect(local.x).toBeCloseTo(WHEEL_POSITIONS[i].x, 1);
+              expect(v.getWheelContact(i)).not.toBeNull();
+            }
+          }
+        });
       });
 
       it('reports no contact in the air or for a wheel that does not exist', () => {
@@ -873,6 +1118,29 @@ export function describePhysics3dContract(
         expect(character.position.x - start.x).toBeGreaterThan(1.3);
         expect(character.position.x - start.x).toBeLessThan(1.7);
         expect(Math.abs(character.position.y - start.y)).toBeLessThan(0.05);
+      });
+
+      it('clones with the same pushMass', () => {
+        const pusher = world.factory.createCharacterController(
+          { radius: 0.3, centersDistance: 1, pushMass: 0 },
+          { position: { x: 5, y: 5, z: 0.85 } },
+        );
+        const copy = add(pusher.clone());
+        const box = add(
+          world.factory.createRigidBody(
+            { shape: { shape: 'BOX', dimensions: { x: 0.5, y: 0.5, z: 0.5 } }, body: { bodyType: 'dynamic', mass: 1 } },
+            { position: { x: 6, y: 5, z: 0.25 } },
+          ),
+        );
+        simulate(0.5);
+        const start = box.position;
+        for (let i = 0; i < 60; i++) {
+          copy.move({ x: 0.05, y: 0, z: -0.01 }, STEP_MS / 1000);
+          world.simulate(STEP_MS);
+        }
+        // with no push mass the copy walks into the light box like into a wall
+        expect(Math.abs(box.position.x - start.x)).toBeLessThan(0.05);
+        expect(copy.position.x).toBeLessThan(5.8);
       });
 
       it('does not walk through a wall', () => {

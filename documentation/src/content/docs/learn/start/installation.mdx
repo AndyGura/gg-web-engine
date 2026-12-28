@@ -22,7 +22,7 @@ sources:
   - examples/3d/primitives/package.json
   - examples/examples.json
   - CHANGELOG.md
-verified: 'a4747120'
+verified: '03f3f872'
 ---
 import Api from '../../../../components/guides/Api.astro';
 import StackPicker from '../../../../components/StackPicker.astro';
@@ -190,8 +190,8 @@ The viewport tag keeps the canvas centered and sharp on phones and high-density 
 
 **Vite** is what the templates use, with no Vite config file at all. Neither physics engine needs
 extra setup: the Rapier packages carry their WebAssembly inlined as base64, and the Ammo adapter's
-Bullet build is a JavaScript file inside the package, so there is no `.wasm` file to serve and no
-plugin to add. {/* known-bug: Ammo ships Bullet's JavaScript build, not its WebAssembly build. Rewrite the Ammo part with the fix: https://trello.com/c/3GJBmHUD */}
+Bullet build is WebAssembly inlined in a JavaScript file inside the package, so there is no `.wasm`
+file to serve and no plugin to add.
 
 **webpack** needs version 5.114.3 or newer for production builds. The minifier in 5.114.0 to
 5.114.2 drops values while inlining functions, which breaks pixi.js's color parsing (`ReferenceError:

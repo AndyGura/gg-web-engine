@@ -10,6 +10,23 @@ import { Body3DOptions } from './body-options';
 export type CylinderRadius = { radius: number } | { radiusX: number; radiusY: number };
 
 /**
+ * A `MESH` shape's triangles, in either of two forms (each field on its own): `Point3`s and index
+ * triples, or flat typed arrays - the form a loaded model's buffers already have, with no object per
+ * vertex, which a large static mesh (a level's road) needs to build fast. Adapters read it through
+ * {@link meshShapeArrays} and may keep the typed arrays (a clone is built from them again, a mesh
+ * drawn from them), so leave them unchanged once a body or display object is built from them.
+ */
+export type MeshShapeGeometry = {
+  /** The vertices: `Point3`s, or a `Float32Array` of `x, y, z` per vertex. */
+  vertices: Point3[] | Float32Array;
+  /**
+   * The triangles as indices into `vertices`: index triples, or a `Uint32Array` of three indices per
+   * triangle. Shared vertices stay shared: nothing is welded or split.
+   */
+  faces: [number, number, number][] | Uint32Array;
+};
+
+/**
  * A collision shape, for the 3D physics factory's `createRigidBody` and `createTrigger`. Sizes are
  * in meters, around the body's origin, oriented like the visual primitives (Z-up):
  * - `PLANE`: an infinite plane through the origin, facing `+Z` - for static ground (Rapier makes
@@ -20,8 +37,8 @@ export type CylinderRadius = { radius: number } | { radiusX: number; radiusY: nu
  * - `SPHERE`: `radius` around the origin.
  * - `COMPOUND`: several shapes, each at an optional `position`/`rotation` relative to the body.
  * - `CONVEX_HULL`: the convex hull of `vertices`.
- * - `MESH`: triangles (`faces` index into `vertices`), a surface with no inside - meant for static
- *   level geometry.
+ * - `MESH`: triangles (`faces` index into `vertices`, see {@link MeshShapeGeometry} for the typed
+ *   array form), a surface with no inside - meant for static level geometry.
  *
  * `collisionMargin` is the shape's collision margin in meters, used by `packages/ammo` only
  * (Bullet's `setMargin`).
@@ -35,7 +52,7 @@ export type Shape3DDescriptor = { collisionMargin?: number } & (
   | { shape: 'SPHERE'; radius: number }
   | { shape: 'COMPOUND'; children: { position?: Point3; rotation?: Point4; shape: Shape3DDescriptor }[] }
   | { shape: 'CONVEX_HULL'; vertices: Point3[] }
-  | { shape: 'MESH'; vertices: Point3[]; faces: [number, number, number][] }
+  | ({ shape: 'MESH' } & MeshShapeGeometry)
 );
 
 /**
@@ -53,7 +70,7 @@ export type Shape3DMeshDescriptor =
   | { shape: 'SPHERE'; radius: number; widthSegments?: number; heightSegments?: number }
   | { shape: 'COMPOUND'; children: { position?: Point3; rotation?: Point4; shape: Shape3DMeshDescriptor }[] }
   | { shape: 'CONVEX_HULL'; vertices: Point3[] }
-  | { shape: 'MESH'; vertices: Point3[]; faces: [number, number, number][] };
+  | ({ shape: 'MESH' } & MeshShapeGeometry);
 
 /**
  * A rigid body's shape and body options, for `IPhysicsBody3dComponentFactory.createRigidBody`.
@@ -69,6 +86,90 @@ export type BodyShape3DDescriptor = { shape: Shape3DDescriptor; body: Partial<Bo
  */
 export function getCylinderRadii(shape: CylinderRadius): { radiusX: number; radiusY: number } {
   return 'radius' in shape ? { radiusX: shape.radius, radiusY: shape.radius } : shape;
+}
+
+/**
+ * A `MESH`'s geometry as flat typed arrays, whichever form it holds: `positions` (`x, y, z` per
+ * vertex) and `indices` (three per triangle). Typed arrays are returned as they are, not copied;
+ * `Point3`s and index triples are converted. Every adapter builds its native mesh from this.
+ * @throws Error when a length isn't a multiple of 3 or an index is past the vertices: a native
+ * engine given those reads outside the mesh's memory.
+ */
+export function meshShapeArrays(geometry: MeshShapeGeometry): { positions: Float32Array; indices: Uint32Array } {
+  let positions: Float32Array;
+  if (geometry.vertices instanceof Float32Array) {
+    positions = geometry.vertices;
+    if (positions.length % 3 !== 0) {
+      throw new Error(`MESH vertices: ${positions.length} numbers are not x, y, z per vertex`);
+    }
+  } else {
+    const points = geometry.vertices;
+    positions = new Float32Array(points.length * 3);
+    for (let i = 0; i < points.length; i++) {
+      positions[i * 3] = points[i].x;
+      positions[i * 3 + 1] = points[i].y;
+      positions[i * 3 + 2] = points[i].z;
+    }
+  }
+  const vertexCount = positions.length / 3;
+  const badIndex = (index: number) => new Error(`MESH faces: index ${index} is not one of the ${vertexCount} vertices`);
+  let indices: Uint32Array;
+  if (geometry.faces instanceof Uint32Array) {
+    indices = geometry.faces;
+    if (indices.length % 3 !== 0) {
+      throw new Error(`MESH faces: ${indices.length} indices are not three per triangle`);
+    }
+    for (let i = 0; i < indices.length; i++) {
+      if (indices[i] >= vertexCount) {
+        throw badIndex(indices[i]);
+      }
+    }
+  } else {
+    const faces = geometry.faces;
+    indices = new Uint32Array(faces.length * 3);
+    for (let i = 0; i < faces.length; i++) {
+      for (let j = 0; j < 3; j++) {
+        const index = faces[i][j];
+        // a plain number may be negative, fractional or NaN, which a Uint32Array would wrap or truncate
+        if (!Number.isInteger(index) || index < 0 || index >= vertexCount) {
+          throw badIndex(index);
+        }
+        indices[i * 3 + j] = index;
+      }
+    }
+  }
+  return { positions, indices };
+}
+
+/**
+ * A `MESH`'s geometry as `Point3`s and index triples, whichever form it holds (the plain form is
+ * returned as it is, typed arrays are converted) - for plain data such as level JSON.
+ */
+export function meshShapePoints(geometry: MeshShapeGeometry): {
+  vertices: Point3[];
+  faces: [number, number, number][];
+} {
+  let vertices: Point3[];
+  if (geometry.vertices instanceof Float32Array) {
+    const positions = geometry.vertices;
+    vertices = new Array(Math.floor(positions.length / 3));
+    for (let i = 0; i < vertices.length; i++) {
+      vertices[i] = { x: positions[i * 3], y: positions[i * 3 + 1], z: positions[i * 3 + 2] };
+    }
+  } else {
+    vertices = geometry.vertices;
+  }
+  let faces: [number, number, number][];
+  if (geometry.faces instanceof Uint32Array) {
+    const indices = geometry.faces;
+    faces = new Array(Math.floor(indices.length / 3));
+    for (let i = 0; i < faces.length; i++) {
+      faces[i] = [indices[i * 3], indices[i * 3 + 1], indices[i * 3 + 2]];
+    }
+  } else {
+    faces = geometry.faces;
+  }
+  return { vertices, faces };
 }
 
 /**

@@ -4,6 +4,7 @@ import {
   CharacterController3dOptions,
   getCylinderRadii,
   IPhysicsBody3dComponentFactory,
+  meshShapeArrays,
   Pnt3,
   Point3,
   Point4,
@@ -186,34 +187,16 @@ export class Rapier3dFactory implements IPhysicsBody3dComponentFactory<Rapier3dP
         }
         return res;
       case 'CONVEX_HULL':
-        return [
-          ColliderDesc.convexHull(
-            new Float32Array(
-              descriptor.vertices
-                .map(p => [p.x, p.y, p.z])
-                .reduce((acc, curVal) => {
-                  return acc.concat(curVal);
-                }, []),
-            ),
-          )!,
-        ];
-      case 'MESH':
-        return [
-          ColliderDesc.trimesh(
-            new Float32Array(
-              descriptor.vertices
-                .map(p => [p.x, p.y, p.z])
-                .reduce((acc, curVal) => {
-                  return acc.concat(curVal);
-                }, []),
-            ),
-            new Uint32Array(
-              descriptor.faces.reduce((acc, curVal) => {
-                return acc.concat(curVal);
-              }, [] as number[]),
-            ),
-          ),
-        ];
+        return [ColliderDesc.convexHull(meshShapeArrays({ vertices: descriptor.vertices, faces: [] }).positions)!];
+      case 'MESH': {
+        // Rapier reads both arrays when it builds the collider: typed arrays go in as they are
+        const { positions, indices } = meshShapeArrays(descriptor);
+        if (indices.length === 0) {
+          // Rapier builds no collider from it and fails later with an unrelated error
+          throw new Error('A MESH shape needs at least one face for Rapier 3D');
+        }
+        return [ColliderDesc.trimesh(positions, indices)];
+      }
     }
     throw new Error(`Shape "${(descriptor as any).shape}" not implemented for Rapier 3D`);
   }

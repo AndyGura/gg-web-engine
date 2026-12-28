@@ -133,6 +133,17 @@ whatever the loader currently expects), bump `GG_META_FORMAT_VERSION` in
 `blender-addon/gg_web_engine_exporter/exporter.py` and update `blender-addon/README.md`'s
 object-convention table to match — the two sides aren't type-checked against each other.
 
+`exporter.py` has to stay one self-contained module that imports only `bpy`, `rna_prop_ui` and the
+standard library. Other tools download that single file from GitHub `main` and import it without
+installing the add-on, and they check that the downloaded copy accepts an `export_glb_meta` keyword
+argument by name before passing it. So a new option is a new keyword argument whose default changes
+nothing, never a renamed one, and helper code goes into `exporter.py`, not a sibling module.
+
+Its `.glb` material patch (`patch_glb_materials`, driven by the `gg_*` material properties) is a
+plain function of the file's bytes. `blender-addon/tests` unit-tests it with `bpy` stubbed
+(`python3 -m unittest discover -s blender-addon/tests`, also a step of the Blender e2e workflow), and
+`e2e/blender-export` checks the real export.
+
 ## World frame switch: `Gg3dWorld.switchFrame` and `IFrameSwitchable`
 
 `switchFrame(newFrame)` computes `delta = newFrame.inverse().compose(frame)` and moves the world's
@@ -1121,20 +1132,42 @@ started. Extend that test when a screen or a world gains something that needs re
 
 ## Clock: bounding tick delta and reacting to tab visibility
 
-`PausableClock` (`base/clock/pausable-clock.ts`) has a public `maxTickDelta: number` field
-(milliseconds, defaults to `250`) that bounds every single tick's *scaled* delta (`parentTickDelta *
-timeScale`) before it reaches `tick$`. A tick whose scaled delta would exceed `maxTickDelta` is
-clamped to exactly `maxTickDelta` - the dropped remainder is discarded, never carried into a later
-tick - which also means `elapsedTime` only advances by the clamped amount, not the full wall-time
-delta, for that tick: `elapsedTime` and real wall-clock time deliberately diverge, by the sum of
-every dropped remainder, once clamping has ever triggered. This protects anything driven by ticks
-(physics integration, animation, a controller's own per-tick math) from ever seeing an implausibly
-huge single-frame delta after a long stall - a backgrounded/minimized tab throttling
-`requestAnimationFrame` way down is the common real-world cause. Set `maxTickDelta = 0` to disable
-clamping entirely (falls back to the old unbounded behavior). `PausableClock.step()` - the
-frame-by-frame debug/console-driven advance - is never subject to this clamp; it always reports
-exactly the delta it was called with, since its whole purpose is deterministic manual control, not
-real-time playback.
+**A `PausableClock`'s time moves in ticks.** A started clock's `elapsedTime` is the elapsed value of
+its last emitted tick (`lastFiredTickElapsed`): the sum of every delta `tick$` emitted since
+`start()`. It is 0 until the first tick and frozen while paused. It never reads the parent live, so
+a tick handler sees exactly the time its tick carries. In a browser, a live `performance.now()` read
+would run ahead of the tick by however long the earlier handlers took.
+
+Each tick's delta is the delta the parent emitted, times `timeScale`, so every clock on one parent
+advances by the same amount. Two worlds on the global clock both count the frame time; reading
+`performance.now()` in each handler would add the first world's frame time to the second's. A parent
+that is stopped and started again goes back to 0, and its children still don't run backwards.
+
+The first tick after `start()`, `resume()` or a `timeScale` change is the exception. These calls read
+the parent's live `elapsedTime` into `lastParentTime` and set `countingFromCall`, and that tick counts
+only the parent's time since the call (`parentTime - lastParentTime`, plus `pendingTime` for the part
+before a `timeScale` change, at the old scale). The parent's delta covers its whole frame, which began
+before the call, so counting it would turn a long synchronous load before `start()` into one huge
+first tick. The measure is used only if the parent time it covers (`pendingParentTime` plus the part
+since the call) lies between 0 and the parent's delta, with 1e-6 ms allowed for rounding. Outside that
+range the parent restarted after the call, and the parent's delta is used whole. The check works the
+same for negative deltas (a parent with a negative time scale).
+
+`pause()` rolls `countedElapsed` back to the last emitted tick and drops the time since then (part of
+a frame, or what `tickRateLimit` held back). That keeps `step()` and the first tick after `resume()`
+consistent with the sum of deltas. A child of another `PausableClock` reads its parent's tick time,
+so a child started inside a parent tick counts from that tick exactly. The specs
+(`test/base/clock/pausable-clock.spec.ts`) drive a parent mock whose frames come at fixed times, and
+check in every tick handler that the emitted elapsed equals `elapsedTime` and the sum of deltas.
+
+`PausableClock` (`base/clock/pausable-clock.ts`) has a public `maxTickDelta` field (milliseconds,
+default `250`) that caps each tick's scaled delta (the parent's delta times `timeScale`) before it
+reaches `tick$`. A larger delta is clamped to `maxTickDelta` and the rest is dropped, not carried into
+a later tick, so `elapsedTime` falls behind wall-clock time by everything ever dropped. This keeps
+anything driven by ticks (physics, animation, a controller's per-tick math) from seeing one huge
+delta after a long stall, usually a backgrounded tab that throttled `requestAnimationFrame`.
+`maxTickDelta = 0` turns clamping off. `PausableClock.step()`, the frame-by-frame advance the debug
+console uses, is never clamped: it reports exactly the delta it was called with.
 
 `GgWorld`'s constructor takes an optional `maxTickDelta?: number`, forwarded straight to
 `worldClock.maxTickDelta` (so omitting it keeps `PausableClock`'s own 250ms default) - this is the
@@ -1164,9 +1197,9 @@ that hasn't started yet. `PausableClock` therefore treats pausing and starting a
   nothing either, except taking over a pause made by `timeScale = 0`, which a non-zero `timeScale`
   then no longer ends.
 - `step()` throws unless the clock is started and paused.
-- `start()` resets the tick bookkeeping (`oldRelativeTime`, and `lastFiredTickElapsed`, which every
-  tick's delta and the `tickRateLimit` filter read), so a restarted clock counts from 0, not from
-  where its previous run stopped.
+- `start()` resets the tick bookkeeping (`countedElapsed`, `lastFiredTickElapsed`, which every
+  tick's delta and the `tickRateLimit` filter read, and `pendingTime`) and sets `lastParentTime`, so
+  a restarted clock counts from 0 and from the call, not from where its previous run stopped.
 
 The invariant to keep: the clock is subscribed to its parent's ticks exactly when it is started and
 not paused. `isRunning` reads the subscription and `isPaused` reads `pausedAt`, so code that breaks
@@ -2672,6 +2705,11 @@ Generator pitfalls, each hit while building this:
   fields are therefore a named alias (`BoxFields3D`, ...) that the unions reference directly.
 - **`Required<Pick<...>>` loses `required`**; intersect the `Pick` (which carries the JSDoc
   descriptions) with the descriptor's own required fields instead, as `DescriptorFields3D` does.
+- **A descriptor field with a form JSON can't carry** (a `MESH`'s `Float32Array`/`Uint32Array`,
+  `MeshShapeGeometry`) is pinned to its plain form in the composition (`MeshFields3D`), and its
+  `ShapeFieldsMatch` entry checks only that the JSON form is assignable to the descriptor, not that
+  the two are the same. The level loader's serializer turns the typed form back into the plain one
+  (`meshShapePoints`).
 
 ## Debugging a running example live, without real keyboard/mouse input
 
@@ -2782,9 +2820,11 @@ Caveats:
   member ...` although core's own tests pass: rebuild core first (`npx tsc -b` at the root, or
   `npm run build -w packages/core`).
 - `switch_example_to_local_gg.sh` always resets the example's `package.json`/`tsconfig.json` to
-  their committed state before patching (so re-running it is safe); undo it with
+  their committed state before patching (so re-running it is safe), pins every library a linked
+  package uses that the example pins too to the engine's installed version (see
+  `gg-engine-examples` for why), and deletes `.angular/cache`; undo it with
   `etc/restore_example_from_local_gg.sh examples/<example-dir>` to go back to the published
-  `@gg-web-engine/*` versions.
+  `@gg-web-engine/*` versions (it deletes `.angular/cache` too, made from the local builds).
 - If you ever add a new `packages/<name>/tsconfig.json` (new adapter package) or otherwise touch
   the composite-project setup: every package's tsconfig explicitly sets `rootDir` and
   `tsBuildInfoFile` (both under `./dist/`) alongside `outDir`/`baseUrl`, and this is load-bearing,

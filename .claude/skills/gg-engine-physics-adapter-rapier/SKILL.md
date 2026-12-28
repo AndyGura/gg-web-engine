@@ -463,11 +463,14 @@ touching this again:
   collisions. A test has to collide two clones, because Rapier reports a contact when either collider
   asks for events (`rapier-3d-rigid-body-clone.spec.ts`). `Rapier2dRigidBodyComponent
   .factoryProps` rebuilds fresh descriptors the same way (`rapier-2d-rigid-body-clone.spec.ts`),
-  and both `clone()`s copy `collisionGroups` onto the copy. Handing the copy the *same*
-  `RigidBodyDesc`/`ColliderDesc[]` instances is not an option in either package: `removeFromWorld`
-  writes the live pose and velocity into `_bodyDescr`, so an original and a clone sharing it would
-  overwrite each other's stored pose on every removal (the "keeps its own pose" test in the 2D
-  clone spec).
+  and both `clone()`s copy `collisionGroups` onto the copy. `Rapier3dRaycastVehicleComponent.clone()`
+  builds on `chassisBody.clone()`, which holds the groups the chassis was built with, so it sets the
+  vehicle's current groups on the copy itself. It adds the wheels from the copies `addWheel` keeps
+  of their `options` (`position` included) and `suspension`, not from the app's objects, which may
+  change afterwards. Handing the copy the *same* `RigidBodyDesc`/`ColliderDesc[]` instances is not
+  an option in either package: `removeFromWorld` writes the live pose and velocity into
+  `_bodyDescr`, so an original and a clone sharing it would overwrite each other's stored pose on
+  every removal (the "keeps its own pose" test in the 2D clone spec).
 
 ## Jest 30 / WASM-backed adapter pitfalls (hit upgrading `rapier2d`/`rapier3d` off a 2024 prerelease build)
 
@@ -889,6 +892,14 @@ them up, but it changes the simulation (inputs act one substep later). Regressio
 suite's `raycast vehicle` "driving fast" test (wheel and contact point under their chassis corner
 at 30 m/s), "drops onto its springs" test (contact points stay at ground height) and "rolled
 chassis lands" test (contact point on the wheel's ray to 0.1 mm).
+
+`setWheelGroundOffset` (see `gg-engine-physics-adapter`'s "wheel ground offset") lowers the native
+connection point in `stepVehicleController` (`setWheelChassisConnectionPointCs`), once per change,
+and `attachWheel` resets `appliedGroundOffset` to 0 for the new native wheel. `currentWheelRay`
+keeps the wheel's connection point as given: `getWheelTransform` hangs the wheel from it by the
+native suspension length, which is measured from the lowered point and so already lands on the
+raised ground. `getWheelContact` carries the cast distance from the lowered hard point (where the
+ray started), slides onto the real ground plane as before, then raises the point by the offset.
 
 `currentWheelRay` reads the chassis pose from the native body on every
 `getWheelTransform`/`getWheelContact` call, not cached between steps: a cache cleared only by this

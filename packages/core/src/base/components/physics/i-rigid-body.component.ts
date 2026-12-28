@@ -81,8 +81,8 @@ export interface IRigidBodyComponent<
   applyTorqueImpulse(torqueImpulse: R | D): void;
 
   /**
-   * Creates a rigid body with the same shape, body type, mass, friction and restitution, not added
-   * to any world.
+   * Creates a rigid body with the same shape, body type, mass, friction, restitution and collision
+   * groups, not added to any world.
    */
   clone(): IRigidBodyComponent<D, R, PTypeDoc>;
 

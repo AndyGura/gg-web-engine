@@ -27,7 +27,14 @@ replace:
 	cd ammo.js/bullet && git diff > ../../bullet_patches.txt
 
 build:
-	cd ammo.js && npm i && npm run build:clean && docker-compose build && docker-compose up && npm run build:export
+	# `run`, not `up`: `up` exits 0 even when the compile fails, and the next step would then export
+	# an empty builds/. On a Linux host (CI) the container, running as root, leaves builds/ owned by
+	# root, so the host's `npm run build:export` can't write the typings there (EACCES). The second
+	# run gives the folder back to the calling user; Docker Desktop on macOS needs no such step.
+	cd ammo.js && npm i && npm run build:clean && docker-compose build \
+		&& docker-compose run --rm -T builder \
+		&& docker-compose run --rm -T builder chown -R $$(id -u):$$(id -g) builds \
+		&& npm run build:export
 
 copy:
 	cp -r ./ammo.js/dist/* ../src/ammo.js
@@ -37,7 +44,11 @@ copy:
 	# resolve.fallback:{fs:false} - already set in every example's webpack config - has no effect
 	# on scheme-prefixed requests. Strip the prefix back to the bare specifier every consumer's
 	# tooling already handles.
-	sed -i.bak 's/require("node:fs")/require("fs")/g' ../src/ammo.js/ammo.js ../src/ammo.js/ammo.wasm.js && rm -f ../src/ammo.js/*.bak
+	sed -i.bak 's/require("node:fs")/require("fs")/g' ../src/ammo.js/ammo.js && rm -f ../src/ammo.js/*.bak
+	# webidl2ts (unpinned upstream) writes `declare module Ammo`, which TypeScript 6 rejects for a
+	# namespace, in its own formatting: normalize both, so an unchanged ammo.idl gives unchanged typings
+	sed -i.bak 's/^declare module Ammo {/declare namespace Ammo {/' ../src/ammo.js/ammo.d.ts ../src/ammo.js/ammo-ambient.d.ts && rm -f ../src/ammo.js/*.bak
+	cd ../../.. && npx prettier --config .prettierrc --write packages/ammo/src/ammo.js/ammo.d.ts packages/ammo/src/ammo.js/ammo-ambient.d.ts
 
 cleanup:
 	rm -rf ./ammo.js

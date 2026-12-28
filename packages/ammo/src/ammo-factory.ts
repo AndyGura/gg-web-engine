@@ -5,6 +5,7 @@ import {
   CharacterController3dOptions,
   getCylinderRadii,
   IPhysicsBody3dComponentFactory,
+  meshShapeArrays,
   Pnt3,
   Point3,
   Point4,
@@ -20,6 +21,7 @@ import { AmmoWorldComponent } from './components/ammo-world.component';
 import { AmmoPhysicsTypeDocRepo } from './types';
 import { AmmoRaycastVehicleComponent } from './components/ammo-raycast-vehicle.component';
 import { AmmoCharacterControllerComponent } from './components/ammo-character-controller.component';
+import { discardShape, ownShape, useShape } from './owned-shapes';
 
 /** btCollisionObject::CF_STATIC_OBJECT - not exposed as a numeric constant by the Ammo.js embind
  * bindings (only as the string-keyed `btCollisionObject_CollisionFlags` type), same reason this
@@ -49,6 +51,12 @@ const DISABLE_DEACTIVATION = 4;
  * normal along `+Z`.
  */
 export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTypeDocRepo> {
+  /**
+   * The triangle count from which a `MESH` shape's BVH is built without quantized AABB compression:
+   * a compressed node keeps a triangle's index in 21 bits (Bullet's `MAX_NUM_PARTS_IN_BITS` is 10).
+   */
+  static readonly MAX_QUANTIZED_BVH_TRIANGLES = 1 << 21;
+
   constructor(protected readonly world: AmmoWorldComponent) {}
 
   createRigidBody(
@@ -126,19 +134,26 @@ export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTy
         break;
       case 'COMPOUND':
         let cs: Ammo.btCompoundShape = new Ammo.btCompoundShape();
-        for (const item of descriptor.children) {
-          const subShape = this.createShape(item.shape);
-          if (!subShape) {
-            continue;
+        const childShapes: Ammo.btCollisionShape[] = [];
+        try {
+          for (const item of descriptor.children) {
+            const subShape = this.createShape(item.shape);
+            childShapes.push(subShape);
+            const subShapeTransform = new Ammo.btTransform();
+            const pos = item.position || Pnt3.O;
+            const rot = item.rotation || Qtrn.O;
+            subShapeTransform.setOrigin(new Ammo.btVector3(pos.x, pos.y, pos.z));
+            subShapeTransform.setRotation(new Ammo.btQuaternion(rot.x, rot.y, rot.z, rot.w));
+            cs.addChildShape(subShapeTransform, subShape);
           }
-          const subShapeTransform = new Ammo.btTransform();
-          const pos = item.position || Pnt3.O;
-          const rot = item.rotation || Qtrn.O;
-          subShapeTransform.setOrigin(new Ammo.btVector3(pos.x, pos.y, pos.z));
-          subShapeTransform.setRotation(new Ammo.btQuaternion(rot.x, rot.y, rot.z, rot.w));
-          cs.addChildShape(subShapeTransform, subShape);
+        } catch (e) {
+          // a child that can't be built: no body will ever own the children built before it
+          Ammo.destroy(cs);
+          childShapes.forEach(discardShape);
+          throw e;
         }
         shape = cs;
+        ownShape(cs, { children: childShapes });
         break;
       case 'CONVEX_HULL':
         const s = new Ammo.btConvexHullShape();
@@ -151,27 +166,42 @@ export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTy
         s.recalcLocalAabb();
         shape = s;
         break;
-      case 'MESH':
-        const mesh = new Ammo.btTriangleMesh(true, true);
-        const tmpVectors: [Ammo.btVector3, Ammo.btVector3, Ammo.btVector3] = [
-          new Ammo.btVector3(),
-          new Ammo.btVector3(),
-          new Ammo.btVector3(),
-        ];
-        for (const f of descriptor.faces) {
-          for (let j = 0; j < 3; j++) {
-            const vertex = descriptor.vertices[f[j]];
-            tmpVectors[j].setValue(vertex.x, vertex.y, vertex.z);
-          }
-          mesh.addTriangle(...tmpVectors, true);
+      case 'MESH': {
+        // the descriptor is indexed already: each vertex goes in once, in order, and each face by
+        // its indices. `addTriangle` with welding searched every earlier vertex for each corner
+        // (quadratic in the vertex count); without it, it stored three vertices per triangle
+        const { positions, indices } = meshShapeArrays(descriptor);
+        if (indices.length === 0) {
+          // with no triangles, Bullet's BVH build writes out of bounds and then overflows the stack
+          throw new Error('A MESH shape needs at least one face for Ammo.js');
         }
-        tmpVectors.forEach(v => {
-          Ammo.destroy(v);
-        });
-        shape = new Ammo.btBvhTriangleMeshShape(mesh, false, true);
+        const mesh = new Ammo.btTriangleMesh(true, true);
+        const vertex = new Ammo.btVector3();
+        for (let i = 0; i < positions.length; i += 3) {
+          vertex.setValue(positions[i], positions[i + 1], positions[i + 2]);
+          mesh.findOrAddVertex(vertex, false);
+        }
+        Ammo.destroy(vertex);
+        for (let i = 0; i < indices.length; i += 3) {
+          mesh.addTriangleIndices(indices[i], indices[i + 1], indices[i + 2]);
+        }
+        // quantized AABB compression: a quarter of the BVH's memory, for a static mesh at no cost in
+        // collisions (the quantized boxes only grow, the triangles are tested exactly). Its nodes
+        // keep a triangle's index in 21 bits, the rest naming the mesh part: from 2^21 triangles
+        // on, Bullet would read parts that don't exist, so a mesh that big gets the full-size BVH
+        shape = new Ammo.btBvhTriangleMeshShape(
+          mesh,
+          indices.length / 3 < AmmoFactory.MAX_QUANTIZED_BVH_TRIANGLES,
+          true,
+        );
+        ownShape(shape, { mesh });
         break;
+      }
       default:
         throw new Error(`Shape "${(descriptor as any).shape}" not implemented for Ammo.js`);
+    }
+    if (descriptor.shape !== 'COMPOUND' && descriptor.shape !== 'MESH') {
+      ownShape(shape);
     }
     if (descriptor.collisionMargin) {
       shape.setMargin(descriptor.collisionMargin);
@@ -182,7 +212,10 @@ export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTy
   /**
    * Builds a `btRigidBody` around an already-built Bullet shape and wraps it. `createRigidBody`
    * calls it with a shape built from the descriptor; call it directly to share one native shape
-   * between bodies. The shape is never freed by the body.
+   * between bodies. A shape this factory built from a descriptor (for `createRigidBody`,
+   * `createTrigger`) is freed once the last native body built on it is destroyed - a clone shares
+   * its original's, and so does a body given it here. A shape built by the caller stays the
+   * caller's: no body frees it.
    *
    * `bodyType` defaults to `'dynamic'` when `options.mass` is non-zero, `'static'` otherwise; for any
    * other type than `'dynamic'` the mass is 0 (written back into `options.mass`). Kinematic bodies,
@@ -247,6 +280,7 @@ export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTy
       environmentBodyCI.set_m_restitution(options.restitution);
     }
     const nativeBody = new Ammo.btRigidBody(environmentBodyCI);
+    useShape(nativeShape);
     // `m_rollingFriction` above only damps spin about an axis *tangent* to the contact normal (the
     // axis that couples to translation via the rolling condition, v = ω × r) - that's the only axis
     // a straight-line push through this character's `pushDynamicBody` can ever put spin on, which is
@@ -323,7 +357,9 @@ export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTy
   /**
    * Builds a `btPairCachingGhostObject` with no contact response around an already-built Bullet
    * shape and wraps it in an `AmmoTriggerComponent`. `createTrigger` calls it with a shape built from
-   * the descriptor (and warns about concave shapes); call it directly to reuse a native shape.
+   * the descriptor (and warns about concave shapes); call it directly to reuse a native shape. The
+   * shape is freed as `createRigidBodyFromShape` describes: with its last native body if this
+   * factory built it from a descriptor, never if the caller built it.
    * @param shapeDescr - the descriptor `nativeShape` was built from, kept as the trigger's `shape`.
    * @param transform - the starting pose; the origin and identity rotation when left out.
    */
@@ -334,6 +370,7 @@ export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTy
   ): AmmoTriggerComponent {
     const ghostObject = new Ammo.btPairCachingGhostObject();
     ghostObject.setCollisionShape(nativeShape);
+    useShape(nativeShape);
     ghostObject.setCollisionFlags(ghostObject.getCollisionFlags() | 4); // 4 is a CF_NO_CONTACT_RESPONSE collision flag
     ghostObject
       .getWorldTransform()

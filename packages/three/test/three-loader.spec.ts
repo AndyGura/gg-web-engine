@@ -1,13 +1,19 @@
 import {
   BoxGeometry,
+  ClampToEdgeWrapping,
   CubeTexture,
   CubeTextureLoader,
+  DoubleSide,
+  FrontSide,
   LinearFilter,
   Mesh,
+  MeshBasicMaterial,
   MeshStandardMaterial,
+  MirroredRepeatWrapping,
   NearestFilter,
   Object3D,
   Scene,
+  SRGBColorSpace,
   Texture,
   TextureLoader,
 } from 'three';
@@ -370,5 +376,131 @@ describe('ThreeLoader', () => {
       expect(renderer.nativeRenderer.initTexture).toHaveBeenCalledWith(map);
       expect(renderer.nativeRenderer.compileAsync).toHaveBeenCalledWith(root, 'camera', expect.any(Scene));
     });
+  });
+});
+
+describe('a GLB with unlit materials', () => {
+  // two quads: "cut" (unlit, textured, MASK at 0.5, double-sided, nearest/clamp/mirror sampler) and
+  // "glass" (unlit, flat linear color with alpha 0.5, BLEND) - what the Blender exporter writes with
+  // its material settings
+  const buildGlb = (): ArrayBuffer => {
+    const positions = new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]);
+    const uvs = new Float32Array([0, 1, 1, 1, 1, 0, 0, 0]);
+    const indices = new Uint16Array([0, 1, 2, 0, 2, 3]);
+    const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+    const parts = [positions, uvs, indices, png].map(a => new Uint8Array(a.buffer));
+    const views: { buffer: number; byteOffset: number; byteLength: number }[] = [];
+    let length = 0;
+    for (const part of parts) {
+      views.push({ buffer: 0, byteOffset: length, byteLength: part.byteLength });
+      length += Math.ceil(part.byteLength / 4) * 4;
+    }
+    const bin = new Uint8Array(length);
+    parts.forEach((part, i) => bin.set(part, views[i].byteOffset));
+    const primitive = (material: number) => ({ attributes: { POSITION: 0, TEXCOORD_0: 1 }, indices: 2, material });
+    const json = {
+      asset: { version: '2.0' },
+      extensionsUsed: ['KHR_materials_unlit'],
+      scene: 0,
+      scenes: [{ nodes: [0, 1] }],
+      nodes: [
+        { name: 'cut', mesh: 0 },
+        { name: 'glass', mesh: 1 },
+      ],
+      materials: [
+        {
+          name: 'cut',
+          doubleSided: true,
+          alphaMode: 'MASK',
+          alphaCutoff: 0.5,
+          extensions: { KHR_materials_unlit: {} },
+          pbrMetallicRoughness: {
+            baseColorTexture: { index: 0 },
+            baseColorFactor: [1, 1, 1, 1],
+            metallicFactor: 0,
+            roughnessFactor: 0.9,
+          },
+        },
+        {
+          name: 'glass',
+          alphaMode: 'BLEND',
+          extensions: { KHR_materials_unlit: {} },
+          pbrMetallicRoughness: { baseColorFactor: [0.5776, 0.25, 0, 0.5], metallicFactor: 0, roughnessFactor: 0.9 },
+        },
+      ],
+      meshes: [{ primitives: [primitive(0)] }, { primitives: [primitive(1)] }],
+      textures: [{ source: 0, sampler: 0 }],
+      images: [{ bufferView: 3, mimeType: 'image/png' }],
+      samplers: [{ magFilter: 9728, minFilter: 9728, wrapS: 33071, wrapT: 33648 }],
+      accessors: [
+        { bufferView: 0, componentType: 5126, count: 4, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 0] },
+        { bufferView: 1, componentType: 5126, count: 4, type: 'VEC2' },
+        { bufferView: 2, componentType: 5123, count: 6, type: 'SCALAR' },
+      ],
+      bufferViews: views,
+      buffers: [{ byteLength: length }],
+    };
+    // a copy in this realm: jsdom has no TextEncoder, and a Node Buffer is of another realm
+    let jsonBytes = new Uint8Array(Buffer.from(JSON.stringify(json)));
+    const padded = new Uint8Array(Math.ceil(jsonBytes.byteLength / 4) * 4).fill(0x20);
+    padded.set(jsonBytes);
+    jsonBytes = padded;
+    const glb = new ArrayBuffer(12 + 8 + jsonBytes.byteLength + 8 + bin.byteLength);
+    const view = new DataView(glb);
+    view.setUint32(0, 0x46546c67, true);
+    view.setUint32(4, 2, true);
+    view.setUint32(8, glb.byteLength, true);
+    view.setUint32(12, jsonBytes.byteLength, true);
+    view.setUint32(16, 0x4e4f534a, true);
+    new Uint8Array(glb, 20).set(jsonBytes);
+    view.setUint32(20 + jsonBytes.byteLength, bin.byteLength, true);
+    view.setUint32(24 + jsonBytes.byteLength, 0x004e4942, true);
+    new Uint8Array(glb, 28 + jsonBytes.byteLength).set(bin);
+    return glb;
+  };
+
+  beforeEach(() => {
+    // jsdom decodes no image: GLTFLoader's texture loader hands back an empty one, as a browser would a 1x1 image
+    URL.createObjectURL = jest.fn(() => 'blob:mock/glb-image');
+    URL.revokeObjectURL = jest.fn();
+    jest.spyOn(TextureLoader.prototype, 'load').mockImplementation((_url, onLoad) => {
+      const texture = new Texture({ width: 1, height: 1 } as any);
+      onLoad?.(texture);
+      return texture;
+    });
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('loads through loadFromGgGlb as MeshBasicMaterials with the file’s map, color, alpha, side and filters', async () => {
+    const model = await new ThreeLoader().loadFromGgGlb(buildGlb(), { entities: [] } as any);
+    const cut = model!.nativeMesh.getObjectByName('cut') as Mesh;
+    const glass = model!.nativeMesh.getObjectByName('glass') as Mesh;
+
+    const cutMaterial = cut.material as MeshBasicMaterial;
+    expect(cutMaterial).toBeInstanceOf(MeshBasicMaterial);
+    expect(cutMaterial.color.toArray()).toEqual([1, 1, 1]);
+    expect(cutMaterial.alphaTest).toBe(0.5);
+    expect(cutMaterial.transparent).toBe(false);
+    expect(cutMaterial.side).toBe(DoubleSide);
+    const map = cutMaterial.map!;
+    expect(map).toBeTruthy();
+    expect(map.colorSpace).toBe(SRGBColorSpace);
+    expect([map.magFilter, map.minFilter]).toEqual([NearestFilter, NearestFilter]);
+    expect(map.generateMipmaps).toBe(false);
+    expect([map.wrapS, map.wrapT]).toEqual([ClampToEdgeWrapping, MirroredRepeatWrapping]);
+
+    const glassMaterial = glass.material as MeshBasicMaterial;
+    expect(glassMaterial).toBeInstanceOf(MeshBasicMaterial);
+    expect(glassMaterial.map).toBeNull();
+    // baseColorFactor is linear, as three.js stores colors
+    expect(glassMaterial.color.r).toBeCloseTo(0.5776);
+    expect(glassMaterial.color.g).toBeCloseTo(0.25);
+    expect(glassMaterial.opacity).toBeCloseTo(0.5);
+    expect(glassMaterial.transparent).toBe(true);
+    expect(glassMaterial.depthWrite).toBe(false);
+    expect(glassMaterial.side).toBe(FrontSide);
   });
 });

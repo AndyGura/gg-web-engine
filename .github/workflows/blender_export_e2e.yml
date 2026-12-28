@@ -29,6 +29,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
 
+      # the exporter's .glb material patch, as a plain function (no Blender needed)
+      - name: Unit-test the exporter
+        run: python3 -m unittest discover -s blender-addon/tests -v
+
       - name: Set up Node.js
         uses: actions/setup-node@v6
         with:

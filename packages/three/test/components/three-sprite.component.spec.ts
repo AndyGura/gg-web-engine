@@ -13,6 +13,20 @@ import { ThreeSceneComponent } from '../../src/components/three-scene.component'
 import { ThreeSpriteComponent } from '../../src/components/three-sprite.component';
 import { ThreeSpriteBatchComponent } from '../../src/components/three-sprite-batch.component';
 import { ThreeGgWorld } from '../../src/types';
+import { THREE_PARTICLE_VERTEX_SHADER } from '../../src/components/three-sprite-shader';
+
+// the image point the built-in vertex shader samples at a quad corner (`uv` 0..1, `y` up), read
+// from its own `imageUv` line: a clamp or an `abs` there breaks these specs
+const sampledImagePoint = (() => {
+  const match = /vec2 imageUv = vec2\((.*), (.*)\);/.exec(THREE_PARTICLE_VERTEX_SHADER);
+  if (!match) {
+    throw new Error('imageUv line not found in the sprite shader');
+  }
+  const glsl = (expression: string) => expression.replace(/(\d)\.0\b/g, '$1');
+  const x = new Function('particleUv', 'uv', `return ${glsl(match[1])};`);
+  const y = new Function('particleUv', 'uv', `return ${glsl(match[2])};`);
+  return (region: Vector4, corner: { x: number; y: number }) => ({ x: x(region, corner), y: y(region, corner) });
+})();
 
 // a renderer as far as the sprites use one: a canvas of `width` x `height` CSS pixels at `ratio`
 // drawing-buffer pixels each, drawing into `viewport` (drawing-buffer pixels; default the whole canvas)
@@ -154,6 +168,24 @@ describe('ThreeSpriteComponent', () => {
     expect(sprite.nativeMaterial.defines).toHaveProperty('GG_USE_MAP');
     sprite.texture = null;
     expect(sprite.nativeMaterial.defines).not.toHaveProperty('GG_USE_MAP');
+  });
+
+  it('mirrors the image within its quad for a region with a negative width or height', () => {
+    // pixelSnap reads the size and the anchor, never the region: a negative size passes through
+    const sprite = factory.createSprite({ sizeMode: 'screen', pixelSnap: true, size: 16 });
+    sprite.region = { x: 1, y: 0, width: -1, height: 1 };
+    draw(sprite, lookingAlongY());
+    const uv = sprite.nativeMaterial.uniforms.particleUv.value as Vector4;
+    expect(uv.toArray()).toEqual([1, 0, -1, 1]);
+    // the quad's left edge shows the image's right edge, and the other way round; up stays up
+    expect(sampledImagePoint(uv, { x: 0, y: 1 })).toEqual({ x: 1, y: 0 });
+    expect(sampledImagePoint(uv, { x: 1, y: 0 })).toEqual({ x: 0, y: 1 });
+    // upside down, within an atlas frame: the frame's bottom edge at the quad's top
+    sprite.region = { x: 0.5, y: 0.75, width: 0.25, height: -0.25 };
+    draw(sprite, lookingAlongY());
+    expect(sampledImagePoint(uv, { x: 0, y: 1 })).toEqual({ x: 0.5, y: 0.75 });
+    expect(sampledImagePoint(uv, { x: 1, y: 0 })).toEqual({ x: 0.75, y: 0.5 });
+    expect(sprite.region).toEqual({ x: 0.5, y: 0.75, width: 0.25, height: -0.25 });
   });
 
   it('writes what was set since into the uniforms when drawn', () => {
@@ -320,6 +352,21 @@ describe('ThreeSpriteBatchComponent', () => {
     expect(g.getAttribute('particleUv').getX(1)).toBe(0.5);
     expect(g.getAttribute('particleAnchor').getX(0)).toBe(0.5);
     expect(batch.nativeMaterial.uniforms.uViewport.value.toArray()).toEqual([100, 50]);
+  });
+
+  it('mirrors a sprite whose region has a negative width or height', () => {
+    const batch = factory.createSpriteBatch({ capacity: 2, sort: false });
+    batch.setSprites([
+      { position: { x: 0, y: 0, z: 0 }, region: { x: 0.5, y: 0, width: 0.5, height: 0.5 } },
+      { position: { x: 1, y: 0, z: 0 }, region: { x: 1, y: 0, width: -0.5, height: 0.5 } },
+    ]);
+    batch.prepareForCamera(camera, fakeRenderer());
+    const attr = batch.nativeGeometry.getAttribute('particleUv');
+    const uv = (i: number) => new Vector4(attr.getX(i), attr.getY(i), attr.getZ(i), attr.getW(i));
+    expect(uv(1).toArray()).toEqual([1, 0, -0.5, 0.5]);
+    // the second sprite shows the first one's half of the image, left and right swapped
+    expect(sampledImagePoint(uv(1), { x: 0, y: 1 })).toEqual(sampledImagePoint(uv(0), { x: 1, y: 1 }));
+    expect(sampledImagePoint(uv(1), { x: 1, y: 1 })).toEqual(sampledImagePoint(uv(0), { x: 0, y: 1 }));
   });
 
   it('keeps at most its capacity', () => {

@@ -32,7 +32,7 @@ export class GgGlobalClock extends IClock {
       const prev = oldRelativeTime;
       const cur = this.elapsedTime;
       oldRelativeTime = cur;
-      this._tick$.next([prev, cur - prev]);
+      this._tick$.next([cur, cur - prev]);
     };
     requestAnimationFrame(tick);
   }

@@ -1,4 +1,4 @@
-import { combineLatest, filter, Observable, Subject, takeUntil } from 'rxjs';
+import { Observable, Subject, takeUntil } from 'rxjs';
 import {
   DirectionInput,
   DirectionKeymap,
@@ -188,28 +188,25 @@ export class CarHandlingController extends IEntity implements IRebindableControl
     super.onSpawned(world);
     this.bindings.followKeymap(this.directionsInput, o => o.keymap);
     let input: CarHandlingOutput = { upDown: 0, leftRight: 0 };
-    combineLatest([this.directionsInput.direction$, this.tick$])
-      .pipe(
-        filter(() => this.active),
-        takeUntil(this._onRemoved$),
-      )
-      .subscribe(([d, [_, dt]]) => {
-        // `leftRight` is positive to the left, the opposite of `direction$`'s `x`
-        const direction: CarHandlingOutput = { upDown: d.y, leftRight: d.x === 0 ? 0 : -d.x };
-        if (direction.leftRight != input.leftRight) {
-          let diff = Math.abs(direction.leftRight - input.leftRight);
-          let maxSteerInputDelta = (this.options.maxSteerDeltaPerSecond * dt) / 1000;
-          if (diff > maxSteerInputDelta) {
-            if (direction.leftRight < input.leftRight) {
-              direction.leftRight = input.leftRight - maxSteerInputDelta;
-            } else {
-              direction.leftRight = input.leftRight + maxSteerInputDelta;
-            }
+    // one rate-limited step per tick, reading the direction as it is then: an analog source (a
+    // gamepad stick, a touch stick, tilt) changes `direction$` almost every frame, and a step per
+    // change would steer up to twice as fast as `maxSteerDeltaPerSecond`
+    this.tick$.pipe(takeUntil(this._onRemoved$)).subscribe(([_, dt]) => {
+      const d = this.directionsInput.direction;
+      // `leftRight` is positive to the left, the opposite of `direction$`'s `x`
+      const direction: CarHandlingOutput = { upDown: d.y, leftRight: d.x === 0 ? 0 : -d.x };
+      if (direction.leftRight != input.leftRight) {
+        let diff = Math.abs(direction.leftRight - input.leftRight);
+        let maxSteerInputDelta = (this.options.maxSteerDeltaPerSecond * dt) / 1000;
+        if (diff > maxSteerInputDelta) {
+          if (direction.leftRight < input.leftRight) {
+            direction.leftRight = input.leftRight - maxSteerInputDelta;
+          } else {
+            direction.leftRight = input.leftRight + maxSteerInputDelta;
           }
         }
-        input = direction;
-      });
-    this.tick$.pipe(takeUntil(this._onRemoved$)).subscribe(() => {
+      }
+      input = direction;
       this._output$.next(input);
     });
     runWhileInputEnabled(

@@ -40,9 +40,12 @@ Re-run `export-fixture` any time `fixture/build_scene.py` or the add-on's `expor
 
 - **The exporter** (`blender-addon/gg_web_engine_exporter/exporter.py`, invoked here the same way
   `blender-addon/scripts/export_cli.py` invokes it for real CI/pipeline use) - does it produce a
-  `.glb`/`.meta` pair with the shapes/content `build_scene.py` put into the scene, and do
+  `.glb`/`.meta` pair with the shapes/content `build_scene.py` put into the scene, do
   `export_glb_meta`'s vertex-attribute/light options reach Blender's glTF exporter (a second,
-  stripped-down export the spec only parses, not loads).
+  stripped-down export the spec only parses, not loads), and do its material settings (`gg_*`
+  material custom properties and `material_*` options) come out in the `.glb` on the Blender
+  version CI runs (a third export, with two meshes with materials added, also only parsed: its
+  texture would need image decoding on the Node side).
 - **The loader** (`Gg3dLoader.loadGgGlb`, `packages/core/src/3d/loader.ts`) - does it correctly
   fetch, combine, and hand off that pair to the visual and physics adapters.
 - **The three.js adapter** (`@gg-web-engine/three`'s `ThreeLoader`) - does the mesh/light end up as

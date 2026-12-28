@@ -150,7 +150,10 @@ audio, pausing polling/network calls, etc. Separately, `maxTickDelta?: number` i
 args (default 250ms, forwarded to `world.worldClock.maxTickDelta`) bounds how large a single tick's
 delta can ever be, so returning to a long-backgrounded tab (if you didn't opt into
 `pauseWhenHidden`) can't hand physics/animation one huge catch-up frame - pass `0` only if your app
-genuinely needs unbounded ticks.
+genuinely needs unbounded ticks. World time moves in ticks: `world.worldTime` (and any
+`PausableClock`'s `elapsedTime`) is the time of the last tick, the sum of every tick delta since
+`start()`, so it equals the `elapsed` a `tick$` handler receives and stands still between ticks; the
+first tick after `start()`/`resumeWorld()` counts only from that call.
 
 ## Opt-in fixed physics timestep
 
@@ -423,7 +426,11 @@ wrap it in an `Entity3d`/`Entity2d` instead and add it via `world.addEntity`.
 ## Where to find capabilities
 
 - **Available 3D shapes**: `Shape3DDescriptor` in `packages/core/src/3d/models/shapes.ts` —
-  `PLANE`, `BOX`, `CONE`, `CYLINDER`, `CAPSULE`, `SPHERE`, `COMPOUND`, `CONVEX_HULL`, `MESH`.
+  `PLANE`, `BOX`, `CONE`, `CYLINDER`, `CAPSULE`, `SPHERE`, `COMPOUND`, `CONVEX_HULL`, `MESH`. A
+  large `MESH` (level geometry) takes `vertices` as a `Float32Array` (`x, y, z` per vertex) and
+  `faces` as a `Uint32Array` (three indices per triangle), the form a loaded geometry's buffers
+  already have; leave the arrays unchanged once a body is built from them. A body frees its shapes
+  when the last body sharing them (its clones) is disposed.
 - **Available 2D shapes**: `Shape2DDescriptor` in `packages/core/src/2d/models/shapes.ts` —
   `BOX`, `CIRCLE`, `CAPSULE`, `CONVEX_HULL`, `POLYGON`, `COMPOUND`.
 - **Body options** (`Partial<Body3DOptions>`/`Body2DOptions`): `mass`, `bodyType` (`'dynamic'` |
@@ -552,7 +559,12 @@ following; a path fixed in space is written in global coordinates and mapped wit
 - **GLB scene loading (3D)**: GLB + `.gg` meta sidecar, driven by `packages/core/src/3d/loader.ts`
   and the adapter's own `<lib>-loader.ts` (e.g. `ThreeLoader`). Levels are authored in Blender and
   exported with the `GG Web Engine Exporter` add-on in `blender-addon/` (see `blender-addon/README.md`
-  for install/usage). `world.loader.loadGgGlb(path, options)` returns ready-to-add `Entity3d`s (plus
+  for install/usage). Material custom properties (`gg_unlit`, `gg_color` in sRGB `"rrggbb"`,
+  `gg_alpha_mode` `"opaque"`/`"cutout"`/`"blend"`, `gg_alpha_cutoff`, `gg_texture_filter`
+  `"nearest"`/`"linear"`/`"linear_mipmap"`, `gg_wrap_s`/`gg_wrap_t`, `gg_double_sided`), or the
+  export panel's options for every material, write unlit/alpha/sampler settings into the `.glb`:
+  three.js loads an unlit one as a `MeshBasicMaterial`, so the app converts no material after
+  loading. `world.loader.loadGgGlb(path, options)` returns ready-to-add `Entity3d`s (plus
   recursively loaded props) whose names are scoped under `options.nameScope` as
   `` `${nameScope}__${blenderObjectName}` `` - by default a fresh process-unique scope per call
   (`glb_0__Suzanne`, `glb_1__Suzanne`, ...), so spawning the same file repeatedly never trips
@@ -663,7 +675,9 @@ following; a path fixed in space is written in global coordinates and mapped wit
   keeping a pixel font crisp).
   `anchor` is the point at the position (`{ x: 0.5, y: 1 }` stands it on its bottom edge; `y: 1 +
   gap / height` lifts it `gap` above, in the size's unit). Tint `color`, `opacity`,
-  `angle`, `region` (an atlas frame) and `depthBias` change live; `blending`, `alphaTest`,
+  `angle`, `region` (an atlas frame; a negative `width`/`height` mirrors it, so
+  `{ x: 1, y: 0, width: -1, height: 1 }` is the whole image flipped left to right) and `depthBias`
+  change live; `blending`, `alphaTest`,
   `depthTest`/`depthWrite`, `fog`, `renderOrder`, `billboard` (`'vertical'` for trees and signs)
   and `textureAlpha` are set at creation. A cut-out marker is `{ alphaTest: 0.5, depthWrite: true
   }`; a label over everything is `{ depthTest: false, renderOrder: 1000 }` (plus a render layer
@@ -822,7 +836,10 @@ following; a path fixed in space is written in global coordinates and mapped wit
   `downshiftMargin`, `gearEfficiencies`), rev limiter, engine braking, air drag and rolling
   resistance settings, and `GgCarEntity` exposes `computeDrive`/`applyDrive`/`selectAutoGear`/
   `applyResistance` as `protected` hooks for a subclass; `raycastVehicle.setFrictionSlip(axle, v)`
-  retunes tyre grip at runtime (a sliding handbrake, a surface change). A car's `engine.torques`
+  retunes tyre grip at runtime (a sliding handbrake, a surface change), and
+  `raycastVehicle.setWheelGroundOffset(wheelIndex, meters)` moves the ground under one wheel along
+  its suspension axis for road bumps and noise (set it every tick before the physics step; the
+  suspension, contact and drawn wheel follow; `0` is exactly no offset). A car's `engine.torques`
   push the whole car, not each driven wheel. A `RaycastVehicle3dEntity` subclass supplies its own
   wheel entities by overriding `protected createWheelEntity(options, index)` (return
   `{ entity, localRotation }`, or `null` for no wheel entity) - the vehicle names them, adds them as

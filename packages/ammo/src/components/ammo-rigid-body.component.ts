@@ -22,7 +22,10 @@ import { AmmoGgWorld, AmmoPhysicsTypeDocRepo } from '../types';
  * velocity-driven kinematic body, so a `'kinematic_vel'` body is moved by `AmmoWorldComponent`
  * once per `simulate()` call from its velocities. Collision events are derived from Bullet's
  * contact manifolds after each step (see `AmmoWorldComponent.enableCollisionEvents`).
- * `dispose()` frees the native body but not its collision shape, which bodies may share.
+ * `dispose()` frees the native body. It also frees the collision shape if `AmmoFactory` built it
+ * from a descriptor and no clone still uses it. Don't keep such a shape (from
+ * `nativeBody.getCollisionShape()`) after its last body is disposed. To reuse a shape or free it
+ * yourself, build it yourself and pass it to `createRigidBodyFromShape`: that shape stays yours.
  */
 export class AmmoRigidBodyComponent
   extends AmmoBodyComponent<Ammo.btRigidBody>
@@ -266,9 +269,9 @@ export class AmmoRigidBodyComponent
   }
 
   /**
-   * Creates a body with the same shape, body type, mass, friction, restitution, `ccd` and
-   * `canSleep`, at this body's current pose, not added to any world. The copy shares this body's
-   * native collision shape. Collision groups are not copied.
+   * Creates a body with the same shape, body type, mass, friction, restitution, `ccd`, `canSleep`
+   * and collision groups, at this body's current pose, not added to any world. The copy shares this
+   * body's native collision shape.
    */
   clone(): AmmoRigidBodyComponent {
     return this.world.factory.createRigidBodyFromShape(
@@ -281,6 +284,8 @@ export class AmmoRigidBodyComponent
         restitution: this._nativeBody.getRestitution(),
         ccd: this.ccd,
         canSleep: this.canSleep,
+        ownCollisionGroups: this.ownCollisionGroups,
+        interactWithCollisionGroups: this.interactWithCollisionGroups,
       },
       {
         position: this.position,

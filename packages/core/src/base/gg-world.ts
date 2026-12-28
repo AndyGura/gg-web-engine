@@ -804,8 +804,10 @@ export abstract class GgWorld<
   }
 
   /**
-   * World time in milliseconds since `start()`: scaled by the clock's `timeScale`, frozen while
-   * paused, and short of wall-clock time by every tick delta clamped to `maxTickDelta`.
+   * World time in milliseconds since `start()`: the time of the world clock's last tick (the sum of
+   * every tick delta), so it doesn't move between ticks and every entity reads the same value in a
+   * tick. Scaled by the clock's `timeScale`, frozen while paused, and short of wall-clock time by
+   * every tick delta clamped to `maxTickDelta`.
    */
   public get worldTime(): number {
     return this.worldClock.elapsedTime;

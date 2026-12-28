@@ -13,4 +13,6 @@ pushd "$1"
 git checkout -- $(git ls-files package.json tsconfig.json package-lock.json webpack.dev.config.js angular.json)
 rm -rf node_modules
 npm install
+# Angular's dev server keeps pre-bundled dependencies in .angular/cache, made from the local builds
+rm -rf .angular/cache
 popd

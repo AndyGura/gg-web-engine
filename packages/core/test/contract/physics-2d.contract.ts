@@ -273,6 +273,20 @@ export function describePhysics2dContract(
         expect(body.position.x).toBeCloseTo(1);
       });
 
+      it('clones with the same friction, restitution and collision groups', () => {
+        const g = world.registerCollisionGroup();
+        const body = world.factory.createRigidBody({
+          shape: { shape: 'CIRCLE', radius: 0.1 },
+          body: { bodyType: 'dynamic', mass: 2, friction: 0.3, restitution: 0.6, ownCollisionGroups: [g] },
+        });
+        // groups changed after the body was built count too
+        body.interactWithCollisionGroups = [world.mainCollisionGroup, g];
+        const copy = body.clone();
+        expect(copy.bodyOptions).toEqual(body.bodyOptions);
+        expect(copy.ownCollisionGroups).toEqual([g]);
+        expect([...copy.interactWithCollisionGroups].sort()).toEqual([world.mainCollisionGroup, g].sort());
+      });
+
       it('fires onCollisionStart on both bodies when they touch', () => {
         world.gravity = { x: 0, y: 0 };
         const a = circle({ x: -1, y: 0 });
@@ -386,6 +400,17 @@ export function describePhysics2dContract(
         }
         expect(entered).toContain(inG);
         expect(entered).not.toContain(inMain);
+      });
+
+      it('clones with the same collision groups', () => {
+        const g = world.registerCollisionGroup();
+        const trigger = world.factory.createTrigger({ shape: 'BOX', dimensions: { x: 1, y: 1 } });
+        trigger.ownCollisionGroups = [g];
+        trigger.interactWithCollisionGroups = [world.mainCollisionGroup, g];
+        const copy = trigger.clone();
+        expect(copy).not.toBe(trigger);
+        expect(copy.ownCollisionGroups).toEqual([g]);
+        expect([...copy.interactWithCollisionGroups].sort()).toEqual([world.mainCollisionGroup, g].sort());
       });
     });
 

@@ -15,10 +15,21 @@ satisfy.
 ## The `removeFromWorld(dispose)` contract, Ammo specifics
 
 Ammo is Bullet compiled by Emscripten with manually-tracked native handles (`Ammo.destroy(...)` per
-allocation). The bundled `src/ammo.js/ammo.js` is the JavaScript output (`-s WASM=0`, wasm2js), not
-WebAssembly; its objects still live in Emscripten's own heap, which is what "WASM memory" means
-below. The `ammo.wasm.*` pair next to it is built but never imported. The leak
-`gg-engine-physics-adapter`'s general contract section warns about was real here:
+allocation). The bundled `src/ammo.js/ammo.js` is WebAssembly with the binary inlined into the
+glue code (`-s WASM=1 -s SINGLE_FILE=1`, see `build_gg_ammo/`): one file a consumer imports like any
+module, no `.wasm` to serve, and jest runs it as it is. Its objects live in the WebAssembly memory
+("WASM memory" below), which starts at 64 MB and grows on demand (`ALLOW_MEMORY_GROWTH=1`).
+
+Don't build it as Emscripten's wasm2js JavaScript (`-s WASM=0`). Its physics steps are about 3x
+slower (in Node, 3.1 ms against 0.9 ms for 1000 boxes falling onto a ground box; 2-4x in Chromium and
+WebKit on example scenes), and the file is larger (660 KB gzipped against 516 KB). Emscripten 6's
+`SINGLE_FILE` encodes the inlined binary more compactly than base64 by default.
+
+`make copy` normalizes the regenerated typings: it rewrites `declare module Ammo`, which TypeScript 6
+rejects for a namespace, and applies the repo's formatting over webidl2ts's own. An unchanged
+`ammo.idl` therefore leaves `ammo.d.ts`/`ammo-ambient.d.ts` unchanged.
+
+The leak `gg-engine-physics-adapter`'s general contract section warns about was real here:
 `AmmoCharacterControllerComponent.removeFromWorld` only called `removeCollisionObject` and never
 freed the ghost object or its capsule shape. Fixed by having `AmmoBodyComponent.removeFromWorld` call
 `this.dispose()` when `dispose` is `true` (every Ammo body/trigger/character-controller subclass
@@ -32,6 +43,20 @@ since Bullet shapes aren't owned by the collision object referencing them).
 `removeFromWorld`/`dispose()` frees it - never dispose `chassisBody` as well, or the shared handle
 gets double-freed.
 
+
+**`clone()` replays what the native objects can't be copied from.** Bullet has no copy of a
+`btRaycastVehicle` or its wheels, so `AmmoRaycastVehicleComponent.addWheel` keeps a copy of each
+wheel's `WheelOptions` (its `position` copied too: the app's object may change afterwards) and
+`SuspensionOptions` in its `wheels` record (`setWheelFrictionSlip` updates the stored
+`frictionSlip`), and `clone()` adds the same wheels to a vehicle on `chassisBody.clone()`. Everything
+the vehicle keeps per wheel (options, brake force, steering as set and as the last step used it,
+ground offset as set and as applied) is one `AmmoWheelState` record in `wheels`, as Rapier keeps
+its `WheelEntry`s, so a new per-wheel value can't fall out of step with the others. That
+chassis copy brings the vehicle's collision groups, because the vehicle's group setters mirror them
+onto `chassisBody` and `AmmoRigidBodyComponent.clone()` passes its groups to
+`createRigidBodyFromShape`; `AmmoTriggerComponent.clone()` sets them on its copy, and
+`AmmoCharacterControllerComponent.clone()` passes `pushMass` with the other options (left out, the
+constructor merged the default 80 back in). The contract suite's clone tests cover all four.
 
 **The vehicle is the one component of that native body in the world.** Its `addToWorld`/
 `removeFromWorld` go through `AmmoRigidBodyComponent`'s own (add/remove the native rigid body with
@@ -135,15 +160,30 @@ deactivation Bullet's own bookkeeping will honor on some later internal step - `
 one source of truth for whether a body reads as asleep, whether from the debug view or from
 `IRigidBodyComponent.isSleeping` directly.
 
-**A leak that was consciously left alone**: `AmmoRigidBodyComponent`/`AmmoTriggerComponent` never
-capture or free their collision shape (`this._nativeBody.getCollisionShape()`) anywhere, including in
-`dispose()` - only the character controller's capsule (which owns a private, never-shared shape) was
-fixed here, since that was the concretely reported leak. Ammo/Bullet shapes are shareable across
-multiple bodies by design, and this package's factory (`ammo-factory.ts`) doesn't currently track
-whether a given native shape is exclusively owned by the one body that created it or reused elsewhere
-- freeing it unconditionally in `dispose()` risks a use-after-free for a shared shape. Fixing this
-properly needs that ownership question answered first; treat it as a known, separate, unresolved gap
-rather than assuming `dispose()` on an ordinary Ammo rigid body/trigger is fully leak-free.
+**Shapes are freed by reference count, through `src/owned-shapes.ts`.** Bodies share Bullet shapes
+(a rigid body's or trigger's `clone()` reuses `getCollisionShape()`), and
+`createRigidBodyFromShape`/`createTriggerFromShape` accept a shape the app built, so no body frees
+its shape outright. The bookkeeping has three steps:
+
+- `AmmoFactory.createShape` registers every shape it builds from a descriptor (`ownShape`), together
+  with a `MESH`'s `btTriangleMesh` or a `COMPOUND`'s children, since `btBvhTriangleMeshShape` and
+  `btCompoundShape` free neither.
+- `createRigidBodyFromShape`/`createTriggerFromShape` take a use of the shape for each native body
+  (`useShape`).
+- `AmmoBodyComponent.dispose()` returns that use after destroying the native body (`releaseShape`).
+  At 0 uses the shape is freed, then its mesh or children.
+
+An unregistered shape belongs to the app and is never freed. The app must not keep a registered one
+past its last body, as the rigid body's class doc says. If a `COMPOUND` child fails to build, the
+factory frees the children built so far and the `btCompoundShape` (`discardShape`) before
+rethrowing, since no body will ever use them.
+
+The count is per native body, not per component: a raycast vehicle shares its chassis body's native
+body and only the vehicle disposes it, so a count per component would never reach 0. The registry is
+keyed by native pointer, and an entry is deleted when its shape is freed, since the heap reuses
+pointers. The character controller builds and frees its own capsule outside the registry. The
+temporaries the factory allocates while building bodies (transforms, vectors, construction info,
+motion state) are a separate leak that is still open.
 
 ## A freshly-created collider not being visible to a query the very same tick
 
@@ -890,6 +930,14 @@ would write into freed WASM memory, since an embind call on a freed object doesn
 same reason `dispose()` clears `addedToWorld` itself: a vehicle disposed without a removal would
 otherwise keep reading the freed vehicle.
 
+`setWheelGroundOffset` (see `gg-engine-physics-adapter`'s "wheel ground offset") is applied in
+`prepareStep`: `set_m_chassisConnectionPointCS` with the wheel's position lowered by the offset,
+passed through the scratch vector (embind copies it into the struct). `getWheelContact` raises the
+contact point by the applied offset along the chassis' up from the same `getWorldTransform()`, and
+`getWheelTransform` raises the centre against `m_raycastInfo.m_wheelDirectionWS`, which the
+`updateWheelTransform` call just before recomputed from the current chassis pose. Bullet's
+`resetSuspension` leaves the connection point alone, so the offset survives it with no code.
+
 Bullet checks no wheel index either (`btAssert` is compiled out of this build): `getWheelInfo(4)`
 or `setSteeringValue(v, 4)` on a 4-wheel vehicle reads or writes WASM memory past `m_wheelInfo`
 and returns whatever is there. Every wheel-indexed method goes through `hasWheel(i)` first (a
@@ -898,9 +946,9 @@ setter does nothing, `getWheelFrictionSlip` returns 0, `isWheelTouchesGround` `f
 
 The axle is built from the steering the last step used, not `getSteeringValue`: an app steering
 between `simulate()` and reading the contact would otherwise turn the axle of a contact the step
-produced with the old steering. `setSteering` mirrors each wheel's value in `steering`, and
-`prepareStep` (called by `simulate()` before `stepSimulation`, see below) copies it to
-`stepSteering`. The chassis rotation and centre of mass come from one `getWorldTransform()` (a
+produced with the old steering. `setSteering` mirrors each wheel's value in its record's
+`steering`, and `prepareStep` (called by `simulate()` before `stepSimulation`, see below) copies it
+to `stepSteering`. The chassis rotation and centre of mass come from one `getWorldTransform()` (a
 `btRigidBody`'s world transform is its centre-of-mass frame).
 
 **The "ignored while not in a world" half of the contract needs an explicit guard.** `clearForces()`
@@ -1183,14 +1231,40 @@ exceeds roughly the body's own size) and `sweptSphereRadius = radius * 0.5` (Bul
 CCD setup convention, e.g. its `Kinematic`/`Chains` demos: the swept sphere approximating the moving
 shape is smaller than the shape itself, not equal to it).
 
-## `MESH` shapes were degenerate until this was fixed
+## `MESH` shapes: indexed, unwelded, quantized below 2^21 triangles
 
-`AmmoFactory.createShape`'s `MESH` case built every triangle's three corners as
-`(vertices[f[0]].x, vertices[f[1]].y, vertices[f[2]].z)` - the same point three times - so every
-triangle-mesh collider was a cloud of zero-area triangles nothing collided with (a car or box fell
-straight through). Each corner is `vertices[f[j]]`. Regression: `ammo-frame-rate-independence.spec.ts`'s
-"collides with a triangle mesh". A mesh-shape bug like this is invisible to a test that only checks
-a body *was created* from every shape descriptor - drop something on it.
+`AmmoFactory.createShape`'s `MESH` case reads the descriptor through core's `meshShapeArrays`, which
+returns typed arrays and rejects an index past the vertices (Bullet would read outside the mesh).
+It adds each vertex once, in order, with `findOrAddVertex(v, false)`, and each face with
+`addTriangleIndices`.
+
+Don't build it with `addTriangle(a, b, c, true)`. That welds vertices: for every corner Bullet's
+`findOrAddVertex` searches all vertices added so far, which is quadratic in the vertex count (1.4 s
+for 15k vertices, against 0.1 s for 58k indexed). The descriptor is already indexed, and both builds
+give the same triangles: `ammo-mesh-shape.spec.ts` casts rays near the edges against both (a ray
+through a shared edge may report either triangle's normal).
+
+A `MESH` without faces is refused before anything native is built: Bullet's BVH build over zero
+triangles writes outside its memory ("memory access out of bounds") and corrupts the heap every Ammo
+world on the page shares, so every world after it fails too. The check is in the factory, not in
+`meshShapeArrays`: three draws an empty `MESH` fine, and an app may pass one as the debug
+descriptor of a body built on its own shape. Rapier refuses it with a similar error (3D contract
+suite).
+
+The `btBvhTriangleMeshShape` uses quantized AABB compression (a quarter of the BVH memory; the
+quantized boxes only grow, the triangles are tested exactly) below
+`AmmoFactory.MAX_QUANTIZED_BVH_TRIANGLES` (2^21) triangles, and the full-size BVH from there on. A
+compressed node stores `(partId << 21) | triangleIndex` (Bullet's `MAX_NUM_PARTS_IN_BITS` is 10, and
+its asserts are compiled out), so a larger triangle index spills into the part bits and Bullet reads
+mesh parts that don't exist. The spec checks the flag with the BVH constructor stubbed for the big
+mesh (a real 2-million-triangle BVH takes seconds and hundreds of MB). A leak spec counting these
+constructors must track liveness per pointer: the scratch vector freed during the build can hand its
+address to the BVH shape created right after.
+
+A test that only checks that a body *was created* from a descriptor misses a broken mesh: a mesh
+whose corners are mixed up (say `x` from one vertex and `y` from another) builds fine and collides
+with nothing. Drop something on it, as `ammo-frame-rate-independence.spec.ts`'s "collides with a
+triangle mesh" does.
 
 ## Frame switch (`onFrameSwitch`): every copy of the pose Bullet keeps
 

@@ -68,7 +68,12 @@ type CylinderFields3D = Pick<Primitive3DShapeSettings, 'height'> &
   CylinderRadius;
 type CapsuleFields3D = DescriptorFields3D<'CAPSULE', 'radius' | 'centersDistance'>;
 type ConvexHullFields3D = DescriptorFields3D<'CONVEX_HULL', 'vertices'>;
-type MeshFields3D = DescriptorFields3D<'MESH', 'vertices' | 'faces'>;
+// level JSON carries a MESH as Point3s and index triples only: the descriptor's typed arrays aren't
+// JSON (`MeshShapeGeometry`)
+type MeshFields3D = Pick<Primitive3DShapeSettings, 'vertices' | 'faces'> & {
+  vertices: Point3[];
+  faces: [number, number, number][];
+};
 
 /** Per shape, exactly the fields `buildShapeDescriptor` needs. */
 interface ShapeFields3D {
@@ -239,7 +244,10 @@ type DescriptorFieldsOf<S extends Primitive3DShapeName> =
       : never
     : never;
 type ShapeFieldsMatch = {
-  [S in Exclude<Primitive3DShapeName, 'COMPOUND'>]: Same<ShapeFields3D[S], DescriptorFieldsOf<S>>;
+  [S in Exclude<Primitive3DShapeName, 'COMPOUND' | 'MESH'>]: Same<ShapeFields3D[S], DescriptorFieldsOf<S>>;
+} & {
+  // the JSON form is one of the descriptor's two forms
+  MESH: MeshFields3D extends DescriptorFieldsOf<'MESH'> ? true : false;
 };
 
 export type LevelSchema3DChecks = [

@@ -3454,7 +3454,7 @@
         "height"
       ],
       "additionalProperties": false,
-      "description": "Part of a texture, normalized: `x`, `y` the top-left corner (image coordinates, `y` down), `width`, `height` its size - `{ x: 0, y: 0, width: 1, height: 1 }` is the whole image."
+      "description": "Part of a texture, normalized: `x`, `y` the top-left corner (image coordinates, `y` down), `width`, `height` its size - `{ x: 0, y: 0, width: 1, height: 1 }` is the whole image. A negative `width` or `height` mirrors: the region runs left (or up) from `x`, `y`, so `{ x: 1, y: 0, width: -1, height: 1 }` is the whole image flipped left to right, and `{ x: 0.5, y: 0.25, width: 0.25, height: -0.25 }` the atlas frame from `0.5, 0` to `0.75, 0.25` upside down. The quad stays where it is: `anchor` and `size` refer to the sprite as drawn."
     },
     "TextureFilter": {
       "type": "string",

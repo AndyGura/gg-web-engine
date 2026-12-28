@@ -26,7 +26,7 @@ const PACKAGES = [
   { name: 'three', lib: 'three' },
   { name: 'pixi', lib: 'pixi.js' },
   { name: 'rapier3d', lib: '@dimforge/rapier3d-compat', libNote: 'WebAssembly inlined as base64' },
-  { name: 'ammo', lib: null, libNote: 'Bullet, compiled to JavaScript, ships inside the package' },
+  { name: 'ammo', lib: null, libNote: 'Bullet, compiled to WebAssembly (inlined), ships inside the package' },
   { name: 'rapier2d', lib: '@dimforge/rapier2d-compat', libNote: 'WebAssembly inlined as base64' },
   { name: 'matter', lib: 'matter-js' },
   { name: 'audio', lib: null },

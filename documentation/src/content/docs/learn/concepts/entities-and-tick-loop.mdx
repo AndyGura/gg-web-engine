@@ -106,10 +106,8 @@ world.removeEntity(crate, true); // removed and disposed: gone for good
 ```
 
 <Aside type="caution">
-{/* known-bug: Ammo ships Bullet's JavaScript build, not its WebAssembly build. Rewrite the first sentence with the fix: https://trello.com/c/3GJBmHUD */}
-
-Ammo.js and Rapier keep their bodies in memory of their own (Ammo's Emscripten heap, Rapier's
-WebAssembly memory) that the garbage collector never sees: a body you drop without disposing stays
+Ammo.js and Rapier keep their bodies in WebAssembly memory of their own that the garbage collector
+never sees: a body you drop without disposing stays
 allocated. Remove things for good with `removeEntity(entity, true)`.
 `world.dispose()` disposes whatever is still in the world.
 </Aside>
@@ -150,7 +148,9 @@ Four rules complete the picture:
   one added during a tick first ticks on the next one. Every other entity still ticks exactly once.
 
 `tick$` carries world time, not wall time: `delta` is scaled by the clock's time scale and clamped
-to `maxTickDelta` (250 ms by default), and nothing ticks while the world is paused.
+to `maxTickDelta` (250 ms by default), and nothing ticks while the world is paused. `elapsed` is the
+sum of every `delta` since `world.start()`, and `world.worldTime` read anywhere during the tick
+gives the same value.
 
 ### Choosing a tick order
 

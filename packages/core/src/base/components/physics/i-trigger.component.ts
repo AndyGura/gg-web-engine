@@ -30,7 +30,7 @@ export interface ITriggerComponent<
    */
   get onEntityLeft(): Observable<IBodyComponent<D, R, PTypeDoc> | null>;
 
-  /** Creates a trigger with the same shape, not added to any world. */
+  /** Creates a trigger with the same shape and collision groups, not added to any world. */
   clone(): ITriggerComponent<D, R, PTypeDoc>;
 
   /**

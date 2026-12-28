@@ -121,6 +121,21 @@ export function describeVisual3dContract(
       }
     }
 
+    if (!unsupported.has('MESH')) {
+      it('builds a MESH primitive from typed arrays spanning its vertices', () => {
+        const s = size(
+          factory.createPrimitive({
+            shape: 'MESH',
+            vertices: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]),
+            faces: new Uint32Array([0, 1, 2, 0, 1, 3, 0, 2, 3, 1, 2, 3]),
+          }),
+        );
+        expect(s.x).toBeCloseTo(1, 1);
+        expect(s.y).toBeCloseTo(1, 1);
+        expect(s.z).toBeCloseTo(1, 1);
+      });
+    }
+
     it('reads position, rotation, scale and visibility back as set', () => {
       const box = factory.createBox({ x: 1, y: 1, z: 1 });
       const rotation = Qtrn.fromEuler({ x: 0.1, y: 0.2, z: 0.3 });
