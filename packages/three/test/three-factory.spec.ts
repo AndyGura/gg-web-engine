@@ -4,6 +4,7 @@ import {
   Material,
   Mesh,
   MeshBasicMaterial,
+  MeshPhongMaterial,
   NearestFilter,
   RepeatWrapping,
   Vector3,
@@ -51,6 +52,20 @@ describe('ThreeFactory', () => {
     const material = (box.nativeMesh as Mesh).material as MeshBasicMaterial;
     expect(material.map).toBe(diffuse);
     expect(material.color.getHex()).toBe(0x000000);
+  });
+
+  it('gives every primitive a material of its own, also from one options object', () => {
+    const diffuse = factory.createTextureFromCanvas(document.createElement('canvas'));
+    const options = { shading: 'phong' as const, diffuse };
+    const first = factory.createBox({ x: 1, y: 1, z: 1 }, options).nativeMesh as Mesh;
+    const second = factory.createBox({ x: 1, y: 1, z: 1 }, options).nativeMesh as Mesh;
+    const firstMaterial = first.material as MeshPhongMaterial;
+    expect(second.material).not.toBe(firstMaterial);
+    second.material = new MeshBasicMaterial({ color: 0xff0000 });
+    expect(first.material).toBe(firstMaterial);
+    // a diffuse texture without a color is drawn as it is
+    expect(firstMaterial.map).toBe(diffuse);
+    expect(firstMaterial.color.getHex()).toBe(0xffffff);
   });
 
   it('applies castShadow/receiveShadow to every part of a compound primitive', () => {
