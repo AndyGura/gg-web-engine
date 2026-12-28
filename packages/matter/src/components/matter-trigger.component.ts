@@ -219,7 +219,8 @@ export class MatterTriggerComponent
     protected readonly world: MatterWorldComponent,
     centreOfMass: Point2 = Pnt2.O,
   ) {
-    super(nativeBody, shape, undefined, undefined, undefined, centreOfMass);
+    // made static below, so the body type can't come from the native body yet
+    super(nativeBody, shape, 'static', undefined, undefined, centreOfMass);
     this.nativeBody.isSensor = true;
     // A trigger is a fixed volume: left non-static, matter-js integrates its sensor body under
     // gravity like any dynamic body, and since a sensor never collides it falls through the level

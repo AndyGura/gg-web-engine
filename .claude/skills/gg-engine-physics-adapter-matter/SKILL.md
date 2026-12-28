@@ -492,6 +492,14 @@ Static also keeps trigger-vs-static-geometry pairs out of matter's broadphase (s
 never generated). Regression: `matter-trigger.component.spec.ts`'s "stays where it was placed under
 gravity" case - keep gravity on in any new trigger test.
 
+Static in matter-js is the `isStatic` flag, not a mass: `Body.setStatic` sets the flag and makes
+mass and inertia `Infinity`, and the engine skips a flagged body when it applies gravity and
+integrates. A body given infinite mass with `Body.setMass` and no flag gets an infinite gravity force
+and its position turns `NaN` on the first update. The trigger reports what it is, `bodyType`
+`'static'` and mass 0, as Rapier's trigger does. It passes `'static'` to the rigid body constructor
+explicitly, because it sets the flag only after `super()`. Any other component given no `bodyType`
+takes it from the native body's `isStatic`.
+
 **What static costs: `Detector.collisions` skips every pair whose bodies are both static *or sleeping*.**
 That drops a trigger's pairs with kinematic bodies, which this adapter builds as `isStatic`, and with any
 sleeping body. A body put to sleep while inside also gets a spurious native `collisionEnd`: the pair

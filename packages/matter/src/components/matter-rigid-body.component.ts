@@ -225,6 +225,7 @@ export class MatterRigidBodyComponent implements IRigidBody2dComponent<MatterPhy
    * @param shape - the shape descriptor (in meters) the body was built from.
    * @param bodyType - the body type as requested: matter-js has no kinematic bodies, so
    * `'kinematic_pos'`/`'kinematic_vel'` bodies are static natively; the request is kept here.
+   * Defaults to what `nativeBody` is: `'static'` when it is static natively, `'dynamic'` otherwise.
    * @param ccd - whether continuous collision detection was requested. matter-js has none, so it has
    * no effect.
    * @param canSleep - whether the body may sleep. `false` sets `nativeBody.sleepThreshold` to
@@ -235,7 +236,7 @@ export class MatterRigidBodyComponent implements IRigidBody2dComponent<MatterPhy
   constructor(
     public nativeBody: Body,
     public readonly shape: Shape2DDescriptor,
-    public readonly bodyType: BodyType = 'dynamic',
+    public readonly bodyType: BodyType = nativeBody.isStatic ? 'static' : 'dynamic',
     public readonly ccd: boolean = false,
     public readonly canSleep: boolean = true,
     public readonly centreOfMass: Point2 = Pnt2.O,

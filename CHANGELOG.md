@@ -107,7 +107,8 @@ where one exists.
   takes its lever arm from the centre of mass. A concave `POLYGON` inside a `COMPOUND` keeps its
   outline (it collided as its convex hull). A static body keeps the `friction` and `restitution` it
   was given (matter-js replaced them with 1 and 0, so no ice floor or trampoline) and reports mass 0
-  (it reported `Infinity`, `null` in JSON).
+  (it reported `Infinity`, `null` in JSON). A trigger reports `bodyType` `'static'`, as on Rapier (it
+  reported `'dynamic'`).
 
 ## [0.0.94] - 2026-12-27
 

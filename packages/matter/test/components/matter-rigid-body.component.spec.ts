@@ -1,5 +1,6 @@
 import { Pnt2 } from '@gg-web-engine/core';
-import { MatterFactory, MatterWorldComponent } from '../../src';
+import { Bodies } from 'matter-js';
+import { MatterFactory, MatterRigidBodyComponent, MatterWorldComponent } from '../../src';
 
 describe('MatterRigidBodyComponent.bodyOptions', () => {
   let world: MatterWorldComponent;
@@ -47,6 +48,27 @@ describe('MatterRigidBodyComponent.bodyOptions', () => {
 
     expect(body.bodyOptions.bodyType).toBe('kinematic_pos');
     expect(body.bodyOptions.ccd).toBe(true);
+  });
+
+  it('reports a trigger, and its clone, as a static body of mass 0', () => {
+    const trigger = factory.createTrigger({ shape: 'BOX', dimensions: { x: 1, y: 1 } });
+    for (const t of [trigger, trigger.clone()]) {
+      expect(t.nativeBody.isStatic).toBe(true);
+      expect(t.bodyType).toBe('static');
+      expect(t.bodyOptions.bodyType).toBe('static');
+      expect(t.bodyOptions.mass).toBe(0);
+    }
+  });
+
+  it('takes the body type of a native body it wraps when given none', () => {
+    const wrap = (isStatic: boolean) =>
+      new MatterRigidBodyComponent(Bodies.rectangle(0, 0, 20, 20, { isStatic }), {
+        shape: 'BOX',
+        dimensions: { x: 0.2, y: 0.2 },
+      });
+    expect(wrap(true).bodyType).toBe('static');
+    expect(wrap(true).bodyOptions.mass).toBe(0);
+    expect(wrap(false).bodyType).toBe('dynamic');
   });
 
   it('reflects a mutated ownCollisionGroups/interactWithCollisionGroups live', () => {
