@@ -44,6 +44,9 @@ where one exists.
   starts).
 - core: `GgGlobalClock.tick$` emits the current time, as `IClock.tick$` documents; it emitted the
   previous frame's.
+- core: `CarHandlingController` no longer steers faster than `maxSteerDeltaPerSecond` while a
+  gamepad stick, touch stick or tilt input moves (up to twice the rate: a step per tick and another
+  per change of the input).
 
 ## [0.0.94] - 2026-12-27
 

@@ -94,6 +94,45 @@ describe('CarHandlingController', () => {
     });
   });
 
+  describe('maxSteerDeltaPerSecond', () => {
+    // 1 per second over 100 ms ticks: a step of 0.1 per tick
+    const step = 0.1;
+
+    it('moves the steering one step per tick while an analog input changes before every tick', async () => {
+      const { world, controller } = await setup({ maxSteerDeltaPerSecond: 1 });
+      const outputs: any[] = [];
+      controller.output$.subscribe(o => outputs.push(o));
+      const source = {};
+      for (let i = 0; i < 5; i++) {
+        // a stick moving all the time, left of center (`leftRight` is positive to the left)
+        controller.directionsInput.setAnalogDirection(source, { x: -1 + i * 0.001 });
+        tick(world, i * 100, 100);
+      }
+      outputs.forEach((o, i) => expect(o.leftRight).toBeCloseTo(step * (i + 1), 9));
+    });
+
+    it('moves the steering one step on the first tick after a key press', async () => {
+      const { world, keyboard, controller } = await setup({ maxSteerDeltaPerSecond: 1 });
+      const outputs: any[] = [];
+      controller.output$.subscribe(o => outputs.push(o));
+      tick(world, 0, 100);
+      keyboard.emulateKeyDown('ArrowLeft');
+      tick(world, 100, 100);
+      keyboard.emulateKeyUp('ArrowLeft');
+      tick(world, 200, 100);
+      expect(outputs.map(o => o.leftRight)).toEqual([0, step, 0]);
+    });
+
+    it('steers to the input at once when the step covers it', async () => {
+      const { world, controller } = await setup({ maxSteerDeltaPerSecond: 1 });
+      const outputs: any[] = [];
+      controller.output$.subscribe(o => outputs.push(o));
+      controller.directionsInput.setAnalogDirection({}, { x: 0.05, y: 0.5 });
+      tick(world, 0, 100);
+      expect(outputs[0]).toEqual({ upDown: 0.5, leftRight: -0.05 });
+    });
+  });
+
   describe('gamepad', () => {
     let pads: ReturnType<typeof stubGamepads>;
     beforeEach(() => (pads = stubGamepads()));
