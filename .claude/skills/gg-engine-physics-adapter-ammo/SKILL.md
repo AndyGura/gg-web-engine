@@ -184,10 +184,14 @@ keyed by native pointer, and an entry is deleted when its shape is freed, since 
 pointers. The character controller builds and frees its own capsule outside the registry.
 
 **Every other native object is freed by the time what it was made for is.** The factory frees the
-vectors, quaternions, transforms and the `btRigidBodyConstructionInfo` it builds with right after
-use, since Bullet copies them (shape constructors their vectors, `addChildShape` and
-`btDefaultMotionState` their transform, `btRigidBody` its construction info and inertia, a ghost
-object's `setWorldTransform` its transform). The motion state lives as long as its body, and
+vectors, transforms and the `btRigidBodyConstructionInfo` it builds with right after use, since
+Bullet copies them (shape constructors their vectors, `addChildShape` and `btDefaultMotionState`
+their transform, `btRigidBody` its construction info and inertia, a ghost object's
+`setWorldTransform` its transform). Every transform from a position and rotation (bodies, triggers,
+`COMPOUND` children, the character controller's ghost) comes from `newTransform` in
+`src/ammo-scratch.ts`, which builds it through the scratch vector and quaternion (see below) and
+reads a `null` position or rotation (level JSON) as the origin or identity, as the `||` fallbacks
+it replaced did; the caller destroys the transform. The motion state lives as long as its body, and
 `btRigidBody`'s destructor leaves it alone: `AmmoRigidBodyComponent.dispose()` frees it, from
 `getMotionState()`, after the body. `test/ammo-native-leaks.spec.ts` checks every path: it swaps each
 Ammo class whose prototype has `__destroy__` for a wrapper that records every `new` by pointer, spies
@@ -1193,9 +1197,11 @@ a resting dynamic one, and a deactivated body ignores further `setWorldTransform
   `m_forceUpdateAllAabbs` (default `true`) updates inactive objects too.
 
 **Setters pass values through shared scratch objects, never `new Ammo.btVector3(...)`.**
-`AmmoBodyComponent.scratchVector(x, y, z)`/`scratchQuaternion(q)` return one module-wide
-`btVector3`/`btQuaternion` with the value set; every native call they feed (`setOrigin`,
-`setRotation`, `setLinearVelocity`, `setAngularVelocity`) copies it. A `new Ammo.btVector3` per setter
+`scratchVector(x, y, z)`/`scratchQuaternion(q)` (`src/ammo-scratch.ts`, not exported from the
+package; `AmmoBodyComponent`'s protected statics of the same names delegate to them) return one
+module-wide `btVector3`/`btQuaternion` with the value set; every native call they feed
+(`setOrigin`, `setRotation`, `setLinearVelocity`, `setAngularVelocity`, `newTransform`'s
+`btTransform` constructor) copies it. A `new Ammo.btVector3` per setter
 call is never freed by the garbage collector: `SurfaceFollowingEntity` moves its planes every tick,
 which piled up two leaked objects per plane per tick until `Aborted(OOM)`. Any new per-tick native
 call taking a vector should use the scratch objects (or free what it allocates).

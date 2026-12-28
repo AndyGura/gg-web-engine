@@ -3,6 +3,7 @@ import { AmmoWorldComponent } from './ammo-world.component';
 import Ammo from '../ammo.js/ammo';
 import { AmmoGgWorld } from '../types';
 import { releaseShape } from '../owned-shapes';
+import { scratchQuaternion, scratchVector } from '../ammo-scratch';
 
 /**
  * What every Ammo.js body component shares (rigid bodies, triggers, character controllers): one
@@ -19,9 +20,6 @@ export abstract class AmmoBodyComponent<T extends Ammo.btCollisionObject> {
    */
   public static nativeBodyReverseMap: Map<number, AmmoBodyComponent<any>> = new Map<number, AmmoBodyComponent<any>>();
 
-  private static _scratchVector: Ammo.btVector3 | null = null;
-  private static _scratchQuaternion: Ammo.btQuaternion | null = null;
-
   /**
    * One shared `btVector3` for passing a value into a native call that copies it (`setOrigin`,
    * `setLinearVelocity`, ...). Setters run every tick for a moving body, and a `new Ammo.btVector3`
@@ -29,20 +27,12 @@ export abstract class AmmoBodyComponent<T extends Ammo.btCollisionObject> {
    * `Aborted(OOM)`. Never hold on to it: the next setter call overwrites it.
    */
   protected static scratchVector(x: number, y: number, z: number): Ammo.btVector3 {
-    if (!AmmoBodyComponent._scratchVector) {
-      AmmoBodyComponent._scratchVector = new Ammo.btVector3();
-    }
-    AmmoBodyComponent._scratchVector.setValue(x, y, z);
-    return AmmoBodyComponent._scratchVector;
+    return scratchVector(x, y, z);
   }
 
   /** `btQuaternion` counterpart of {@link scratchVector}. */
   protected static scratchQuaternion(q: Point4): Ammo.btQuaternion {
-    if (!AmmoBodyComponent._scratchQuaternion) {
-      AmmoBodyComponent._scratchQuaternion = new Ammo.btQuaternion(0, 0, 0, 1);
-    }
-    AmmoBodyComponent._scratchQuaternion.setValue(q.x, q.y, q.z, q.w);
-    return AmmoBodyComponent._scratchQuaternion;
+    return scratchQuaternion(q);
   }
 
   public get position(): Point3 {

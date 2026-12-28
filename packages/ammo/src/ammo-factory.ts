@@ -6,10 +6,8 @@ import {
   getCylinderRadii,
   IPhysicsBody3dComponentFactory,
   meshShapeArrays,
-  Pnt3,
   Point3,
   Point4,
-  Qtrn,
   Shape3DDescriptor,
   warnIfMeshTrigger,
   warnOnce,
@@ -22,6 +20,7 @@ import { AmmoPhysicsTypeDocRepo } from './types';
 import { AmmoRaycastVehicleComponent } from './components/ammo-raycast-vehicle.component';
 import { AmmoCharacterControllerComponent } from './components/ammo-character-controller.component';
 import { discardShape, ownShape, useShape } from './owned-shapes';
+import { newTransform } from './ammo-scratch';
 
 /** btCollisionObject::CF_STATIC_OBJECT - not exposed as a numeric constant by the Ammo.js embind
  * bindings (only as the string-keyed `btCollisionObject_CollisionFlags` type), same reason this
@@ -150,7 +149,7 @@ export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTy
           for (const item of descriptor.children) {
             const subShape = this.createShape(item.shape);
             childShapes.push(subShape);
-            const subShapeTransform = AmmoFactory.newTransform(item.position, item.rotation);
+            const subShapeTransform = newTransform(item.position, item.rotation);
             cs.addChildShape(subShapeTransform, subShape);
             Ammo.destroy(subShapeTransform);
           }
@@ -242,7 +241,7 @@ export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTy
   ): AmmoRigidBodyComponent {
     const bodyType: BodyType = options.bodyType ?? (options.mass ? 'dynamic' : 'static');
     const mass = bodyType === 'dynamic' ? options.mass || 1 : 0;
-    const ammoTransform = AmmoFactory.newTransform(transform?.position, transform?.rotation);
+    const ammoTransform = newTransform(transform?.position, transform?.rotation);
     // lives as long as the body: AmmoRigidBodyComponent.dispose() frees it
     const motionState = new Ammo.btDefaultMotionState(ammoTransform);
     Ammo.destroy(ammoTransform);
@@ -375,19 +374,9 @@ export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTy
     ghostObject.setCollisionShape(nativeShape);
     useShape(nativeShape);
     ghostObject.setCollisionFlags(ghostObject.getCollisionFlags() | 4); // 4 is a CF_NO_CONTACT_RESPONSE collision flag
-    const ammoTransform = AmmoFactory.newTransform(transform?.position, transform?.rotation);
+    const ammoTransform = newTransform(transform?.position, transform?.rotation);
     ghostObject.setWorldTransform(ammoTransform);
     Ammo.destroy(ammoTransform);
     return new AmmoTriggerComponent(this.world, ghostObject, shapeDescr);
-  }
-
-  /** A new `btTransform` (the caller destroys it) at `position` and `rotation`, the origin and identity by default. */
-  private static newTransform(position: Point3 = Pnt3.O, rotation: Point4 = Qtrn.O): Ammo.btTransform {
-    const origin = new Ammo.btVector3(position.x, position.y, position.z);
-    const quaternion = new Ammo.btQuaternion(rotation.x, rotation.y, rotation.z, rotation.w);
-    const result = new Ammo.btTransform(quaternion, origin);
-    Ammo.destroy(origin);
-    Ammo.destroy(quaternion);
-    return result;
   }
 }

@@ -7,7 +7,6 @@ import {
   Pnt3,
   Point3,
   Point4,
-  Qtrn,
   warnOnce,
 } from '@gg-web-engine/core';
 import Ammo from '../ammo.js/ammo';
@@ -16,6 +15,7 @@ import { AmmoRigidBodyComponent } from './ammo-rigid-body.component';
 import { AmmoTriggerComponent, isAmmoTrigger } from './ammo-trigger.component';
 import { AmmoWorldComponent } from './ammo-world.component';
 import { AmmoGgWorld, AmmoPhysicsTypeDocRepo } from '../types';
+import { newTransform } from '../ammo-scratch';
 
 // `ownCollisionGroups` defaults to the physics world's main group (like any other body) - resolved
 // per-instance in the constructor (it needs the live `world.mainCollisionGroup`, not a static
@@ -187,17 +187,10 @@ export class AmmoCharacterControllerComponent
     const ghostObject = new Ammo.btPairCachingGhostObject();
     ghostObject.setCollisionShape(nativeShape);
     ghostObject.setCollisionFlags(CF_CHARACTER_OBJECT | CF_NO_CONTACT_RESPONSE);
-    const pos = transform?.position || Pnt3.O;
-    const rot = transform?.rotation || Qtrn.O;
-    const origin = new Ammo.btVector3(pos.x, pos.y, pos.z);
-    const quaternion = new Ammo.btQuaternion(rot.x, rot.y, rot.z, rot.w);
-    // the ghost object's own transform: setOrigin/setRotation copy the values
-    const initialTransform = ghostObject.getWorldTransform();
-    initialTransform.setOrigin(origin);
-    initialTransform.setRotation(quaternion);
+    // setWorldTransform copies the transform
+    const initialTransform = newTransform(transform?.position, transform?.rotation);
     ghostObject.setWorldTransform(initialTransform);
-    Ammo.destroy(origin);
-    Ammo.destroy(quaternion);
+    Ammo.destroy(initialTransform);
 
     super(world, ghostObject, { shape: 'CAPSULE', radius: options.radius, centersDistance: options.centersDistance });
 
