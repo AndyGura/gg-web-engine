@@ -52,8 +52,8 @@ export class Trigger2dEntity<PTypeDoc extends PhysicsTypeDocRepo2D = PhysicsType
 
   /**
    * Fires when a body stops overlapping the trigger, with its owning entity - also when that body is
-   * removed from the world while inside (see `ITrigger2dComponent.onEntityLeft`). Emits a nullish
-   * value for a body that belongs to no entity, or when the adapter can't tell which body it was.
+   * removed from the world while inside (see `ITrigger2dComponent.onEntityLeft`). Emits `null` for
+   * a body that belongs to no entity, or when the adapter can't tell which body it was.
    */
   get onEntityLeft(): Observable<
     | (IEntity<
@@ -67,7 +67,10 @@ export class Trigger2dEntity<PTypeDoc extends PhysicsTypeDocRepo2D = PhysicsType
     | null
   > {
     return this.objectBody.onEntityLeft.pipe(
-      map(c => c?.entity as IEntity<Point2, number, Gg2dWorldTypeDocPPatch<PTypeDoc>> & IPositionable2d),
+      map(
+        c =>
+          (c?.entity ?? null) as (IEntity<Point2, number, Gg2dWorldTypeDocPPatch<PTypeDoc>> & IPositionable2d) | null,
+      ),
     );
   }
 

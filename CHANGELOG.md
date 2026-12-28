@@ -88,6 +88,8 @@ where one exists.
   outside Bullet's memory, breaking every Ammo world on the page; on Rapier it failed later with an
   unrelated message.
 - rapier3d: `MESH` and `CONVEX_HULL` shapes build in linear time.
+- core: `Trigger3dEntity.onEntityLeft`/`Trigger2dEntity.onEntityLeft` emit `null`, as typed, when
+  the physics adapter can't tell which body left (they emitted `undefined`).
 
 ## [0.0.94] - 2026-12-27
 
