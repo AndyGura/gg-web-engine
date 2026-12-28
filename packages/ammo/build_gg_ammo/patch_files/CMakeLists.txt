@@ -30,8 +30,9 @@ set(CMAKE_BUILD_TYPE Release CACHE STRING "Build Type")
 # Default is 64*1024*1024 = 64MB
 set(TOTAL_MEMORY 67108864 CACHE STRING "Total Memory")
 
-# Enable for resizable heap, with some amount of slowness
-set(ALLOW_MEMORY_GROWTH 0 CACHE STRING "Allow Memory Growth")
+# The heap starts at TOTAL_MEMORY and grows when Bullet needs more (cheap with WebAssembly; it was
+# slow in the old JavaScript build), instead of aborting with "Aborted(OOM)"
+set(ALLOW_MEMORY_GROWTH 1 CACHE STRING "Allow Memory Growth")
 
 set(EMCC_ARGS
   --extern-pre-js ${AMMO_FRONT_MATTER_FILE}
@@ -59,15 +60,11 @@ else()
     -s NO_DYNAMIC_EXECUTION=1)
 endif()
 
+# One file, ammo.js: WebAssembly, with the binary inlined into the glue code, so a consumer imports
+# it like any module (no .wasm file for its bundler to emit and serve, works in jest as it is)
 set(EMCC_JS_ARGS ${EMCC_ARGS}
-  -s AGGRESSIVE_VARIABLE_ELIMINATION=1
-  -s ELIMINATE_DUPLICATE_FUNCTIONS=1
-  -s LEGACY_VM_SUPPORT=1
-  -s SINGLE_FILE=1
-  -s WASM=0)
-
-set(EMCC_WASM_ARGS ${EMCC_ARGS}
   -s BINARYEN_IGNORE_IMPLICIT_TRAPS=1
+  -s SINGLE_FILE=1
   -s WASM=1)
 
 set(EMCC_GLUE_ARGS
@@ -106,16 +103,6 @@ add_custom_command(
   # to C++ linkage the way it used to, and fails with "undefined symbol: operator new" otherwise.
   COMMAND em++ glue.o ${BULLET_LIBS} ${EMCC_JS_ARGS} -o ammo.js
   DEPENDS ammo-bindings ${AMMO_FRONT_MATTER_FILE} ${AMMO_ONLOAD_FILE} ${BULLET_TARGETS}
-  COMMENT "Building ammo javascript"
+  COMMENT "Building ammo (WebAssembly, inlined)"
   VERBATIM)
 add_custom_target(ammo-javascript ALL DEPENDS ammo.js)
-
-
-#######################################
-add_custom_command(
-  OUTPUT ammo.wasm.js ammo.wasm.wasm
-  COMMAND em++ glue.o ${BULLET_LIBS} ${EMCC_WASM_ARGS} -o ammo.wasm.js
-  DEPENDS ammo-bindings ${AMMO_FRONT_MATTER_FILE} ${AMMO_ONLOAD_FILE} ${BULLET_TARGETS}
-  COMMENT "Building ammo webassembly"
-  VERBATIM)
-add_custom_target(ammo-wasm ALL DEPENDS ammo.wasm.js ammo.wasm.wasm)

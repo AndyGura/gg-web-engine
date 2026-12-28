@@ -39,11 +39,9 @@ Each package's own code, and the library it wraps, gzipped:
 
 <BundleSizeChart />
 
-{/* known-bug: Ammo ships Bullet's JavaScript build, not its WebAssembly build. Rewrite the Ammo part with the fix: https://trello.com/c/3GJBmHUD */}
-
 The physics engine is the largest part of most games. The Rapier packages carry Rapier's
 WebAssembly inlined as base64, well over a megabyte gzipped; the Ammo adapter includes its Bullet
-build in its own code; Matter.js is a few tens of kilobytes. In 2D, choosing Matter.js over Rapier
+build (WebAssembly, inlined) in its own code; Matter.js is a few tens of kilobytes. In 2D, choosing Matter.js over Rapier
 changes the download more than anything else, at the cost of the features Matter.js lacks (no
 continuous collision detection, no kinematic bodies; see [Backends](/backends/)). The renderers are
 a few hundred kilobytes each, and core is smaller than either of them.
@@ -215,9 +213,9 @@ unconditionally because they are demos; don't copy those lines into a game.
 - **Top-level `await`.** The templates and examples `await world.init()` at the top of the entry
   module. webpack 5 supports it; with Vite, keep the default `build.target` or choose one that
   includes top-level `await` (ES2022 or newer).
-- **No WebAssembly files to serve.** Rapier's WebAssembly is inlined in its JavaScript, and Ammo's
-  Bullet build is a JavaScript file inside the package. There is nothing to copy next to the bundle
-  and no WASM plugin to add. {/* known-bug: Ammo ships Bullet's JavaScript build, not its WebAssembly build. Rewrite the Ammo part with the fix: https://trello.com/c/3GJBmHUD */}
+- **No WebAssembly files to serve.** Rapier's and Ammo's WebAssembly are inlined in their
+  JavaScript. There is nothing to copy next to the bundle and no WASM plugin to add. A Content
+  Security Policy has to allow WebAssembly (`'wasm-unsafe-eval'` in `script-src`) for either.
 - **One copy of each library.** Every adapter pins its library's exact version. When the app also
   imports `three`, `pixi.js` or `rxjs` itself, it pins the same version, or the bundle contains two
   copies. `npm ls @gg-web-engine/core` should list one version: two copies of core don't work

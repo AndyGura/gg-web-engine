@@ -79,10 +79,8 @@ The constructor also takes these options:
 
 ## init, then start
 
-{/* known-bug: Ammo ships Bullet's JavaScript build, not its WebAssembly build. Rewrite the parenthesis with the fix: https://trello.com/c/3GJBmHUD */}
-
-<Api name="GgWorld.init" label="world.init()" /> initializes the scenes in parallel (Rapier loads its
-WebAssembly here, and Ammo.js sets up Bullet) and connects the world clock to the tick loop. Await
+<Api name="GgWorld.init" label="world.init()" /> initializes the scenes in parallel (Rapier and
+Ammo.js compile their WebAssembly here) and connects the world clock to the tick loop. Await
 it before using anything a scene provides: factories, `addRenderer`, the loader. An adapter used too
 early throws an error that names the fix. Calling `init()` again returns the same promise, a failed
 one can be retried, and `world.isInitialized` turns `true` once it has resolved.

@@ -168,8 +168,9 @@ every backend of a dimension against the same expectations. What changes:
   friction, cars and characters on the backend you ship.
 - **Backend-only options.** A few settings exist on one engine only, and the others ignore them:
   `rollInfluence` of a raycast vehicle wheel is Ammo.js's, `sideFrictionStiffness` is Rapier's.
-- **Download size and startup.** Rapier brings WebAssembly and Ammo.js a large JavaScript build of
-  Bullet, both set up by `world.init()`; Matter.js is plain JavaScript and the smallest. {/* known-bug: Ammo ships Bullet's JavaScript build, not its WebAssembly build. Rewrite this item with the fix: https://trello.com/c/3GJBmHUD */}
+- **Download size and startup.** Rapier and Ammo.js both bring WebAssembly (Rapier's engine,
+  Bullet), inlined in their JavaScript and set up by `world.init()`; Matter.js is plain JavaScript and
+  the smallest.
 - **Types.** Code typed with `AmmoGgWorld` that touches Ammo.js-only members stops compiling when
   the type changes to `Rapier3dGgWorld` - a list of exactly the places to look at.
 

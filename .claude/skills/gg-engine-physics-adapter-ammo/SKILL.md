@@ -15,9 +15,16 @@ satisfy.
 ## The `removeFromWorld(dispose)` contract, Ammo specifics
 
 Ammo is Bullet compiled by Emscripten with manually-tracked native handles (`Ammo.destroy(...)` per
-allocation). The bundled `src/ammo.js/ammo.js` is the JavaScript output (`-s WASM=0`, wasm2js), not
-WebAssembly; its objects still live in Emscripten's own heap, which is what "WASM memory" means
-below. The `ammo.wasm.*` pair next to it is built but never imported. The leak
+allocation). The bundled `src/ammo.js/ammo.js` is WebAssembly with the binary inlined into the
+glue code (`-s WASM=1 -s SINGLE_FILE=1`, see `build_gg_ammo/`): one file a consumer imports like any
+module, no `.wasm` to serve, and jest runs it as it is. Its objects live in the WebAssembly memory
+("WASM memory" below), which starts at 64 MB and grows on demand (`ALLOW_MEMORY_GROWTH=1`). Don't
+build it as Emscripten's wasm2js JavaScript (`-s WASM=0`): its physics steps are about 3x slower
+(Node: 3.1 ms against 0.9 ms for 1000 boxes falling onto a ground box; Chromium and WebKit: 2-4x on
+example scenes) and the file is larger (660 KB gzipped against 516 KB). Emscripten 6's
+`SINGLE_FILE` encodes the inlined binary more compactly than base64 by default. `make copy` normalizes the regenerated typings (`declare module
+Ammo`, which TypeScript 6 rejects for a namespace, and webidl2ts's own formatting), so an unchanged
+`ammo.idl` leaves `ammo.d.ts`/`ammo-ambient.d.ts` unchanged. The leak
 `gg-engine-physics-adapter`'s general contract section warns about was real here:
 `AmmoCharacterControllerComponent.removeFromWorld` only called `removeCollisionObject` and never
 freed the ghost object or its capsule shape. Fixed by having `AmmoBodyComponent.removeFromWorld` call

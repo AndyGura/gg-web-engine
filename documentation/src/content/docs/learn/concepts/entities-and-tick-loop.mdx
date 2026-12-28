@@ -106,10 +106,8 @@ world.removeEntity(crate, true); // removed and disposed: gone for good
 ```
 
 <Aside type="caution">
-{/* known-bug: Ammo ships Bullet's JavaScript build, not its WebAssembly build. Rewrite the first sentence with the fix: https://trello.com/c/3GJBmHUD */}
-
-Ammo.js and Rapier keep their bodies in memory of their own (Ammo's Emscripten heap, Rapier's
-WebAssembly memory) that the garbage collector never sees: a body you drop without disposing stays
+Ammo.js and Rapier keep their bodies in WebAssembly memory of their own that the garbage collector
+never sees: a body you drop without disposing stays
 allocated. Remove things for good with `removeEntity(entity, true)`.
 `world.dispose()` disposes whatever is still in the world.
 </Aside>

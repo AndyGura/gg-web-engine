@@ -37,7 +37,11 @@ copy:
 	# resolve.fallback:{fs:false} - already set in every example's webpack config - has no effect
 	# on scheme-prefixed requests. Strip the prefix back to the bare specifier every consumer's
 	# tooling already handles.
-	sed -i.bak 's/require("node:fs")/require("fs")/g' ../src/ammo.js/ammo.js ../src/ammo.js/ammo.wasm.js && rm -f ../src/ammo.js/*.bak
+	sed -i.bak 's/require("node:fs")/require("fs")/g' ../src/ammo.js/ammo.js && rm -f ../src/ammo.js/*.bak
+	# webidl2ts (unpinned upstream) writes `declare module Ammo`, which TypeScript 6 rejects for a
+	# namespace, in its own formatting: normalize both, so an unchanged ammo.idl gives unchanged typings
+	sed -i.bak 's/^declare module Ammo {/declare namespace Ammo {/' ../src/ammo.js/ammo.d.ts ../src/ammo.js/ammo-ambient.d.ts && rm -f ../src/ammo.js/*.bak
+	cd ../../.. && npx prettier --config .prettierrc --write packages/ammo/src/ammo.js/ammo.d.ts packages/ammo/src/ammo.js/ammo-ambient.d.ts
 
 cleanup:
 	rm -rf ./ammo.js

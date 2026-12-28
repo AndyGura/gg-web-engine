@@ -49,6 +49,11 @@ where one exists.
 
 ### Changed
 
+- ammo: Bullet runs as WebAssembly instead of JavaScript: about 3x faster per physics step (2-4x in
+  Chromium and WebKit on example scenes) and a smaller download (516 KB gzipped, was 660 KB). The
+  binary is inlined in the package's `ammo.js`, so there is still no file to serve and nothing to
+  configure, but a Content Security Policy has to allow WebAssembly (`'wasm-unsafe-eval'`), as for
+  Rapier. Bullet's heap grows past its initial 64 MB instead of aborting with `Aborted(OOM)`.
 - core: a `PausableClock`'s `elapsedTime` (so also `world.worldTime`) is the time of its last tick,
   the sum of the deltas `tick$` emitted since `start()`: it equals the `elapsed` a tick carries and
   stands still between ticks. It ran live from the parent's time, ahead of the tick by the time

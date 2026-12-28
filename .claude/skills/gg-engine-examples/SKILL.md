@@ -35,7 +35,7 @@ back to the default, so the example works opened on its own or in StackBlitz), a
 and construct that adapter's world component. The dynamic imports make webpack emit one chunk per
 adapter (`ammo.bundle.js`, `rapier3d.bundle.js`, ... via `output.chunkFilename: '[name].bundle.js'`
 in `webpack.config.js`), so a page downloads only the engine it runs on - Ammo's Bullet build alone is
-2.6 MiB. `index.ts` then has exactly one backend-specific line:
+1.7 MiB (WebAssembly inlined in JavaScript). `index.ts` then has exactly one backend-specific line:
 
 ```ts
 const world: ThreeGgWorld = new Gg3dWorld({
@@ -83,7 +83,7 @@ adapter of its dimension and its visual adapter, and nothing of the libraries un
 `three`/`@types/three`, `pixi.js`, `matter-js`/`@types/matter-js` and the rapier compat builds are
 dependencies of the adapter that wraps them, pinned there, so an example never pins them a second
 time (or in `overrides`) and can't drift from the version the adapter was built against. Ammo needs
-no setup either: Bullet's build (Emscripten output, JavaScript) ships inside `@gg-web-engine/ammo`, whose own `browser` field stubs
+no setup either: Bullet's build (Emscripten output: WebAssembly inlined in one JavaScript file) ships inside `@gg-web-engine/ammo`, whose own `browser` field stubs
 the Node built-ins it references, so no `browser` field or `resolve.fallback` belongs in an example.
 `npm run lint:examples` rejects all of these. Keep a trailing comma after every `@gg-web-engine/*` line (i.e.
 never let one be the last dependency) - the release script's version bump matches `"...": "x.y.z",`

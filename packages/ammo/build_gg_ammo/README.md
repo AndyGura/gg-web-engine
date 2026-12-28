@@ -47,6 +47,16 @@ modules (`node:path`, etc.) the same way - if so, add them to that same `sed` in
 All changed file diffs in ammo.js and bullet can be found [here](./ammo_patches.txt) and [here](./bullet_patches.txt) appropriately
 
 
+### What it builds
+
+One file, `ammo.js`: Bullet as WebAssembly, with the binary inlined into Emscripten's JavaScript glue
+(`-s WASM=1 -s SINGLE_FILE=1` in `patch_files/CMakeLists.txt`), so the adapter imports it like any
+module and a consumer's bundler has no `.wasm` file to emit or serve. The heap starts at 64 MB and
+grows when Bullet needs more (`ALLOW_MEMORY_GROWTH=1`). `make copy` also normalizes the regenerated
+TypeScript declarations (`declare module Ammo` -> `declare namespace Ammo`, formatted with the repo's
+prettier config), since the upstream `webidl2ts` is unpinned; with an unchanged `ammo.idl` they come
+out identical to the committed ones.
+
 ### How to build
 1) Docker has to be installed and started
 1) enter this directory and run `make all`

@@ -49,13 +49,14 @@ jobs:
           fi
           docker-compose version
 
+      # Installs and links the packages/* npm workspace - see gg-engine-core-development. Before the
+      # build: its `make copy` formats the regenerated typings with the repo's prettier.
+      - name: Install workspace dependencies
+        run: npm install
+
       - name: Build ammo.js (fetch, patch, compile, export)
         working-directory: ./packages/ammo/build_gg_ammo
         run: make all
-
-      # Installs and links the packages/* npm workspace - see gg-engine-core-development.
-      - name: Install workspace dependencies
-        run: npm install
 
       - name: Build and test core
         working-directory: ./packages/core
