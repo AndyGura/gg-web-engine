@@ -225,6 +225,76 @@ describe('PausableClock', () => {
     }
   });
 
+  describe("following the parent's ticks", () => {
+    it('should give every clock on one parent the same delta, whatever the handlers before it took', () => {
+      const first = new PausableClock(true, parent);
+      const second = new PausableClock(true, parent);
+      // the first world's frame takes a different time every frame
+      let work = 0;
+      first.tick$.subscribe(() => parent.advance((work = (work + 7) % 13)));
+      const w = watch(second);
+      for (let i = 0; i < 10; i++) {
+        parent.tick(16);
+      }
+      expect(w.ticks.map(([, delta]) => delta)).toEqual(new Array(10).fill(16));
+      expect(second.elapsedTime).toBe(first.elapsedTime);
+      expect(w.mismatches).toEqual([]);
+    });
+
+    it('should never run backwards when its parent clock is stopped and started again', () => {
+      const parentClock = new PausableClock(true, parent);
+      const c = new PausableClock(true, parentClock);
+      const w = watch(c);
+      for (let i = 0; i < 100; i++) {
+        parent.tick(16);
+      }
+      const before = c.elapsedTime;
+      parentClock.stop();
+      parent.tick(16);
+      parent.advance(4);
+      parentClock.start();
+      parent.tick(16);
+      parent.tick(16);
+      expect(w.ticks.slice(-2).map(([, delta]) => delta)).toEqual([12, 16]);
+      expect(c.elapsedTime).toBe(before + 28);
+      expect(w.mismatches).toEqual([]);
+    });
+
+    it('should take the parent delta whole when the parent restarted between resume() and the next tick', () => {
+      const parentClock = new PausableClock(true, parent);
+      const c = new PausableClock(true, parentClock);
+      const w = watch(c);
+      for (let i = 0; i < 100; i++) {
+        parent.tick(16);
+      }
+      c.pause();
+      parent.tick(16);
+      c.resume();
+      const before = c.elapsedTime;
+      parentClock.stop();
+      parent.advance(4);
+      parentClock.start();
+      parent.tick(16);
+      expect(w.last()[1]).toBe(12);
+      expect(c.elapsedTime).toBe(before + 12);
+      expect(w.mismatches).toEqual([]);
+    });
+
+    it('should follow a parent running backwards with a negative time scale', () => {
+      const parentClock = new PausableClock(true, parent);
+      const c = new PausableClock(true, parentClock);
+      const w = watch(c);
+      parent.tick(16);
+      parentClock.timeScale = -1;
+      parent.tick(16);
+      c.pause();
+      c.resume();
+      parent.tick(16);
+      expect(w.ticks.map(([, delta]) => delta)).toEqual([16, -16, -16]);
+      expect(w.mismatches).toEqual([]);
+    });
+  });
+
   describe('elapsed time', () => {
     it('should track elapsed time in ticks', () => {
       const c = new PausableClock(true, parent);

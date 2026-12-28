@@ -253,7 +253,8 @@ over `setInterval` for anything that belongs to the game.
 
 Worlds are independent. Each has its own clock, entities and names, physics, asset cache, input and
 audio scene, so pausing one leaves the others running. All world clocks follow the global clock, so
-every world ticks in the same animation frame.
+every world ticks in the same animation frame, by the same delta however long the worlds before it
+took to tick.
 
 The common case is a 2D interface over a 3D game: a `Gg2dWorld` without physics, drawing with a
 transparent renderer on a second canvas stacked over the game's.

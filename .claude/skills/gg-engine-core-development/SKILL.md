@@ -1135,14 +1135,20 @@ started. Extend that test when a screen or a world gains something that needs re
 of its last emitted tick (`lastFiredTickElapsed`): the sum of every delta `tick$` emitted since
 `start()`, 0 until the first tick, frozen while paused. It does not read the parent live, so a tick
 handler reads exactly the time its tick carries, in a real browser too (a live `performance.now()`
-read runs ahead of the tick by however long the handlers before it took). Each tick's delta is
-measured on the parent's `elapsedTime` (read in the tick, never the time the parent's tick carries
-- `GgGlobalClock`'s once lagged a frame, and an app's `IClock` may emit anything) since the last
-point the clock counted up to (`lastParentTime`): the previous parent tick, `start()`, `resume()` or
-a `timeScale` change. So the first tick after `start()`/`resume()` carries only the time since that
-call - the parent's own delta covers its whole frame, which began before the call, and a long
-synchronous load before `start()` used to arrive as one huge first tick. A `timeScale` change counts
-the parent's time before it at the old scale into `pendingTime`, for the next tick. `pause()` rolls
+read runs ahead of the tick by however long the handlers before it took). Each tick's delta is the
+parent's tick delta as the parent emits it, scaled: every clock on one parent advances by the same
+amount (two worlds on the global clock both count the frame time; reading `performance.now()` in
+each handler would give the second world the first one's frame time on top), and a parent that is
+stopped and started again (its time back at 0) doesn't run its children backwards. Only the first
+tick after a call - `start()`, `resume()`, a `timeScale` change, which read the parent's live
+`elapsedTime` into `lastParentTime` and set `countingFromCall` - counts the parent's time since the
+call (`parentTime - lastParentTime`, plus `pendingTime`, the part before a `timeScale` change at the
+old scale): the parent's delta covers its whole frame, which began before the call, and a long
+synchronous load before `start()` would otherwise arrive as one huge first tick. That measure is
+used only when the parent time it counts (`pendingParentTime` plus the part since the call) lies
+between 0 and the parent's delta (1e-6 ms of rounding allowed); otherwise the parent restarted since
+the call and the parent's delta is taken whole. Negative parent deltas (a parent with a negative
+time scale) pass the same check. `pause()` rolls
 `countedElapsed` back to the last emitted tick: the time since then (part of a frame, or what
 `tickRateLimit` held back) is dropped, which is what keeps `step()` and the first tick after
 `resume()` consistent with the sum of deltas. A child of another `PausableClock` reads its parent's

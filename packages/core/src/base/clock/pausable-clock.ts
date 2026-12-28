@@ -6,10 +6,13 @@ import { IClock } from './i-clock';
  * A clock following a parent clock's ticks, with its own start, pause, time scale, tick rate limit
  * and cap on tick deltas. Its time advances in ticks: `elapsedTime` is the time of its last tick,
  * the sum of every delta it emitted since `start()`, so a tick handler reads the same time the tick
- * carries. Each tick's delta is measured on the parent's `elapsedTime` since the clock's previous
- * tick, or since the `start()`/`resume()` call for the first tick after one.
+ * carries. Each tick's delta is the parent's tick delta, scaled; the first tick after `start()`,
+ * `resume()` or a `timeScale` change counts the parent's time from that call instead.
  */
 export class PausableClock extends IClock {
+  /** Rounding allowed when a measure from a call is checked against the parent's delta, in ms. */
+  private static readonly MEASURE_TOLERANCE = 1e-6;
+
   private tickSub: Subscription | null = null;
 
   /**
@@ -61,8 +64,10 @@ export class PausableClock extends IClock {
     }
     if (this.isRunning) {
       const parentTime = this.parentClock.elapsedTime;
+      this.pendingParentTime += parentTime - this.lastParentTime;
       this.pendingTime += (parentTime - this.lastParentTime) * this._timeScale;
       this.lastParentTime = parentTime;
+      this.countingFromCall = true;
     }
     this._timeScale = value;
   }
@@ -124,8 +129,15 @@ export class PausableClock extends IClock {
   private pausedByTimescale: boolean = false;
   /** The parent's time up to which the clock has counted its time (into `pendingTime` or a tick). */
   private lastParentTime: number = 0;
+  /**
+   * Whether `lastParentTime` was read at a call (`start()`, `resume()`, a `timeScale` change) since
+   * the last parent tick, rather than taken from that tick.
+   */
+  private countingFromCall: boolean = false;
   /** Scaled time counted at a `timeScale` change since the last parent tick, for the next tick. */
   private pendingTime: number = 0;
+  /** The parent's time counted into `pendingTime`. */
+  private pendingParentTime: number = 0;
   /** The clock's time as of the last parent tick, including ticks `tickRateLimit` held back. */
   private countedElapsed: number = 0;
   /** The elapsed time of the last tick `tick$` emitted: `elapsedTime` while started. */
@@ -157,8 +169,9 @@ export class PausableClock extends IClock {
     }
     this.countedElapsed = 0;
     this.lastFiredTickElapsed = 0;
-    this.pendingTime = 0;
+    this.pendingTime = this.pendingParentTime = 0;
     this.startedAt = this.lastParentTime = this.parentClock.elapsedTime;
+    this.countingFromCall = true;
     if (this.isPaused) {
       this.pausedAt = this.startedAt;
     } else {
@@ -188,7 +201,7 @@ export class PausableClock extends IClock {
     }
     this.stopListeningTicks();
     this.countedElapsed = this.lastFiredTickElapsed;
-    this.pendingTime = 0;
+    this.pendingTime = this.pendingParentTime = 0;
     this.pausedAt = this.parentClock.elapsedTime;
     this.paused$.next(true);
   }
@@ -223,7 +236,8 @@ export class PausableClock extends IClock {
     }
     if (!this.isStopped) {
       this.lastParentTime = this.parentClock.elapsedTime;
-      this.pendingTime = 0;
+      this.pendingTime = this.pendingParentTime = 0;
+      this.countingFromCall = true;
       this.startListeningTicks();
     }
     this.pausedAt = -1;
@@ -237,7 +251,7 @@ export class PausableClock extends IClock {
     if (this.tickSub) {
       throw new Error('Clock is already ticking!');
     }
-    this.tickSub = this.parentClock.tick$.subscribe(() => this.onParentTick());
+    this.tickSub = this.parentClock.tick$.subscribe(([elapsed, delta]) => this.onParentTick(elapsed, delta));
   }
 
   /**
@@ -249,16 +263,28 @@ export class PausableClock extends IClock {
   }
 
   /**
-   * Counts the parent's time since the clock last counted it (the previous parent tick, `start()`,
-   * `resume()` or a `timeScale` change), scaled and clamped to `maxTickDelta`, and fires a tick
-   * unless `tickRateLimit` holds it back. The parent's `elapsedTime` is read, not the time its tick
-   * carries: a tick's delta covers the parent's time since its own previous tick, which may begin
-   * before this clock started.
+   * Counts the parent's tick, scaled and clamped to `maxTickDelta`, and fires a tick unless
+   * `tickRateLimit` holds it back. The parent's delta, as it emits it, is what every clock on that
+   * parent counts (each world on the global clock advances by the same frame time, whatever the
+   * worlds ticked before it took), and a parent going back to 0 (stopped and started again) doesn't
+   * run this clock backwards. Only after a `start()`, `resume()` or `timeScale` change is the
+   * parent's time measured from the call, the parent's delta covering time before it; when that
+   * measure doesn't fit within the parent's delta (the parent restarted since the call), the delta
+   * is taken whole.
    */
-  private onParentTick() {
-    const parentTime = this.parentClock.elapsedTime;
-    let delta = this.pendingTime + (parentTime - this.lastParentTime) * this._timeScale;
-    this.pendingTime = 0;
+  private onParentTick(parentTime: number, parentDelta: number) {
+    let delta = parentDelta * this._timeScale;
+    if (this.countingFromCall) {
+      const counted = this.pendingParentTime + (parentTime - this.lastParentTime);
+      if (
+        counted >= Math.min(0, parentDelta) - PausableClock.MEASURE_TOLERANCE &&
+        counted <= Math.max(0, parentDelta) + PausableClock.MEASURE_TOLERANCE
+      ) {
+        delta = this.pendingTime + (parentTime - this.lastParentTime) * this._timeScale;
+      }
+    }
+    this.countingFromCall = false;
+    this.pendingTime = this.pendingParentTime = 0;
     this.lastParentTime = parentTime;
     if (this.maxTickDelta && delta > this.maxTickDelta) {
       // the remainder is dropped, not carried over to a later tick
