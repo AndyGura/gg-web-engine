@@ -252,6 +252,11 @@ export abstract class AmmoBodyComponent<T extends Ammo.btCollisionObject> {
    */
   protected nativeDisposed: boolean = false;
 
+  /**
+   * Frees the native body, and its collision shape if `AmmoFactory` built that shape from a
+   * descriptor and this body was the last one using it (see `AmmoFactory.createRigidBodyFromShape`).
+   * Does nothing the second time.
+   */
   dispose(): void {
     if (this.nativeDisposed) {
       return;

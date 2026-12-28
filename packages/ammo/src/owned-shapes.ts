@@ -16,10 +16,10 @@ type OwnedShape = {
 /**
  * The shapes `AmmoFactory` built from descriptors, by native pointer. Bullet shapes are shared by
  * the bodies built on them (a clone shares its original's), and an app may hand the factory a shape
- * of its own (`createRigidBodyFromShape`/`createTriggerFromShape`), so a body never frees its shape
- * itself: the factory registers what it built (`ownShape`), every native body built on a shape takes
- * a use of it (`useShape`) and gives it back when it is destroyed (`releaseShape`), and the last one
- * frees it. A shape that isn't registered is the app's and is left alone. An entry lives only as
+ * of its own (`createRigidBodyFromShape`/`createTriggerFromShape`), so a body can't tell alone
+ * whether to free its shape: the factory registers what it built (`ownShape`), every native body
+ * built on a shape takes a use of it (`useShape`) and gives it back when it is destroyed
+ * (`releaseShape`), and the last one frees it. A shape that isn't registered is the app's and is left alone. An entry lives only as
  * long as its shape, since a freed pointer can be reused.
  */
 const ownedShapes = new Map<number, OwnedShape>();
@@ -58,6 +58,20 @@ export function releaseShape(shape: Ammo.btCollisionShape): void {
   const pointer = Ammo.getPointer(shape);
   const owned = ownedShapes.get(pointer);
   if (!owned || --owned.users > 0) {
+    return;
+  }
+  ownedShapes.delete(pointer);
+  freeOwned(owned);
+}
+
+/**
+ * Frees a shape the factory built that no body uses yet, with everything that belongs to it: what a
+ * `COMPOUND` built before one of its children failed. Leaves a shape in use, or not the factory's.
+ */
+export function discardShape(shape: Ammo.btCollisionShape): void {
+  const pointer = Ammo.getPointer(shape);
+  const owned = ownedShapes.get(pointer);
+  if (!owned || owned.users > 0) {
     return;
   }
   ownedShapes.delete(pointer);

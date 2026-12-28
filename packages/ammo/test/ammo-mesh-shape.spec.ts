@@ -1,5 +1,5 @@
 import { Point3, Shape3DDescriptor } from '@gg-web-engine/core';
-import { AmmoWorldComponent } from '../src';
+import { AmmoFactory, AmmoWorldComponent } from '../src';
 import Ammo from '../src/ammo.js/ammo';
 import { ownedShapeCount } from '../src/owned-shapes';
 
@@ -73,7 +73,9 @@ describe('Ammo MESH shape', () => {
     const weldedMesh = new Ammo.btTriangleMesh(true, true);
     const corners = [new Ammo.btVector3(), new Ammo.btVector3(), new Ammo.btVector3()];
     for (const face of mesh.faces) {
-      face.forEach((index, k) => corners[k].setValue(mesh.vertices[index].x, mesh.vertices[index].y, mesh.vertices[index].z));
+      face.forEach((index, k) =>
+        corners[k].setValue(mesh.vertices[index].x, mesh.vertices[index].y, mesh.vertices[index].z),
+      );
       weldedMesh.addTriangle(corners[0], corners[1], corners[2], true);
     }
     const weldedShape = new Ammo.btBvhTriangleMeshShape(weldedMesh, false, true);
@@ -142,6 +144,28 @@ describe('Ammo MESH shape', () => {
     expect(performance.now() - start).toBeLessThan(3000);
   });
 
+  it('compresses the BVH only below the 2^21 triangles a compressed node can index', async () => {
+    const w = await world();
+    const Original = (Ammo as any).btBvhTriangleMeshShape;
+    const compressed: boolean[] = [];
+    jest.spyOn(Ammo as any, 'btBvhTriangleMeshShape').mockImplementation(function (mesh: any, compress: any) {
+      compressed.push(compress);
+      // a stand-in for the 2-million-triangle BVH, which would take seconds and hundreds of MB
+      return compressed.length === 1 ? new Original(mesh, compress, true) : new Ammo.btSphereShape(1);
+    });
+    const small = w.factory.createRigidBody({ shape: { shape: 'MESH', ...grid(4) }, body: { bodyType: 'static' } });
+    // every face on the same three vertices
+    const faces = new Uint32Array(AmmoFactory.MAX_QUANTIZED_BVH_TRIANGLES * 3).map((_, i) => i % 3);
+    const big = w.factory.createRigidBody({
+      shape: { shape: 'MESH', vertices: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), faces },
+      body: { bodyType: 'static' },
+    });
+    expect(compressed).toEqual([true, false]);
+    expect(AmmoFactory.MAX_QUANTIZED_BVH_TRIANGLES).toBe(2 ** 21);
+    small.dispose();
+    big.dispose();
+  });
+
   describe('memory', () => {
     /** Counts the native triangle meshes and BVH shapes built, and which of them get destroyed. */
     const watchMeshes = () => {
@@ -201,7 +225,7 @@ describe('Ammo MESH shape', () => {
       expect(meshes.alive()).toBe(0);
     });
 
-    it("never frees a shape the app built and handed to createRigidBodyFromShape", async () => {
+    it('never frees a shape the app built and handed to createRigidBodyFromShape', async () => {
       const w = await world();
       const appMesh = new Ammo.btTriangleMesh(true, true);
       const v = [new Ammo.btVector3(0, 0, 0), new Ammo.btVector3(1, 0, 0), new Ammo.btVector3(0, 1, 0)];
@@ -241,6 +265,36 @@ describe('Ammo MESH shape', () => {
       bodies.forEach(b => b.dispose());
       expect(ownedShapeCount()).toBe(shapesBefore);
       expect(meshes.alive()).toBe(0);
+    });
+
+    it('frees what a COMPOUND built before a child that fails, and the compound', async () => {
+      const w = await world();
+      const shapesBefore = ownedShapeCount();
+      const meshes = watchMeshes();
+      const built: number[] = [];
+      const Compound = (Ammo as any).btCompoundShape;
+      jest.spyOn(Ammo as any, 'btCompoundShape').mockImplementation(function () {
+        const object = new Compound();
+        built.push(Ammo.getPointer(object));
+        return object;
+      });
+      const destroy = Ammo.destroy as unknown as jest.Mock;
+      expect(() =>
+        w.factory.createRigidBody({
+          shape: {
+            shape: 'COMPOUND',
+            children: [
+              { shape: { shape: 'BOX', dimensions: { x: 1, y: 1, z: 1 } } },
+              { shape: meshShape },
+              { shape: { shape: 'MESH', vertices: [{ x: 0, y: 0, z: 0 }], faces: [[0, 1, 2]] } },
+            ],
+          },
+          body: { bodyType: 'static' },
+        }),
+      ).toThrow();
+      expect(ownedShapeCount()).toBe(shapesBefore);
+      expect(meshes.alive()).toBe(0);
+      expect(destroy.mock.calls.map(([object]) => Ammo.getPointer(object))).toContain(built[0]);
     });
 
     it('keeps the shape of a raycast vehicle until the vehicle is disposed', async () => {

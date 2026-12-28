@@ -230,6 +230,22 @@ export function describePhysics3dContract(
             }),
           ).toThrow();
         });
+
+        it('refuses a MESH without faces with an error saying so, and the world keeps working', () => {
+          for (const shape of [
+            { shape: 'MESH', vertices: [], faces: [] },
+            { shape: 'MESH', vertices: new Float32Array(9), faces: new Uint32Array(0) },
+          ] as Shape3DDescriptor[]) {
+            expect(() => world.factory.createRigidBody({ shape, body: { bodyType: 'static', mass: 0 } })).toThrow(
+              'A MESH shape needs at least one face',
+            );
+          }
+          staticBox({ x: 0, y: 0, z: -0.5 }, { x: 10, y: 10, z: 1 });
+          const body = ball({ x: 0, y: 0, z: 3 });
+          simulate(3);
+          expect(body.position.z).toBeGreaterThan(0.2);
+          expect(body.position.z).toBeLessThan(1);
+        });
       }
 
       it('reports the transform it was created with', () => {
@@ -692,6 +708,51 @@ export function describePhysics3dContract(
           add(copy);
           simulate(3);
           expect(copy.getWheelContact(2)!.point.z).toBeCloseTo(0.03, 2);
+        });
+
+        it('keeps the wheel positions it was given when the app changes those objects afterwards', () => {
+          const chassis = world.factory.createRigidBody(
+            {
+              shape: { shape: 'BOX', dimensions: { x: 1.8, y: 4, z: 0.6 } },
+              body: { bodyType: 'dynamic', mass: CAR_MASS, canSleep: false },
+            },
+            { position: { x: 0, y: 0, z: 1 } },
+          );
+          const vehicle = world.factory.createRaycastVehicle(chassis);
+          const given = WHEEL_POSITIONS.map(p => ({ ...p }));
+          for (const position of given) {
+            vehicle.addWheel(
+              {
+                isFront: position.y > 0,
+                isLeft: position.x < 0,
+                tyreRadius: 0.35,
+                tyreWidth: 0.25,
+                frictionSlip: 1.2,
+                rollInfluence: 0.2,
+                maxTravel: 0.3,
+                position,
+              },
+              { stiffness: 30, damping: 2.3, compression: 4.4, restLength: 0.3 },
+            );
+          }
+          add(vehicle);
+          given.forEach(p => {
+            p.x += 5;
+            p.z += 1;
+          });
+          vehicle.setWheelGroundOffset(0, 0.02);
+          const copy = vehicle.clone();
+          copy.position = { x: 8, y: 0, z: 1 };
+          add(copy);
+          simulate(3);
+          for (const v of [vehicle, copy]) {
+            for (let i = 0; i < 4; i++) {
+              const center = v.getWheelTransform(i).position;
+              const local = Pnt3.rot(Pnt3.sub(center, v.position), Qtrn.conjugate(v.rotation));
+              expect(local.x).toBeCloseTo(WHEEL_POSITIONS[i].x, 1);
+              expect(v.getWheelContact(i)).not.toBeNull();
+            }
+          }
         });
       });
 

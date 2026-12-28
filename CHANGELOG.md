@@ -54,6 +54,13 @@ where one exists.
   binary is inlined in the package's `ammo.js`, so there is still no file to serve and nothing to
   configure, but a Content Security Policy has to allow WebAssembly (`'wasm-unsafe-eval'`), as for
   Rapier. Bullet's heap grows past its initial 64 MB instead of aborting with `Aborted(OOM)`.
+- ammo: a shape `AmmoFactory` builds from a descriptor (`createRigidBody`, `createTrigger`, so every
+  body a level or an entity creates) is freed when the last body using it is disposed, its clones
+  counting as users. It was never freed: a `MESH` leaked all its triangles and its BVH. A shape the
+  app builds and passes to `createRigidBodyFromShape`/`createTriggerFromShape` stays the app's.
+  Migration: an app that kept a factory-built shape (`nativeBody.getCollisionShape()`) past its
+  bodies, to build another body on it or to free it itself, now holds a freed object: build that
+  shape itself and pass it in.
 - core: a `PausableClock`'s `elapsedTime` (so also `world.worldTime`) is the time of its last tick,
   the sum of the deltas `tick$` emitted since `start()`: it equals the `elapsed` a tick carries and
   stands still between ticks. It ran live from the parent's time, ahead of the tick by the time
@@ -74,11 +81,13 @@ where one exists.
   character controller its `pushMass`, and of a rigid body or trigger its collision groups. A cloned
   car had no wheels.
 - rapier3d: `clone()` of a raycast vehicle keeps collision groups set on the vehicle after it was
-  created.
+  created, and gives the copy's wheels the positions and suspension they were added with: it used
+  the objects passed to `addWheel`, as the app may have changed them since.
 - ammo: a `MESH` shape builds in linear time (each vertex was searched for among all earlier ones:
-  1.4 s for 15k vertices) and is freed with its body. Every shape the factory builds from a
-  descriptor is freed when the last body using it (its clones) is disposed; a shape passed to
-  `createRigidBodyFromShape` stays the caller's.
+  1.4 s for 15k vertices).
+- ammo, rapier3d: a `MESH` shape without faces is refused with an error saying so. On Ammo it wrote
+  outside Bullet's memory, breaking every Ammo world on the page; on Rapier it failed later with an
+  unrelated message.
 - rapier3d: `MESH` and `CONVEX_HULL` shapes build in linear time.
 
 ## [0.0.94] - 2026-12-27

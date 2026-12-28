@@ -168,8 +168,11 @@ A large `MESH` (a level's road, streamed in pieces) builds fastest from the type
 model's geometry already has: `vertices` as a `Float32Array` of `x, y, z` per vertex and `faces` as
 a `Uint32Array` of three indices per triangle (<Api name="MeshShapeGeometry" />), with no object per
 vertex. Shared vertices stay shared, and a face index past the vertices is refused. The body and the
-physics debug view read those arrays, so leave them unchanged afterwards. A body frees its `MESH`,
-and every other shape built for it, when the last body sharing it (its clones) is disposed.
+physics debug view read those arrays, so leave them unchanged afterwards. A `MESH` needs at least
+one face. A body frees its `MESH`, and every other shape built for it, when the last body sharing it
+(its clones) is disposed. On Ammo, don't keep such a shape (`nativeBody.getCollisionShape()`) to
+build another body on or to free yourself: build that shape yourself and pass it to
+`createRigidBodyFromShape`, which leaves it yours.
 
 Every physics backend builds every shape, and `addPrimitiveRigidBody` asks the visual factory for a
 mesh of the same shape. In `@gg-web-engine/three` a `MESH` is smooth-shaded where triangles share

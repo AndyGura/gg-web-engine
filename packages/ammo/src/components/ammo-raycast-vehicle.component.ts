@@ -18,6 +18,27 @@ import { AmmoBodyComponent } from './ammo-body.component';
 import { AmmoWorldComponent } from './ammo-world.component';
 import { AmmoGgWorld, AmmoPhysicsTypeDocRepo } from '../types';
 
+/** What `AmmoRaycastVehicleComponent` keeps for one wheel. */
+type AmmoWheelState = {
+  /**
+   * What the wheel was added with, copied (`frictionSlip` kept current by `setWheelFrictionSlip`),
+   * for the ground offset's connection point and for `clone()` to add the same wheel to the copy.
+   */
+  options: WheelOptions;
+  suspension: SuspensionOptions;
+  /** Brake force, in Newtons - see `applyBrake()`. */
+  brakeForce: number;
+  /**
+   * Ground offset as last set, and the one the native connection point is shifted by
+   * (`prepareStep()` applies the first to the second) - see `setWheelGroundOffset()`.
+   */
+  groundOffset: number;
+  appliedGroundOffset: number;
+  /** Steering as last set, and as the last step used it - see `prepareStep()`. */
+  steering: number;
+  stepSteering: number;
+};
+
 /**
  * A Bullet `btRaycastVehicle` on the native rigid body of `chassisBody`. The vehicle is the one
  * component of that native body in the world: it adds and removes the body itself, and
@@ -53,25 +74,8 @@ export class AmmoRaycastVehicleComponent
   public entity: RaycastVehicle3dEntity | null = null;
   protected readonly raycaster: Ammo.btDefaultVehicleRaycaster;
 
-  /**
-   * What every wheel was added with (`frictionSlip` kept current by `setWheelFrictionSlip`), for
-   * `clone()` to add the same wheels to the copy.
-   */
-  protected readonly wheelSettings: { options: WheelOptions; suspension: SuspensionOptions }[] = [];
-
-  /** Brake force of every wheel, in Newtons - see `applyBrake()`. */
-  protected readonly brakeForces: number[] = [];
-
-  /**
-   * Ground offset of every wheel as last set, and the one its native connection point is shifted by
-   * (`prepareStep()` applies the first to the second) - see `setWheelGroundOffset()`.
-   */
-  protected readonly groundOffsets: number[] = [];
-  protected readonly appliedGroundOffsets: number[] = [];
-
-  /** Steering of every wheel as last set, and as the last step used it - see `prepareStep()`. */
-  protected readonly steering: number[] = [];
-  protected readonly stepSteering: number[] = [];
+  /** What the vehicle keeps per wheel, in the order of `addWheel` calls. */
+  protected readonly wheels: AmmoWheelState[] = [];
 
   /** Also sets the wheel rays' mask, and mirrors the groups onto `chassisBody`. */
   get interactWithCollisionGroups(): ReadonlyArray<CollisionGroup> {
@@ -196,12 +200,15 @@ export class AmmoRaycastVehicleComponent
     );
     // copied into the wheel by addWheel
     Ammo.destroy(connectionPoint);
-    this.wheelSettings.push({ options: { ...options }, suspension: { ...suspensionOptions } });
-    this.brakeForces.push(0);
-    this.groundOffsets.push(0);
-    this.appliedGroundOffsets.push(0);
-    this.steering.push(0);
-    this.stepSteering.push(0);
+    this.wheels.push({
+      options: { ...options, position: { ...options.position } },
+      suspension: { ...suspensionOptions },
+      brakeForce: 0,
+      groundOffset: 0,
+      appliedGroundOffset: 0,
+      steering: 0,
+      stepSteering: 0,
+    });
   }
 
   /**
@@ -209,14 +216,13 @@ export class AmmoRaycastVehicleComponent
    * reads and writes WASM memory outside `m_wheelInfo`. Every wheel method checks it here instead.
    */
   private hasWheel(wheelIndex: number): boolean {
-    return wheelIndex >= 0 && wheelIndex < this.steering.length;
+    return wheelIndex >= 0 && wheelIndex < this.wheels.length;
   }
 
   setWheelFrictionSlip(wheelIndex: number, frictionSlip: number): void {
     if (this.hasWheel(wheelIndex)) {
       this.nativeVehicle.getWheelInfo(wheelIndex).set_m_frictionSlip(frictionSlip);
-      const settings = this.wheelSettings[wheelIndex];
-      settings.options = { ...settings.options, frictionSlip };
+      this.wheels[wheelIndex].options.frictionSlip = frictionSlip;
     }
   }
 
@@ -235,18 +241,18 @@ export class AmmoRaycastVehicleComponent
    */
   setWheelGroundOffset(wheelIndex: number, meters: number): void {
     if (this.hasWheel(wheelIndex)) {
-      this.groundOffsets[wheelIndex] = meters;
+      this.wheels[wheelIndex].groundOffset = meters;
     }
   }
 
   getWheelGroundOffset(wheelIndex: number): number {
-    return this.hasWheel(wheelIndex) ? this.groundOffsets[wheelIndex] : 0;
+    return this.hasWheel(wheelIndex) ? this.wheels[wheelIndex].groundOffset : 0;
   }
 
   setSteering(wheelIndex: number, steering: number): void {
     if (this.hasWheel(wheelIndex)) {
       this.nativeVehicle.setSteeringValue(steering, wheelIndex);
-      this.steering[wheelIndex] = steering;
+      this.wheels[wheelIndex].steering = steering;
     }
   }
 
@@ -262,7 +268,7 @@ export class AmmoRaycastVehicleComponent
    */
   applyBrake(wheelIndex: number, force: number): void {
     if (this.hasWheel(wheelIndex)) {
-      this.brakeForces[wheelIndex] = force;
+      this.wheels[wheelIndex].brakeForce = force;
     }
   }
 
@@ -282,20 +288,20 @@ export class AmmoRaycastVehicleComponent
    * with the same values.
    */
   prepareStep(subStepLength: number): void {
-    for (let i = 0; i < this.brakeForces.length; i++) {
-      this.nativeVehicle.setBrake(this.brakeForces[i] * subStepLength, i);
-      this.stepSteering[i] = this.steering[i];
-      if (this.groundOffsets[i] !== this.appliedGroundOffsets[i]) {
+    this.wheels.forEach((wheel, i) => {
+      this.nativeVehicle.setBrake(wheel.brakeForce * subStepLength, i);
+      wheel.stepSteering = wheel.steering;
+      if (wheel.groundOffset !== wheel.appliedGroundOffset) {
         // the ground offset as a lower connection point: the ray is cast along -Z from it
-        const position = this.wheelSettings[i].options.position;
+        const position = wheel.options.position;
         this.nativeVehicle
           .getWheelInfo(i)
           .set_m_chassisConnectionPointCS(
-            AmmoBodyComponent.scratchVector(position.x, position.y, position.z - this.groundOffsets[i]),
+            AmmoBodyComponent.scratchVector(position.x, position.y, position.z - wheel.groundOffset),
           );
-        this.appliedGroundOffsets[i] = this.groundOffsets[i];
+        wheel.appliedGroundOffset = wheel.groundOffset;
       }
-    }
+    });
   }
 
   /**
@@ -348,7 +354,7 @@ export class AmmoRaycastVehicleComponent
     const q = transform.getRotation();
     const chassisRotation = { x: q.x(), y: q.y(), z: q.z(), w: q.w() };
     let point: Point3 = { x: p.x(), y: p.y(), z: p.z() };
-    const groundOffset = this.appliedGroundOffsets[wheelIndex];
+    const groundOffset = this.wheels[wheelIndex].appliedGroundOffset;
     if (groundOffset !== 0) {
       // the ray hit the real ground; the wheel met it `groundOffset` higher along the chassis' up
       point = Pnt3.add(point, Pnt3.scalarMult(Pnt3.rot(Pnt3.Z, chassisRotation), groundOffset));
@@ -357,7 +363,7 @@ export class AmmoRaycastVehicleComponent
       point,
       normal: { x: n.x(), y: n.y(), z: n.z() },
       // the wheel's axle in chassis space is +X (`wheelAxleCS`)
-      steering: this.stepSteering[wheelIndex] ?? 0,
+      steering: this.wheels[wheelIndex].stepSteering,
       chassisRotation,
       linearVelocity: this.linearVelocity,
       angularVelocity: this.angularVelocity,
@@ -379,7 +385,7 @@ export class AmmoRaycastVehicleComponent
     const quaternion = transform.getRotation();
     quaternion.normalize();
     let position: Point3 = { x: origin.x(), y: origin.y(), z: origin.z() };
-    const groundOffset = this.appliedGroundOffsets[wheelIndex] ?? 0;
+    const groundOffset = this.wheels[wheelIndex]?.appliedGroundOffset ?? 0;
     if (groundOffset !== 0) {
       // hung from the lowered connection point: back up by the offset, against the ray's direction
       const d = this.nativeVehicle.getWheelInfo(wheelIndex).get_m_raycastInfo().get_m_wheelDirectionWS();
@@ -434,9 +440,9 @@ export class AmmoRaycastVehicleComponent
    */
   public clone(): AmmoRaycastVehicleComponent {
     const copy = new AmmoRaycastVehicleComponent(this.world, this.chassisBody.clone());
-    this.wheelSettings.forEach(({ options, suspension }, i) => {
+    this.wheels.forEach(({ options, suspension, groundOffset }, i) => {
       copy.addWheel(options, suspension);
-      copy.setWheelGroundOffset(i, this.groundOffsets[i]);
+      copy.setWheelGroundOffset(i, groundOffset);
     });
     return copy;
   }

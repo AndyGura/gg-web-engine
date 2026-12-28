@@ -21,7 +21,7 @@ import { AmmoWorldComponent } from './components/ammo-world.component';
 import { AmmoPhysicsTypeDocRepo } from './types';
 import { AmmoRaycastVehicleComponent } from './components/ammo-raycast-vehicle.component';
 import { AmmoCharacterControllerComponent } from './components/ammo-character-controller.component';
-import { ownShape, useShape } from './owned-shapes';
+import { discardShape, ownShape, useShape } from './owned-shapes';
 
 /** btCollisionObject::CF_STATIC_OBJECT - not exposed as a numeric constant by the Ammo.js embind
  * bindings (only as the string-keyed `btCollisionObject_CollisionFlags` type), same reason this
@@ -51,6 +51,12 @@ const DISABLE_DEACTIVATION = 4;
  * normal along `+Z`.
  */
 export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTypeDocRepo> {
+  /**
+   * The triangle count from which a `MESH` shape's BVH is built without quantized AABB compression:
+   * a compressed node keeps a triangle's index in 21 bits (Bullet's `MAX_NUM_PARTS_IN_BITS` is 10).
+   */
+  static readonly MAX_QUANTIZED_BVH_TRIANGLES = 1 << 21;
+
   constructor(protected readonly world: AmmoWorldComponent) {}
 
   createRigidBody(
@@ -129,18 +135,22 @@ export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTy
       case 'COMPOUND':
         let cs: Ammo.btCompoundShape = new Ammo.btCompoundShape();
         const childShapes: Ammo.btCollisionShape[] = [];
-        for (const item of descriptor.children) {
-          const subShape = this.createShape(item.shape);
-          if (!subShape) {
-            continue;
+        try {
+          for (const item of descriptor.children) {
+            const subShape = this.createShape(item.shape);
+            childShapes.push(subShape);
+            const subShapeTransform = new Ammo.btTransform();
+            const pos = item.position || Pnt3.O;
+            const rot = item.rotation || Qtrn.O;
+            subShapeTransform.setOrigin(new Ammo.btVector3(pos.x, pos.y, pos.z));
+            subShapeTransform.setRotation(new Ammo.btQuaternion(rot.x, rot.y, rot.z, rot.w));
+            cs.addChildShape(subShapeTransform, subShape);
           }
-          childShapes.push(subShape);
-          const subShapeTransform = new Ammo.btTransform();
-          const pos = item.position || Pnt3.O;
-          const rot = item.rotation || Qtrn.O;
-          subShapeTransform.setOrigin(new Ammo.btVector3(pos.x, pos.y, pos.z));
-          subShapeTransform.setRotation(new Ammo.btQuaternion(rot.x, rot.y, rot.z, rot.w));
-          cs.addChildShape(subShapeTransform, subShape);
+        } catch (e) {
+          // a child that can't be built: no body will ever own the children built before it
+          Ammo.destroy(cs);
+          childShapes.forEach(discardShape);
+          throw e;
         }
         shape = cs;
         ownShape(cs, { children: childShapes });
@@ -161,6 +171,10 @@ export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTy
         // its indices. `addTriangle` with welding searched every earlier vertex for each corner
         // (quadratic in the vertex count); without it, it stored three vertices per triangle
         const { positions, indices } = meshShapeArrays(descriptor);
+        if (indices.length === 0) {
+          // Bullet's BVH build writes out of bounds and recurses until the stack runs out on none
+          throw new Error('A MESH shape needs at least one face for Ammo.js');
+        }
         const mesh = new Ammo.btTriangleMesh(true, true);
         const vertex = new Ammo.btVector3();
         for (let i = 0; i < positions.length; i += 3) {
@@ -172,8 +186,14 @@ export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTy
           mesh.addTriangleIndices(indices[i], indices[i + 1], indices[i + 2]);
         }
         // quantized AABB compression: a quarter of the BVH's memory, for a static mesh at no cost in
-        // collisions (the quantized boxes only grow, the triangles are tested exactly)
-        shape = new Ammo.btBvhTriangleMeshShape(mesh, true, true);
+        // collisions (the quantized boxes only grow, the triangles are tested exactly). Its nodes
+        // keep a triangle's index in 21 bits, the rest naming the mesh part: from 2^21 triangles
+        // on, Bullet would read parts that don't exist, so a mesh that big gets the full-size BVH
+        shape = new Ammo.btBvhTriangleMeshShape(
+          mesh,
+          indices.length / 3 < AmmoFactory.MAX_QUANTIZED_BVH_TRIANGLES,
+          true,
+        );
         ownShape(shape, { mesh });
         break;
       }

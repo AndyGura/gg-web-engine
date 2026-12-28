@@ -186,14 +186,15 @@ export class Rapier3dFactory implements IPhysicsBody3dComponentFactory<Rapier3dP
           res.push(...subDescr);
         }
         return res;
-      case 'CONVEX_HULL': {
-        const points = new Float32Array(descriptor.vertices.length * 3);
-        descriptor.vertices.forEach((p, i) => points.set([p.x, p.y, p.z], i * 3));
-        return [ColliderDesc.convexHull(points)!];
-      }
+      case 'CONVEX_HULL':
+        return [ColliderDesc.convexHull(meshShapeArrays({ vertices: descriptor.vertices, faces: [] }).positions)!];
       case 'MESH': {
         // Rapier reads both arrays when it builds the collider: typed arrays go in as they are
         const { positions, indices } = meshShapeArrays(descriptor);
+        if (indices.length === 0) {
+          // Rapier builds no collider from it, and fails later with a message naming none of this
+          throw new Error('A MESH shape needs at least one face for Rapier 3D');
+        }
         return [ColliderDesc.trimesh(positions, indices)];
       }
     }

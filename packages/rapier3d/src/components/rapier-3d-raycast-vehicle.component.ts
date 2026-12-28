@@ -233,8 +233,9 @@ export class Rapier3dRaycastVehicleComponent
       axleCs: Pnt3.X,
       restLength: suspensionOptions.restLength,
       radius: options.tyreRadius,
-      options,
-      suspension: suspensionOptions,
+      // copied: `clone()` adds the same wheels from these, whatever the app does with its objects
+      options: { ...options, position: Pnt3.clone(options.position) },
+      suspension: { ...suspensionOptions },
       brakeForce: 0,
       steering: 0,
       stepSteering: 0,

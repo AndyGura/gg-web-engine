@@ -41,9 +41,13 @@ gets double-freed.
 
 
 **`clone()` replays what the native objects can't be copied from.** Bullet has no copy of a
-`btRaycastVehicle` or its wheels, so `AmmoRaycastVehicleComponent.addWheel` keeps each wheel's
-`WheelOptions`/`SuspensionOptions` in `wheelSettings` (`setWheelFrictionSlip` updates the stored
-`frictionSlip`) and `clone()` adds the same wheels to a vehicle on `chassisBody.clone()`. That
+`btRaycastVehicle` or its wheels, so `AmmoRaycastVehicleComponent.addWheel` keeps a copy of each
+wheel's `WheelOptions` (its `position` copied too: the app's object may change afterwards) and
+`SuspensionOptions` in its `wheels` record (`setWheelFrictionSlip` updates the stored
+`frictionSlip`), and `clone()` adds the same wheels to a vehicle on `chassisBody.clone()`. Everything
+the vehicle keeps per wheel (options, brake force, steering as set and as the last step used it,
+ground offset as set and as applied) is one `AmmoWheelState` record in `wheels`, as Rapier keeps
+its `WheelEntry`s, so a new per-wheel value can't fall out of step with the others. That
 chassis copy brings the vehicle's collision groups, because the vehicle's group setters mirror them
 onto `chassisBody` and `AmmoRigidBodyComponent.clone()` passes its groups to
 `createRigidBodyFromShape`; `AmmoTriggerComponent.clone()` sets them on its copy, and
@@ -161,7 +165,10 @@ descriptor (`ownShape`, with a `MESH`'s `btTriangleMesh` and a `COMPOUND`'s chil
 `createTriggerFromShape` take a use of the shape for each native body (`useShape`); and
 `AmmoBodyComponent.dispose()` gives it back after destroying the native body (`releaseShape`),
 which frees the shape, then its mesh or children, when the count reaches 0. An unregistered shape
-(the app's) is never freed. The count is per native body, not per component: a raycast vehicle
+(the app's) is never freed, and an app must not keep a registered one past its last body (the
+rigid body's class doc says so). A `COMPOUND` whose child fails to build frees the children built
+before it and the `btCompoundShape` (`discardShape`, which frees a registered shape no body uses
+yet) before rethrowing: no body will ever take a use of them. The count is per native body, not per component: a raycast vehicle
 shares its chassis body's native body and only the vehicle disposes it, so a count per component
 would never reach 0. The registry is keyed by native pointer and an entry is deleted as its shape is
 freed, since the heap reuses pointers. The character controller builds and frees its own capsule,
@@ -929,9 +936,9 @@ setter does nothing, `getWheelFrictionSlip` returns 0, `isWheelTouchesGround` `f
 
 The axle is built from the steering the last step used, not `getSteeringValue`: an app steering
 between `simulate()` and reading the contact would otherwise turn the axle of a contact the step
-produced with the old steering. `setSteering` mirrors each wheel's value in `steering`, and
-`prepareStep` (called by `simulate()` before `stepSimulation`, see below) copies it to
-`stepSteering`. The chassis rotation and centre of mass come from one `getWorldTransform()` (a
+produced with the old steering. `setSteering` mirrors each wheel's value in its record's
+`steering`, and `prepareStep` (called by `simulate()` before `stepSimulation`, see below) copies it
+to `stepSteering`. The chassis rotation and centre of mass come from one `getWorldTransform()` (a
 `btRigidBody`'s world transform is its centre-of-mass frame).
 
 **The "ignored while not in a world" half of the contract needs an explicit guard.** `clearForces()`
@@ -1214,20 +1221,34 @@ exceeds roughly the body's own size) and `sweptSphereRadius = radius * 0.5` (Bul
 CCD setup convention, e.g. its `Kinematic`/`Chains` demos: the swept sphere approximating the moving
 shape is smaller than the shape itself, not equal to it).
 
-## `MESH` shapes: indexed, unwelded, quantized
+## `MESH` shapes: indexed, unwelded, quantized below 2^21 triangles
 
 `AmmoFactory.createShape`'s `MESH` case reads the descriptor through core's `meshShapeArrays` (typed
 arrays as given, or `Point3`s and index triples converted; indices validated, since an index past the
 vertices would make Bullet read outside the mesh) and adds each vertex once in order with
-`findOrAddVertex(v, false)` and each face with `addTriangleIndices`. `addTriangle(a, b, c, true)` -
-what it did before - welds: Bullet's `findOrAddVertex` searches every vertex added so far for each
-corner, quadratic in the vertex count (1.4 s for 15k vertices, where the indexed build takes 0.1 s
-for 58k), and the descriptor is indexed already. The triangles are the same either way, so collisions
-don't change: `ammo-mesh-shape.spec.ts` casts rays off the edges against both builds (a ray through
-a shared edge may report either triangle's normal). The `btBvhTriangleMeshShape` uses quantized AABB
-compression (a quarter of the BVH memory; the quantized boxes only grow, the triangles are tested
-exactly). A leak spec counting these constructors must track liveness per pointer: the scratch
-vector freed during the build can hand its address to the BVH shape created right after.
+`findOrAddVertex(v, false)` and each face with `addTriangleIndices`. Don't build it with
+`addTriangle(a, b, c, true)`: that welds, Bullet's `findOrAddVertex` searching every vertex added so
+far for each corner, quadratic in the vertex count (1.4 s for 15k vertices, against 0.1 s for 58k
+indexed), while the descriptor is indexed already. The triangles are the same either way:
+`ammo-mesh-shape.spec.ts` casts rays off the edges against both builds (a ray through a shared edge
+may report either triangle's normal).
+
+A `MESH` without faces is refused before anything native is built: Bullet's BVH build over zero
+triangles writes outside its memory ("memory access out of bounds") and corrupts the heap every Ammo
+world on the page shares, so every world after it fails too. The check is in the factory, not in
+`meshShapeArrays`: three draws an empty `MESH` fine, and an app may pass one as the debug
+descriptor of a body built on its own shape. Rapier refuses it with the same message (3D contract
+suite).
+
+The `btBvhTriangleMeshShape` uses quantized AABB compression (a quarter of the BVH memory; the
+quantized boxes only grow, the triangles are tested exactly) below
+`AmmoFactory.MAX_QUANTIZED_BVH_TRIANGLES` (2^21) triangles, and the full-size BVH from there on. A
+compressed node stores `(partId << 21) | triangleIndex` (Bullet's `MAX_NUM_PARTS_IN_BITS` is 10, and
+its asserts are compiled out), so a larger triangle index spills into the part bits and Bullet reads
+mesh parts that don't exist. The spec checks the flag with the BVH constructor stubbed for the big
+mesh (a real 2-million-triangle BVH takes seconds and hundreds of MB). A leak spec counting these
+constructors must track liveness per pointer: the scratch vector freed during the build can hand its
+address to the BVH shape created right after.
 
 An older bug built every triangle's three corners as `(vertices[f[0]].x, vertices[f[1]].y,
 vertices[f[2]].z)`, a degenerate point nothing collided with; `ammo-frame-rate-independence.spec.ts`'s

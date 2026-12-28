@@ -27,7 +27,7 @@ functions, hand-patched into the generated output. That's no longer necessary - 
 gg-web-engine feature, but keeping the build itself compiling against a moving Emscripten. The
 `Dockerfile` pins `emscripten/emsdk` to an exact tag instead of `:latest`, and `CMakeLists.txt`
 merges `EXTRA_EXPORTED_RUNTIME_METHODS` into `EXPORTED_RUNTIME_METHODS` and links the final
-`ammo.js`/`ammo.wasm.js` with `em++` instead of `emcc` - both required once this build was re-run
+`ammo.js` with `em++` instead of `emcc` - both required once this build was re-run
 against a current Emscripten (removed `EXTRA_EXPORTED_RUNTIME_METHODS` outright, and `emcc` no
 longer defaults to C++ linkage the way it used to, so linking Bullet's C++ objects with plain
 `emcc` fails with "undefined symbol: operator new"). If a future emsdk bump breaks the build again,
@@ -35,7 +35,7 @@ expect it to show up as one of these symptoms first.
 
 A third symptom, since the `emsdk:6.0.8` bump: newer Emscripten's Node-detection shell code emits
 `require("node:fs")` (the `node:`-prefixed scheme specifier) instead of bare `require("fs")` in the
-generated `ammo.js`/`ammo.wasm.js`. That require is dead code in a browser bundle (it's gated
+generated `ammo.js`. That require is dead code in a browser bundle (it's gated
 behind a runtime check for a Node environment), but webpack 5 treats `node:`-prefixed requires as
 an unhandled URI scheme (`UnhandledSchemeError: Reading from "node:fs" is not handled by plugins`)
 at bundle time regardless, and every consumer's `resolve.fallback: { fs: false }` - which already
