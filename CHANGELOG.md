@@ -65,6 +65,11 @@ where one exists.
   the sum of the deltas `tick$` emitted since `start()`: it equals the `elapsed` a tick carries and
   stands still between ticks. It ran live from the parent's time, ahead of the tick by the time
   spent in earlier handlers. `pause()` keeps the last tick's time.
+- core: `Trigger3dEntity.onEntityEntered`/`Trigger2dEntity.onEntityEntered` are typed `entity | null`,
+  as `onEntityLeft` already was: they emit `null` for a body that belongs to no entity, which the
+  type didn't say. Migration: with `strictNullChecks`, check the entity before using it
+  (`if (entity) world.removeEntity(entity, true)`); comparing it (`entity === player`) or testing
+  it with `instanceof` needs no change.
 
 ### Fixed
 

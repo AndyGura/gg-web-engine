@@ -323,14 +323,17 @@ const killZone = new Trigger3dEntity(
 killZone.position = { x: 0, y: 0, z: -20 }; // set the pose on the entity
 world.addEntity(killZone);
 
-killZone.onEntityEntered.subscribe(entity => world.removeEntity(entity, true));
+killZone.onEntityEntered.subscribe(entity => {
+  if (entity) world.removeEntity(entity, true);
+});
 killZone.onEntityLeft.subscribe(entity => {
   if (entity && !entity.world) console.log(entity.name, 'was removed while inside');
 });
 ```
 
 Bodies and characters both count, and the overlap is the real shapes', not their bounding boxes.
-An entity removed while inside still produces `onEntityLeft`, with its `world` already `null`. A
+Both events emit the entity the body belongs to, or `null` for a body that belongs to none (one
+built from the factory and never wrapped in an entity). An entity removed while inside still produces `onEntityLeft`, with its `world` already `null`. A
 `MESH` trigger has no inside: it reports only bodies crossing its triangles, so build volumes from
 `CONVEX_HULL` or a `COMPOUND` of convex shapes. Raycasts and character controllers pass through
 triggers. In level JSON, the `"Trigger"` class can wire `onEntityEntered` straight to a blueprint

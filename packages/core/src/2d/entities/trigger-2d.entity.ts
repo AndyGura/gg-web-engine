@@ -36,17 +36,20 @@ export class Trigger2dEntity<PTypeDoc extends PhysicsTypeDocRepo2D = PhysicsType
    * body that belongs to no entity). See `ITrigger2dComponent.onEntityEntered`.
    */
   get onEntityEntered(): Observable<
-    IEntity<
-      Point2,
-      number,
-      Gg2dWorldTypeDocRepo & {
-        pTypeDoc: PTypeDoc;
-      }
-    > &
-      IPositionable2d
+    | (IEntity<
+        Point2,
+        number,
+        Gg2dWorldTypeDocRepo & {
+          pTypeDoc: PTypeDoc;
+        }
+      > &
+        IPositionable2d)
+    | null
   > {
     return this.objectBody.onEntityEntered.pipe(
-      map(c => c.entity as IEntity<Point2, number, Gg2dWorldTypeDocPPatch<PTypeDoc>> & IPositionable2d),
+      map(
+        c => (c.entity ?? null) as (IEntity<Point2, number, Gg2dWorldTypeDocPPatch<PTypeDoc>> & IPositionable2d) | null,
+      ),
     );
   }
 
