@@ -375,6 +375,29 @@ on re-add from stored wheel options (Rapier) updates the stored options too, so 
 `removeFromWorld`/`addToWorld`. `GgCarEntity` relies on this for a handbrake that lets the rear
 tyres slide and for surface changes, instead of reaching into the backend.
 
+## Raycast vehicle component (3D only): wheel ground offset
+
+`setWheelGroundOffset(wheelIndex, meters)`/`getWheelGroundOffset` make a wheel meet the ground as if
+it were `meters` higher along the suspension axis. Neither shipped engine can change a ray's hit
+distance, so both adapters lower the wheel's native chassis connection point along the suspension
+axis by the offset (Bullet `set_m_chassisConnectionPointCS`, Rapier
+`setWheelChassisConnectionPointCs`): the ray keeps its length and line, so it hits the same ground
+point `meters` sooner, and the suspension length, spring/damper forces, travel limits and contact
+gained or lost are those of the raised ground. What the engine reports in world space is then
+corrected back by the offset along the chassis' up: `getWheelContact`'s point (the normal stays),
+and the wheel's centre in `getWheelTransform` wherever it is derived from the shifted hard point
+(Ammo; Rapier composes it from the unshifted connection point and the native suspension length,
+which already lands on the raised ground). Store the requested value and apply it to the native
+wheel right before the native step (`prepareStep`/`stepVehicleController`), so the corrections
+always use the offset the last cast was made with, and never touch the native wheel while the
+requested and applied values are equal - an offset of `0` must leave the vehicle bit for bit as it
+was (the contract suite runs the same car in two worlds, one given `0` every tick, and compares
+poses exactly). A wheel added to a rebuilt native vehicle starts at applied `0`. The forces stay at
+the ray's real hit point, which the interface doc states. Test against a twist, not a full bump:
+one raised wheel on a car with four equal springs compresses that spring and its diagonal by a
+quarter of the offset and extends the other two by a quarter (both engines agree), while the drawn
+wheel and the contact point rise by the full offset.
+
 ## Raycast vehicle component (3D only): wheel contact
 
 `IRaycastVehicleComponent.getWheelContact(wheelIndex)` returns a `WheelContact` (contact point,

@@ -557,6 +557,116 @@ export function describePhysics3dContract(
         expect(copy.position.z).toBeGreaterThan(0.45);
       });
 
+      describe('wheel ground offset', () => {
+        // the wheel's centre below its connection point, measured in the chassis' frame
+        const suspensionLength = (vehicle: IRaycastVehicleComponent, i: number): number => {
+          const center = vehicle.getWheelTransform(i).position;
+          const local = Pnt3.rot(Pnt3.sub(center, vehicle.position), Qtrn.conjugate(vehicle.rotation));
+          return WHEEL_POSITIONS[i].z - local.z;
+        };
+
+        it('meets the ground as if it were that much higher: shorter suspension, contact and wheel raised', () => {
+          const plain = car({ x: -4, y: 0, z: 1 });
+          const bumped = car({ x: 4, y: 0, z: 1 });
+          simulate(3);
+          bumped.setWheelGroundOffset(0, 0.05);
+          expect(bumped.getWheelGroundOffset(0)).toBe(0.05);
+          simulate(2);
+          const plainWheel = plain.getWheelTransform(0).position;
+          const bumpedWheel = bumped.getWheelTransform(0).position;
+          // the tyre (radius 0.35) stands on the raised ground
+          expect(plainWheel.z).toBeCloseTo(0.35, 2);
+          expect(bumpedWheel.z).toBeCloseTo(0.4, 2);
+          const contact = bumped.getWheelContact(0)!;
+          expect(contact).not.toBeNull();
+          expect(contact.point.z).toBeCloseTo(0.05, 2);
+          expect(contact.normal.z).toBeGreaterThan(0.99);
+          // a rigid chassis on four equal springs takes a bump of h under one wheel as a twist: that
+          // spring and the diagonal one compress by h/4, the other two extend by h/4
+          const shorter = (i: number) => suspensionLength(plain, i) - suspensionLength(bumped, i);
+          for (const [i, expected] of [
+            [0, 0.0125],
+            [3, 0.0125],
+            [1, -0.0125],
+            [2, -0.0125],
+          ]) {
+            expect(Math.abs(shorter(i) - expected)).toBeLessThan(0.005);
+          }
+          // the other wheels stay on the real ground
+          for (let i = 1; i < 4; i++) {
+            expect(bumped.getWheelContact(i)!.point.z).toBeCloseTo(0, 1);
+          }
+        });
+
+        it('meets a lowered ground too', () => {
+          const vehicle = car({ x: 0, y: 0, z: 1 });
+          simulate(3);
+          vehicle.setWheelGroundOffset(3, -0.05);
+          simulate(2);
+          expect(vehicle.getWheelTransform(3).position.z).toBeCloseTo(0.3, 2);
+          expect(vehicle.getWheelContact(3)!.point.z).toBeCloseTo(-0.05, 2);
+        });
+
+        it('loses the ground through an offset beyond the wheel reach', () => {
+          const vehicle = car({ x: 0, y: 0, z: 1 });
+          simulate(3);
+          expect(vehicle.isWheelTouchesGround(1)).toBe(true);
+          vehicle.setWheelGroundOffset(1, -1);
+          simulate(1 / 60);
+          expect(vehicle.isWheelTouchesGround(1)).toBe(false);
+          expect(vehicle.getWheelContact(1)).toBeNull();
+          expect(vehicle.isWheelTouchesGround(0)).toBe(true);
+        });
+
+        it('leaves a vehicle with offset 0 exactly as one never given an offset', async () => {
+          const plain = car({ x: 0, y: 0, z: 1 });
+          // the same car in a world of its own, given offset 0 on every wheel before every step
+          const mainWorld = world;
+          const mainGgWorld = ggWorld;
+          const otherWorld = createWorld();
+          await otherWorld.init();
+          world = otherWorld;
+          ggWorld = { physicsWorld: otherWorld };
+          staticBox({ x: 0, y: 0, z: -0.5 }, { x: 60, y: 60, z: 1 });
+          const zeroed = car({ x: 0, y: 0, z: 1 });
+          world = mainWorld;
+          ggWorld = mainGgWorld;
+          try {
+            for (let step = 0; step < 120; step++) {
+              for (let i = 0; i < 4; i++) {
+                zeroed.setWheelGroundOffset(i, 0);
+                plain.applyEngineForce(i, step > 60 ? 800 : 0);
+                zeroed.applyEngineForce(i, step > 60 ? 800 : 0);
+              }
+              mainWorld.simulate(STEP_MS);
+              otherWorld.simulate(STEP_MS);
+            }
+            expect(zeroed.position).toEqual(plain.position);
+            expect(zeroed.rotation).toEqual(plain.rotation);
+            for (let i = 0; i < 4; i++) {
+              expect(zeroed.getWheelTransform(i)).toEqual(plain.getWheelTransform(i));
+            }
+          } finally {
+            otherWorld.dispose();
+          }
+        });
+
+        it('keeps the offset through resetSuspension(), and clone() copies it', () => {
+          const vehicle = car({ x: 0, y: 0, z: 1 });
+          vehicle.setWheelGroundOffset(2, 0.03);
+          vehicle.resetSuspension();
+          expect(vehicle.getWheelGroundOffset(2)).toBe(0.03);
+          expect(vehicle.getWheelGroundOffset(0)).toBe(0);
+          expect(vehicle.getWheelGroundOffset(4)).toBe(0);
+          const copy = vehicle.clone();
+          expect(copy.getWheelGroundOffset(2)).toBe(0.03);
+          copy.position = { x: 8, y: 0, z: 1 };
+          add(copy);
+          simulate(3);
+          expect(copy.getWheelContact(2)!.point.z).toBeCloseTo(0.03, 2);
+        });
+      });
+
       it('reports no contact in the air or for a wheel that does not exist', () => {
         const vehicle = car({ x: 0, y: 0, z: 20 });
         simulate(1 / 60);

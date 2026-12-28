@@ -900,6 +900,14 @@ would write into freed WASM memory, since an embind call on a freed object doesn
 same reason `dispose()` clears `addedToWorld` itself: a vehicle disposed without a removal would
 otherwise keep reading the freed vehicle.
 
+`setWheelGroundOffset` (see `gg-engine-physics-adapter`'s "wheel ground offset") is applied in
+`prepareStep`: `set_m_chassisConnectionPointCS` with the wheel's position lowered by the offset,
+passed through the scratch vector (embind copies it into the struct). `getWheelContact` raises the
+contact point by the applied offset along the chassis' up from the same `getWorldTransform()`, and
+`getWheelTransform` raises the centre against `m_raycastInfo.m_wheelDirectionWS`, which the
+`updateWheelTransform` call just before recomputed from the current chassis pose. Bullet's
+`resetSuspension` leaves the connection point alone, so the offset survives it with no code.
+
 Bullet checks no wheel index either (`btAssert` is compiled out of this build): `getWheelInfo(4)`
 or `setSteeringValue(v, 4)` on a 4-wheel vehicle reads or writes WASM memory past `m_wheelInfo`
 and returns whatever is there. Every wheel-indexed method goes through `hasWheel(i)` first (a

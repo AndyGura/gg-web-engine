@@ -48,6 +48,8 @@ export const mockRaycastVehicle = (
     }),
     setWheelFrictionSlip: () => {},
     getWheelFrictionSlip: () => 1,
+    setWheelGroundOffset: jest.fn(),
+    getWheelGroundOffset: () => 0,
     getWheelTransform: () => ({ position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } }),
     resetSuspension: () => {},
     clone: () => mockRaycastVehicle(shape, bodyOptions),

@@ -29,6 +29,13 @@ where one exists.
 
 ## [Unreleased]
 
+### Added
+
+- core, ammo, rapier3d: raycast vehicles' `setWheelGroundOffset(wheel, meters)` (and
+  `getWheelGroundOffset`, also on `RaycastVehicle3dEntity`): the wheel meets the ground as if it
+  were that much higher (or lower), for road bumps and noise; its suspension, contact and drawn
+  transform follow. `clone()` copies it, `resetSuspension()` keeps it.
+
 ### Changed
 
 - core: a `PausableClock`'s `elapsedTime` (so also `world.worldTime`) is the time of its last tick,

@@ -822,7 +822,10 @@ following; a path fixed in space is written in global coordinates and mapped wit
   `downshiftMargin`, `gearEfficiencies`), rev limiter, engine braking, air drag and rolling
   resistance settings, and `GgCarEntity` exposes `computeDrive`/`applyDrive`/`selectAutoGear`/
   `applyResistance` as `protected` hooks for a subclass; `raycastVehicle.setFrictionSlip(axle, v)`
-  retunes tyre grip at runtime (a sliding handbrake, a surface change). A car's `engine.torques`
+  retunes tyre grip at runtime (a sliding handbrake, a surface change), and
+  `raycastVehicle.setWheelGroundOffset(wheelIndex, meters)` moves the ground under one wheel along
+  its suspension axis for road bumps and noise (set it every tick before the physics step; the
+  suspension, contact and drawn wheel follow; `0` is exactly no offset). A car's `engine.torques`
   push the whole car, not each driven wheel. A `RaycastVehicle3dEntity` subclass supplies its own
   wheel entities by overriding `protected createWheelEntity(options, index)` (return
   `{ entity, localRotation }`, or `null` for no wheel entity) - the vehicle names them, adds them as

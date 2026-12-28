@@ -267,6 +267,28 @@ export interface IRaycastVehicleComponent<
   getWheelFrictionSlip(wheelIndex: number): number;
 
   /**
+   * Moves the ground under a wheel by `meters` along the wheel's suspension axis (the chassis' up):
+   * the wheel meets the ground as if it were that much higher, or lower for a negative value - road
+   * bumps and surface noise, which can change every tick and differ per wheel. The suspension
+   * length, compression, spring and damper forces, grip and skid follow, the wheel can gain or lose
+   * contact through the offset (`isWheelTouchesGround`), `getWheelContact`'s point moves with it
+   * (its normal doesn't), and `getWheelTransform` draws the wheel riding the bump. A wheel in the
+   * air hangs as it would without an offset.
+   *
+   * Takes effect from the next `simulate()` step and stays until changed, through
+   * `resetSuspension()`; `clone()` copies it. `0` by default, and `0` leaves the wheel exactly as a
+   * wheel never given an offset. Both adapters move the wheel's ray along the suspension axis, so
+   * the engine applies the wheel's forces where the ray meets the real ground, `meters` from the
+   * point it reports: for offsets of centimeters this changes the chassis' pitch and roll torque
+   * negligibly. Keep the offset within the wheel's reach (`restLength + tyreRadius`): a ground
+   * raised above the wheel's connection point is out of range.
+   */
+  setWheelGroundOffset(wheelIndex: number, meters: number): void;
+
+  /** The wheel's ground offset as last set by `setWheelGroundOffset`, in meters; `0` by default. */
+  getWheelGroundOffset(wheelIndex: number): number;
+
+  /**
    * Whether the wheel's ray hit the ground in the last `simulate()` step. Like `getWheelContact`,
    * `false` from `resetSuspension()` until the next step and while the vehicle is out of a world.
    */
@@ -301,7 +323,7 @@ export interface IRaycastVehicleComponent<
 
   /**
    * A new vehicle on a clone of the chassis body, with the same wheels (each with its current
-   * `frictionSlip`) and collision groups, not added to any world.
+   * `frictionSlip` and ground offset) and collision groups, not added to any world.
    */
   clone(): IRaycastVehicleComponent;
 }

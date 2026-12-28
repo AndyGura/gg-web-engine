@@ -4,6 +4,7 @@ import {
   defaultMaxSuspensionForce,
   Frame3d,
   IRaycastVehicleComponent,
+  Pnt3,
   Point3,
   Point4,
   RaycastVehicle3dEntity,
@@ -60,6 +61,13 @@ export class AmmoRaycastVehicleComponent
 
   /** Brake force of every wheel, in Newtons - see `applyBrake()`. */
   protected readonly brakeForces: number[] = [];
+
+  /**
+   * Ground offset of every wheel as last set, and the one its native connection point is shifted by
+   * (`prepareStep()` applies the first to the second) - see `setWheelGroundOffset()`.
+   */
+  protected readonly groundOffsets: number[] = [];
+  protected readonly appliedGroundOffsets: number[] = [];
 
   /** Steering of every wheel as last set, and as the last step used it - see `prepareStep()`. */
   protected readonly steering: number[] = [];
@@ -190,6 +198,8 @@ export class AmmoRaycastVehicleComponent
     Ammo.destroy(connectionPoint);
     this.wheelSettings.push({ options: { ...options }, suspension: { ...suspensionOptions } });
     this.brakeForces.push(0);
+    this.groundOffsets.push(0);
+    this.appliedGroundOffsets.push(0);
     this.steering.push(0);
     this.stepSteering.push(0);
   }
@@ -212,6 +222,25 @@ export class AmmoRaycastVehicleComponent
 
   getWheelFrictionSlip(wheelIndex: number): number {
     return this.hasWheel(wheelIndex) ? this.nativeVehicle.getWheelInfo(wheelIndex).get_m_frictionSlip() : 0;
+  }
+
+  /**
+   * Stores the offset; `prepareStep()` moves the wheel's `m_chassisConnectionPointCS` down along
+   * its suspension axis (`-Z`) by it before the next step. Bullet casts the wheel's ray from that
+   * point with its usual length, so the ray finds the ground `meters` sooner (or later): the
+   * suspension length, the forces derived from it, the contact gained or lost and the travel limits
+   * are those of a ground `meters` higher. `getWheelContact` and `getWheelTransform` move the
+   * contact point and the wheel back up by the offset; the forces stay where Bullet applies them, at
+   * the ray's hit on the real ground.
+   */
+  setWheelGroundOffset(wheelIndex: number, meters: number): void {
+    if (this.hasWheel(wheelIndex)) {
+      this.groundOffsets[wheelIndex] = meters;
+    }
+  }
+
+  getWheelGroundOffset(wheelIndex: number): number {
+    return this.hasWheel(wheelIndex) ? this.groundOffsets[wheelIndex] : 0;
   }
 
   setSteering(wheelIndex: number, steering: number): void {
@@ -256,6 +285,16 @@ export class AmmoRaycastVehicleComponent
     for (let i = 0; i < this.brakeForces.length; i++) {
       this.nativeVehicle.setBrake(this.brakeForces[i] * subStepLength, i);
       this.stepSteering[i] = this.steering[i];
+      if (this.groundOffsets[i] !== this.appliedGroundOffsets[i]) {
+        // the ground offset as a lower connection point: the ray is cast along -Z from it
+        const position = this.wheelSettings[i].options.position;
+        this.nativeVehicle
+          .getWheelInfo(i)
+          .set_m_chassisConnectionPointCS(
+            AmmoBodyComponent.scratchVector(position.x, position.y, position.z - this.groundOffsets[i]),
+          );
+        this.appliedGroundOffsets[i] = this.groundOffsets[i];
+      }
     }
   }
 
@@ -307,12 +346,19 @@ export class AmmoRaycastVehicleComponent
     const transform = this.nativeBody.getWorldTransform();
     const c = transform.getOrigin();
     const q = transform.getRotation();
+    const chassisRotation = { x: q.x(), y: q.y(), z: q.z(), w: q.w() };
+    let point: Point3 = { x: p.x(), y: p.y(), z: p.z() };
+    const groundOffset = this.appliedGroundOffsets[wheelIndex];
+    if (groundOffset !== 0) {
+      // the ray hit the real ground; the wheel met it `groundOffset` higher along the chassis' up
+      point = Pnt3.add(point, Pnt3.scalarMult(Pnt3.rot(Pnt3.Z, chassisRotation), groundOffset));
+    }
     return buildWheelContact({
-      point: { x: p.x(), y: p.y(), z: p.z() },
+      point,
       normal: { x: n.x(), y: n.y(), z: n.z() },
       // the wheel's axle in chassis space is +X (`wheelAxleCS`)
       steering: this.stepSteering[wheelIndex] ?? 0,
-      chassisRotation: { x: q.x(), y: q.y(), z: q.z(), w: q.w() },
+      chassisRotation,
       linearVelocity: this.linearVelocity,
       angularVelocity: this.angularVelocity,
       centerOfMass: { x: c.x(), y: c.y(), z: c.z() },
@@ -332,8 +378,15 @@ export class AmmoRaycastVehicleComponent
     const origin = transform.getOrigin();
     const quaternion = transform.getRotation();
     quaternion.normalize();
+    let position: Point3 = { x: origin.x(), y: origin.y(), z: origin.z() };
+    const groundOffset = this.appliedGroundOffsets[wheelIndex] ?? 0;
+    if (groundOffset !== 0) {
+      // hung from the lowered connection point: back up by the offset, against the ray's direction
+      const d = this.nativeVehicle.getWheelInfo(wheelIndex).get_m_raycastInfo().get_m_wheelDirectionWS();
+      position = Pnt3.sub(position, Pnt3.scalarMult({ x: d.x(), y: d.y(), z: d.z() }, groundOffset));
+    }
     return {
-      position: { x: origin.x(), y: origin.y(), z: origin.z() },
+      position,
       rotation: { x: quaternion.x(), y: quaternion.y(), z: quaternion.z(), w: quaternion.w() },
     };
   }
@@ -376,14 +429,15 @@ export class AmmoRaycastVehicleComponent
 
   /**
    * A new vehicle on a clone of the chassis body (which brings this vehicle's collision groups,
-   * mirrored onto `chassisBody`), with the same wheels, each with its current `frictionSlip`. Not
-   * added to any world; steering, engine and brake forces start at 0.
+   * mirrored onto `chassisBody`), with the same wheels, each with its current `frictionSlip` and
+   * ground offset. Not added to any world; steering, engine and brake forces start at 0.
    */
   public clone(): AmmoRaycastVehicleComponent {
     const copy = new AmmoRaycastVehicleComponent(this.world, this.chassisBody.clone());
-    for (const { options, suspension } of this.wheelSettings) {
+    this.wheelSettings.forEach(({ options, suspension }, i) => {
       copy.addWheel(options, suspension);
-    }
+      copy.setWheelGroundOffset(i, this.groundOffsets[i]);
+    });
     return copy;
   }
 

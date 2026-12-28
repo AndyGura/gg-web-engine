@@ -893,6 +893,14 @@ suite's `raycast vehicle` "driving fast" test (wheel and contact point under the
 at 30 m/s), "drops onto its springs" test (contact points stay at ground height) and "rolled
 chassis lands" test (contact point on the wheel's ray to 0.1 mm).
 
+`setWheelGroundOffset` (see `gg-engine-physics-adapter`'s "wheel ground offset") lowers the native
+connection point in `stepVehicleController` (`setWheelChassisConnectionPointCs`), once per change,
+and `attachWheel` resets `appliedGroundOffset` to 0 for the new native wheel. `currentWheelRay`
+keeps the wheel's connection point as given: `getWheelTransform` hangs the wheel from it by the
+native suspension length, which is measured from the lowered point and so already lands on the
+raised ground. `getWheelContact` carries the cast distance from the lowered hard point (where the
+ray started), slides onto the real ground plane as before, then raises the point by the offset.
+
 `currentWheelRay` reads the chassis pose from the native body on every
 `getWheelTransform`/`getWheelContact` call, not cached between steps: a cache cleared only by this
 class's own setters would leave the wheel meshes at the old pose after a write through `nativeBody`
