@@ -463,7 +463,10 @@ touching this again:
   collisions. A test has to collide two clones, because Rapier reports a contact when either collider
   asks for events (`rapier-3d-rigid-body-clone.spec.ts`). `Rapier2dRigidBodyComponent
   .factoryProps` rebuilds fresh descriptors the same way (`rapier-2d-rigid-body-clone.spec.ts`),
-  and both `clone()`s copy `collisionGroups` onto the copy. Handing the copy the *same*
+  and both `clone()`s copy `collisionGroups` onto the copy. `Rapier3dRaycastVehicleComponent.clone()`
+  builds on `chassisBody.clone()`, which holds the groups the chassis was built with, so it sets the
+  vehicle's own current groups on the copy itself (groups set on the vehicle after creation were
+  lost). Handing the copy the *same*
   `RigidBodyDesc`/`ColliderDesc[]` instances is not an option in either package: `removeFromWorld`
   writes the live pose and velocity into `_bodyDescr`, so an original and a clone sharing it would
   overwrite each other's stored pose on every removal (the "keeps its own pose" test in the 2D

@@ -47,6 +47,11 @@ where one exists.
 - core: `CarHandlingController` no longer steers faster than `maxSteerDeltaPerSecond` while a
   gamepad stick, touch stick or tilt input moves (up to twice the rate: a step per tick and another
   per change of the input).
+- ammo: `clone()` of a raycast vehicle copies its wheels (with their current `frictionSlip`), of a
+  character controller its `pushMass`, and of a rigid body or trigger its collision groups. A cloned
+  car had no wheels.
+- rapier3d: `clone()` of a raycast vehicle keeps collision groups set on the vehicle after it was
+  created.
 
 ## [0.0.94] - 2026-12-27
 

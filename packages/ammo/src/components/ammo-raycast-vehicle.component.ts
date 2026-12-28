@@ -52,6 +52,12 @@ export class AmmoRaycastVehicleComponent
   public entity: RaycastVehicle3dEntity | null = null;
   protected readonly raycaster: Ammo.btDefaultVehicleRaycaster;
 
+  /**
+   * What every wheel was added with (`frictionSlip` kept current by `setWheelFrictionSlip`), for
+   * `clone()` to add the same wheels to the copy.
+   */
+  protected readonly wheelSettings: { options: WheelOptions; suspension: SuspensionOptions }[] = [];
+
   /** Brake force of every wheel, in Newtons - see `applyBrake()`. */
   protected readonly brakeForces: number[] = [];
 
@@ -112,7 +118,6 @@ export class AmmoRaycastVehicleComponent
   }
 
   get wheelSpeed(): number {
-    // FIXME not correct (shows chassis speed in world)
     return this.nativeVehicle.getCurrentSpeedKmHour() / 3.6;
   }
 
@@ -183,6 +188,7 @@ export class AmmoRaycastVehicleComponent
     );
     // copied into the wheel by addWheel
     Ammo.destroy(connectionPoint);
+    this.wheelSettings.push({ options: { ...options }, suspension: { ...suspensionOptions } });
     this.brakeForces.push(0);
     this.steering.push(0);
     this.stepSteering.push(0);
@@ -199,6 +205,8 @@ export class AmmoRaycastVehicleComponent
   setWheelFrictionSlip(wheelIndex: number, frictionSlip: number): void {
     if (this.hasWheel(wheelIndex)) {
       this.nativeVehicle.getWheelInfo(wheelIndex).set_m_frictionSlip(frictionSlip);
+      const settings = this.wheelSettings[wheelIndex];
+      settings.options = { ...settings.options, frictionSlip };
     }
   }
 
@@ -366,8 +374,17 @@ export class AmmoRaycastVehicleComponent
     this.clearWheelContacts();
   }
 
+  /**
+   * A new vehicle on a clone of the chassis body (which brings this vehicle's collision groups,
+   * mirrored onto `chassisBody`), with the same wheels, each with its current `frictionSlip`. Not
+   * added to any world; steering, engine and brake forces start at 0.
+   */
   public clone(): AmmoRaycastVehicleComponent {
-    return new AmmoRaycastVehicleComponent(this.world, this.chassisBody.clone());
+    const copy = new AmmoRaycastVehicleComponent(this.world, this.chassisBody.clone());
+    for (const { options, suspension } of this.wheelSettings) {
+      copy.addWheel(options, suspension);
+    }
+    return copy;
   }
 
   resetMotion() {

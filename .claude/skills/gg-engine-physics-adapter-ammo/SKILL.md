@@ -33,6 +33,16 @@ since Bullet shapes aren't owned by the collision object referencing them).
 gets double-freed.
 
 
+**`clone()` replays what the native objects can't be copied from.** Bullet has no copy of a
+`btRaycastVehicle` or its wheels, so `AmmoRaycastVehicleComponent.addWheel` keeps each wheel's
+`WheelOptions`/`SuspensionOptions` in `wheelSettings` (`setWheelFrictionSlip` updates the stored
+`frictionSlip`) and `clone()` adds the same wheels to a vehicle on `chassisBody.clone()`. That
+chassis copy brings the vehicle's collision groups, because the vehicle's group setters mirror them
+onto `chassisBody` and `AmmoRigidBodyComponent.clone()` passes its groups to
+`createRigidBodyFromShape`; `AmmoTriggerComponent.clone()` sets them on its copy, and
+`AmmoCharacterControllerComponent.clone()` passes `pushMass` with the other options (left out, the
+constructor merged the default 80 back in). The contract suite's clone tests cover all four.
+
 **The vehicle is the one component of that native body in the world.** Its `addToWorld`/
 `removeFromWorld` go through `AmmoRigidBodyComponent`'s own (add/remove the native rigid body with
 the vehicle's own collision masks, emit `added$`/`removed$` for the vehicle), plus the action and

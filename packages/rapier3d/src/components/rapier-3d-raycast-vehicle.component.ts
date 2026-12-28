@@ -391,8 +391,15 @@ export class Rapier3dRaycastVehicleComponent
     this.castFrameDelta = this.castFrameDelta ? delta.compose(this.castFrameDelta) : delta;
   }
 
+  /**
+   * A new vehicle on a clone of the chassis body, with the same wheels (each with its current
+   * `frictionSlip`) and this vehicle's collision groups, which may have changed since the chassis
+   * body was built. Not added to any world; steering, engine and brake forces start at 0.
+   */
   public clone(): Rapier3dRaycastVehicleComponent {
     const comp = new Rapier3dRaycastVehicleComponent(this.world, this.chassisBody.clone());
+    comp.ownCollisionGroups = this.ownCollisionGroups;
+    comp.interactWithCollisionGroups = this.interactWithCollisionGroups;
     for (const wheel of this.wheels) {
       comp.addWheel(wheel.options, wheel.suspension);
     }

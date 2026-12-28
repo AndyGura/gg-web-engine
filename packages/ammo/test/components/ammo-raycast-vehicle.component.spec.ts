@@ -171,6 +171,34 @@ describe('AmmoRaycastVehicleComponent', () => {
     expect(vehicle.getWheelFrictionSlip(0)).not.toBeCloseTo(0.3, 6);
   });
 
+  it("clones with every wheel's native settings, its current grip and its collision groups", () => {
+    const vehicle = createVehicle(world, factory, { x: 0, y: 0, z: 3 });
+    const g = world.registerCollisionGroup();
+    vehicle.ownCollisionGroups = vehicle.interactWithCollisionGroups = [world.mainCollisionGroup, g];
+    vehicle.setWheelFrictionSlip(3, 2.5);
+    const copy = vehicle.clone();
+    expect(copy.nativeVehicle.getNumWheels()).toBe(4);
+    for (let i = 0; i < 4; i++) {
+      const a = vehicle.nativeVehicle.getWheelInfo(i);
+      const b = copy.nativeVehicle.getWheelInfo(i);
+      expect(b.get_m_suspensionStiffness()).toBeCloseTo(a.get_m_suspensionStiffness());
+      expect(b.get_m_wheelsDampingRelaxation()).toBeCloseTo(a.get_m_wheelsDampingRelaxation());
+      expect(b.get_m_wheelsDampingCompression()).toBeCloseTo(a.get_m_wheelsDampingCompression());
+      expect(b.get_m_wheelsRadius()).toBeCloseTo(a.get_m_wheelsRadius());
+      expect(b.get_m_maxSuspensionTravelCm()).toBeCloseTo(a.get_m_maxSuspensionTravelCm());
+      expect(b.get_m_maxSuspensionForce()).toBeCloseTo(a.get_m_maxSuspensionForce());
+      expect(b.get_m_rollInfluence()).toBeCloseTo(a.get_m_rollInfluence());
+      expect(b.get_m_frictionSlip()).toBeCloseTo(a.get_m_frictionSlip());
+      expect(b.get_m_bIsFrontWheel()).toBe(a.get_m_bIsFrontWheel());
+    }
+    expect(copy.getWheelFrictionSlip(3)).toBeCloseTo(2.5);
+    // the chassis the copy is built on carries the vehicle's groups too
+    expect([...copy.chassisBody.interactWithCollisionGroups].sort()).toEqual([world.mainCollisionGroup, g].sort());
+    expect([...copy.ownCollisionGroups].sort()).toEqual([world.mainCollisionGroup, g].sort());
+    copy.dispose();
+    vehicle.dispose();
+  });
+
   it('ignores a wheel index past its wheels', () => {
     const floor = createFloor(factory, 0);
     floor.addToWorld({ physicsWorld: world } as any);

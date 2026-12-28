@@ -804,7 +804,9 @@ It checks the API contract every adapter of that dimension shares: default gravi
 in 2D, 9.82 m/s²), `simulate()` in milliseconds, lengths in meters in both dimensions, velocity,
 impulse, force and torque units (m/s, N·s, N, N·m with kg), every shape, `children`/`added$`/`removed$`,
 collision events and groups, triggers (polled with `checkOverlaps()` every step, as
-`Trigger(2d|3d)Entity` does), raycasts, sleep/wake, clone, and the character controller's axes,
+`Trigger(2d|3d)Entity` does), raycasts, sleep/wake, clone (the copy keeps every setting the
+interface can read back - body options, collision groups set before or after creation, a vehicle's
+wheels and their current grip, a character's `pushMass`), and the character controller's axes,
 grounding and wall blocking. It never compares trajectories between backends, so its tolerances are
 wide. A shape the native engine can't build goes in `unsupportedShapes`, and the suite then requires
 creating it to throw; list the same gap in the README FAQ. When a contract test fails, fix the

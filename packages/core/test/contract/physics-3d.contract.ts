@@ -306,6 +306,20 @@ export function describePhysics3dContract(
         expect(body.position.x).toBeCloseTo(1);
       });
 
+      it('clones with the same friction, restitution and collision groups', () => {
+        const g = world.registerCollisionGroup();
+        const body = world.factory.createRigidBody({
+          shape: { shape: 'SPHERE', radius: 0.5 },
+          body: { bodyType: 'dynamic', mass: 2, friction: 0.3, restitution: 0.6, ownCollisionGroups: [g] },
+        });
+        // groups changed after the body was built count too
+        body.interactWithCollisionGroups = [world.mainCollisionGroup, g];
+        const copy = body.clone();
+        expect(copy.bodyOptions).toEqual(body.bodyOptions);
+        expect(copy.ownCollisionGroups).toEqual([g]);
+        expect([...copy.interactWithCollisionGroups].sort()).toEqual([world.mainCollisionGroup, g].sort());
+      });
+
       it('fires onCollisionStart on both bodies when they touch', () => {
         world.gravity = { x: 0, y: 0, z: 0 };
         const a = ball({ x: -2, y: 0, z: 0 });
@@ -423,6 +437,17 @@ export function describePhysics3dContract(
         expect(entered).toContain(inG);
         expect(entered).not.toContain(inMain);
       });
+
+      it('clones with the same collision groups', () => {
+        const g = world.registerCollisionGroup();
+        const trigger = world.factory.createTrigger({ shape: 'BOX', dimensions: { x: 2, y: 2, z: 2 } });
+        trigger.ownCollisionGroups = [g];
+        trigger.interactWithCollisionGroups = [world.mainCollisionGroup, g];
+        const copy = trigger.clone();
+        expect(copy).not.toBe(trigger);
+        expect(copy.ownCollisionGroups).toEqual([g]);
+        expect([...copy.interactWithCollisionGroups].sort()).toEqual([world.mainCollisionGroup, g].sort());
+      });
     });
 
     describe('raycast', () => {
@@ -509,6 +534,27 @@ export function describePhysics3dContract(
         // the wheels carry the car's weight (N), give or take what the springs still oscillate
         expect(load).toBeGreaterThan(CAR_MASS * 9.8 * 0.8);
         expect(load).toBeLessThan(CAR_MASS * 9.8 * 1.2);
+      });
+
+      it('clones with its wheels, their current grip and its collision groups, and the copy settles on them', () => {
+        const g = world.registerCollisionGroup();
+        const vehicle = car({ x: 0, y: 0, z: 1 });
+        vehicle.ownCollisionGroups = [world.mainCollisionGroup, g];
+        vehicle.setWheelFrictionSlip(2, 0.7);
+        const copy = vehicle.clone();
+        expect(copy).not.toBe(vehicle);
+        expect([...copy.ownCollisionGroups].sort()).toEqual([world.mainCollisionGroup, g].sort());
+        copy.position = { x: 8, y: 0, z: 1 };
+        add(copy);
+        simulate(3);
+        for (let i = 0; i < 4; i++) {
+          copy.getWheelTransform(i);
+          expect(copy.getWheelContact(i)).not.toBeNull();
+        }
+        expect(copy.getWheelFrictionSlip(2)).toBeCloseTo(0.7);
+        expect(copy.getWheelFrictionSlip(0)).toBeCloseTo(1.2);
+        // on its wheels: the chassis' bottom (0.3 below its centre) stays clear of the ground
+        expect(copy.position.z).toBeGreaterThan(0.45);
       });
 
       it('reports no contact in the air or for a wheel that does not exist', () => {
@@ -873,6 +919,29 @@ export function describePhysics3dContract(
         expect(character.position.x - start.x).toBeGreaterThan(1.3);
         expect(character.position.x - start.x).toBeLessThan(1.7);
         expect(Math.abs(character.position.y - start.y)).toBeLessThan(0.05);
+      });
+
+      it('clones with the same pushMass', () => {
+        const pusher = world.factory.createCharacterController(
+          { radius: 0.3, centersDistance: 1, pushMass: 0 },
+          { position: { x: 5, y: 5, z: 0.85 } },
+        );
+        const copy = add(pusher.clone());
+        const box = add(
+          world.factory.createRigidBody(
+            { shape: { shape: 'BOX', dimensions: { x: 0.5, y: 0.5, z: 0.5 } }, body: { bodyType: 'dynamic', mass: 1 } },
+            { position: { x: 6, y: 5, z: 0.25 } },
+          ),
+        );
+        simulate(0.5);
+        const start = box.position;
+        for (let i = 0; i < 60; i++) {
+          copy.move({ x: 0.05, y: 0, z: -0.01 }, STEP_MS / 1000);
+          world.simulate(STEP_MS);
+        }
+        // with no push mass the copy walks into the light box like into a wall
+        expect(Math.abs(box.position.x - start.x)).toBeLessThan(0.05);
+        expect(copy.position.x).toBeLessThan(5.8);
       });
 
       it('does not walk through a wall', () => {

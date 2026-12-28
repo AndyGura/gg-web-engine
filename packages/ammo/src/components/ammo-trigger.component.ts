@@ -415,11 +415,18 @@ export class AmmoTriggerComponent
     this.pairCache.clear();
   }
 
+  /**
+   * A trigger with the same shape and collision groups at this trigger's current pose, not added to
+   * any world. The copy shares this trigger's native collision shape.
+   */
   clone(): AmmoTriggerComponent {
-    return this.world.factory.createTriggerFromShape(this._nativeBody.getCollisionShape(), this.shape, {
+    const copy = this.world.factory.createTriggerFromShape(this._nativeBody.getCollisionShape(), this.shape, {
       position: this.position,
       rotation: this.rotation,
     });
+    copy.ownCollisionGroups = this.ownCollisionGroups;
+    copy.interactWithCollisionGroups = this.interactWithCollisionGroups;
+    return copy;
   }
 
   addToWorld(world: AmmoGgWorld) {

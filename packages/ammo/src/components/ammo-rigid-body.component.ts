@@ -266,9 +266,9 @@ export class AmmoRigidBodyComponent
   }
 
   /**
-   * Creates a body with the same shape, body type, mass, friction, restitution, `ccd` and
-   * `canSleep`, at this body's current pose, not added to any world. The copy shares this body's
-   * native collision shape. Collision groups are not copied.
+   * Creates a body with the same shape, body type, mass, friction, restitution, `ccd`, `canSleep`
+   * and collision groups, at this body's current pose, not added to any world. The copy shares this
+   * body's native collision shape.
    */
   clone(): AmmoRigidBodyComponent {
     return this.world.factory.createRigidBodyFromShape(
@@ -281,6 +281,8 @@ export class AmmoRigidBodyComponent
         restitution: this._nativeBody.getRestitution(),
         ccd: this.ccd,
         canSleep: this.canSleep,
+        ownCollisionGroups: this.ownCollisionGroups,
+        interactWithCollisionGroups: this.interactWithCollisionGroups,
       },
       {
         position: this.position,

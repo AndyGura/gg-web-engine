@@ -822,6 +822,7 @@ export class AmmoCharacterControllerComponent
         up: this._up,
         ownCollisionGroups: this.ownCollisionGroups,
         interactWithCollisionGroups: this.interactWithCollisionGroups,
+        pushMass: this.resolvedOptions.pushMass,
       },
       { position: this.position, rotation: this.rotation },
     );

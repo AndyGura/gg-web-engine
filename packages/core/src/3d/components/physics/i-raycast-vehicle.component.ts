@@ -300,8 +300,8 @@ export interface IRaycastVehicleComponent<
   resetSuspension(): void;
 
   /**
-   * A new vehicle on a clone of the chassis body, not added to any world. `packages/rapier3d`
-   * copies the wheels as well; `packages/ammo`'s copy has none, so add them with `addWheel`.
+   * A new vehicle on a clone of the chassis body, with the same wheels (each with its current
+   * `frictionSlip`) and collision groups, not added to any world.
    */
   clone(): IRaycastVehicleComponent;
 }
