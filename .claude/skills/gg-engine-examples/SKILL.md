@@ -229,7 +229,18 @@ adapter's renderer compares against the other copy's, treats the fill as a textu
 classes and rxjs types fail similarly). The script's `dedupe_peer_deps` replaces the example's copy of
 each linked package's peer with a symlink to the copy that package resolves, which fixes webpack and
 `tsc` at once. A published install never has the problem
-(peers dedupe). To confirm one copy in a running dev server: `curl -s localhost:<port>/main.js | grep
+(peers dedupe). The symlinked copy still resolves its own dependencies from the example's
+`node_modules` (Angular's `preserveSymlinks`, and webpack resolving a symlink's imports where the
+symlink is), installed for the example's pin: when the engine's pixi.js/three/firebase are newer
+than the example pins, the engine's copy loads the example's old dependencies (pixi.js 8.23 imports
+`colord`, 8.22 shipped `@pixi/colord`; firebase 13 loaded an app's 12.x `@firebase/*`). So before
+`npm install` the script's `align_library_pins` rewrites every such library the example pins (in
+`dependencies` or `devDependencies`) to the version installed for the engine, found the way the
+dedupe step finds the copy, and it deletes `.angular/cache` (an Angular app's pre-bundled
+dependencies, made from the libraries as they were before the run) at the end. It reads the pristine
+`package.json`, before the `@gg-web-engine/*` lines are stripped. Verified on a clone of an Angular
+app pinning older pixi.js/three/firebase: pins rewritten, every deduped library at the pin's version,
+the dev server pre-bundling them with no resolve error. To confirm one copy in a running dev server: `curl -s localhost:<port>/main.js | grep
 -o '"[^"]*node_modules/pixi.js/lib/index.mjs"' | sort -u` prints one path.
 
 The script resets `package.json`/`tsconfig.json`/`webpack.dev.config.js`/`angular.json` with `git

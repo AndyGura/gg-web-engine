@@ -52,6 +52,53 @@ for (const pkgDir of process.argv.slice(2)) {
 NODE
 }
 
+# The dedupe step above makes the example load the engine's copy of each library, but that copy then
+# resolves its own dependencies from the example's node_modules (Angular builds with
+# `preserveSymlinks`, and webpack resolves a symlinked package's imports from where the symlink
+# is): installed for the example's pin, which differs from the engine's whenever the two have
+# drifted apart (pixi.js 8.23 imports `colord` where 8.22 had `@pixi/colord`; firebase 13 would
+# load the example's 12.x `@firebase/*`). So before `npm install`, every library a linked package
+# depends on (or takes as a peer) that the example pins too is pinned to the version installed for
+# the engine, found the way dedupe_peer_deps finds the copy. Must run on the pristine package.json,
+# before the `@gg-web-engine/*` lines are stripped.
+function align_library_pins {
+  node - "$@" <<'NODE'
+const fs = require('fs');
+const path = require('path');
+const text = fs.readFileSync('package.json', 'utf8');
+const example = JSON.parse(text);
+const indent = (/^\{\r?\n([ \t]+)"/.exec(text) || [, '  '])[1];
+let changed = false;
+for (const pkgDir of process.argv.slice(2)) {
+  const pkg = require(path.join(pkgDir, 'package.json'));
+  const libs = Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies });
+  for (const dep of libs.filter(d => !d.startsWith('@gg-web-engine/'))) {
+    let installed = null;
+    for (let dir = pkgDir; ; dir = path.dirname(dir)) {
+      const candidate = path.join(dir, 'node_modules', dep, 'package.json');
+      if (fs.existsSync(candidate)) {
+        installed = JSON.parse(fs.readFileSync(candidate, 'utf8')).version;
+        break;
+      }
+      if (path.dirname(dir) === dir) break;
+    }
+    if (!installed) continue;
+    for (const section of ['dependencies', 'devDependencies']) {
+      const pin = example[section] && example[section][dep];
+      if (pin !== undefined && pin !== installed) {
+        example[section][dep] = installed;
+        changed = true;
+        console.log(`pinned ${dep} ${pin} -> ${installed} (the engine's)`);
+      }
+    }
+  }
+}
+if (changed) {
+  fs.writeFileSync('package.json', JSON.stringify(example, null, indent) + (text.endsWith('\n') ? '\n' : ''));
+}
+NODE
+}
+
 # Examples that reference a shared examples/assets asset ship webpack.dev.config.js with a
 # devServer.static block commented out by default (see gg-engine-examples's "Adding a shared asset
 # under examples/assets"), since a standalone clone of just that example directory has no sibling
@@ -86,6 +133,7 @@ do
 done
 
 # perform patch
+align_library_pins $link_paths
 sedi '/@gg-web-engine\//d' ./package.json
 npm install
 # link by local path rather than the global `npm link` store: no dependency on some other command
@@ -94,4 +142,7 @@ npm install
 npm link $link_paths
 dedupe_peer_deps $link_paths
 fix_dev_server_assets
+# Angular's dev server keeps pre-bundled dependencies in .angular/cache, made from what the libraries
+# were before this run (another version, or a copy the dedupe step has replaced since)
+rm -rf .angular/cache
 popd

@@ -139,6 +139,11 @@ bash etc/switch_example_to_local_gg.sh examples/3d/<example-dir>
 cd examples/3d/<example-dir> && npm start     # webpack-dev-server
 ```
 
+The script also works for an app outside this repo (pass its directory). It pins the libraries the
+engine packages use (pixi.js, three, firebase, ...) to the engine's installed versions in the
+example's `package.json` before installing, so the two never mix versions; `package.json` is reset
+from git on every run and must not be committed in that state.
+
 With `npm run build:watch` and the example's dev server both running, any edit under
 `packages/*/src` shows up in the browser without another step. Undo the link with
 `bash etc/restore_example_from_local_gg.sh examples/3d/<example-dir>`. The

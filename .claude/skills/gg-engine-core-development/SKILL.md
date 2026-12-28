@@ -2805,7 +2805,9 @@ Caveats:
   member ...` although core's own tests pass: rebuild core first (`npx tsc -b` at the root, or
   `npm run build -w packages/core`).
 - `switch_example_to_local_gg.sh` always resets the example's `package.json`/`tsconfig.json` to
-  their committed state before patching (so re-running it is safe); undo it with
+  their committed state before patching (so re-running it is safe), pins every library a linked
+  package uses that the example pins too to the engine's installed version (see
+  `gg-engine-examples` for why), and deletes `.angular/cache`; undo it with
   `etc/restore_example_from_local_gg.sh examples/<example-dir>` to go back to the published
   `@gg-web-engine/*` versions.
 - If you ever add a new `packages/<name>/tsconfig.json` (new adapter package) or otherwise touch
