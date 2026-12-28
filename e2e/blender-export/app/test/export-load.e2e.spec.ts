@@ -226,6 +226,11 @@ describe('material settings', () => {
     expect([g, b, a]).toEqual([0, 0, 1]);
   });
 
+  it('leaves out a material no object uses, whatever its custom properties say', () => {
+    const gltf = readGlbJson(MATERIALS_FIXTURE_NAME);
+    expect(gltf.materials.map((m: any) => m.name)).not.toContain('UnusedMaterial');
+  });
+
   it('leaves a file exported without material settings with no unlit material', () => {
     const gltf = readGlbJson(FIXTURE_NAME);
     expect(gltf.extensionsUsed ?? []).not.toContain('KHR_materials_unlit');

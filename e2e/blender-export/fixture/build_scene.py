@@ -121,7 +121,9 @@ def add_material_fixture():
     """Two meshes for the `_materials` export, added after the other two exports so those stay as
     they were: "BodyPanel" with an image texture and every material setting as `gg_*` custom
     properties, "TailStrip" with a flat (sRGB) color and no texture, made unlit by the export-wide
-    option. Blender writes both as PBR materials; the exporter patches them."""
+    option. Blender writes both as PBR materials; the exporter patches them. Also "UnusedMaterial",
+    on no object, with values the exporter can't use: it doesn't reach the .glb, so it doesn't stop
+    the export."""
     image = bpy.data.images.new("PanelTexture", 4, 4)
     image.pixels = [0.5, 0.25, 1.0, 1.0] * 16
     image.pack()
@@ -141,7 +143,8 @@ def add_material_fixture():
     material["gg_texture_filter"] = "nearest"
     material["gg_wrap_s"] = "clamp"
     material["gg_wrap_t"] = "mirror"
-    material["gg_double_sided"] = True
+    # as text, which a custom property may well be
+    material["gg_double_sided"] = "yes"
     panel.data.materials.append(material)
 
     bpy.ops.mesh.primitive_plane_add(size=1, location=(2, 4, 0))
@@ -153,6 +156,10 @@ def add_material_fixture():
     material.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (200 / 255, 0, 0, 1)
     material["gg_color"] = "c80000"
     strip.data.materials.append(material)
+
+    unused = bpy.data.materials.new("UnusedMaterial")
+    unused["gg_alpha_mode"] = "masked"
+    unused["gg_unlit"] = "maybe"
 
 
 def main():

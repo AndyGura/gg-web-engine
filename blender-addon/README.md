@@ -65,7 +65,8 @@ Blender's export, so that three.js's `GLTFLoader` loads the materials the way th
 with no code after loading (an unlit material arrives as a `MeshBasicMaterial`). A setting comes
 from a custom property on the material (Material Properties > Custom Properties), or from the
 export-wide option of the same name, which applies to every material that doesn't set it itself;
-neither set, it stays as Blender exported it:
+neither set, it stays as Blender exported it. A bool property may be a checkbox, a number (0 or 1)
+or text (`true` / `false`, `yes` / `no`, `on` / `off`, `1` / `0`, in any case):
 
 | Material property | Keyword argument / CLI flag | Values |
 |---|---|---|
@@ -80,7 +81,8 @@ neither set, it stays as Blender exported it:
 Samplers are shared: one per distinct filter and wrap combination, and a texture used by materials
 asking for different ones gets an entry per combination (the image is stored once). Textures and
 samplers left unused are removed, and the `gg_*` properties don't stay in the materials' `extras`.
-A value the exporter can't use fails the export with the material and the property named. With no
+A value the exporter can't use fails the export with the material and the property named, for a
+material that reaches the `.glb`: one that no exported object uses is left alone. With no
 option given and no material carrying a property, the `.glb` is exactly Blender's; otherwise only
 its JSON chunk is rewritten (the binary chunk stays byte for byte, for tools that patch the file
 afterwards). The patch is `exporter.patch_glb_materials(glb_bytes, material_properties, defaults)`,

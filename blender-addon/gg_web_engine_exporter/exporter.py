@@ -246,6 +246,10 @@ def srgb_to_linear(c):
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 
 
+_TRUE_WORDS = ("true", "yes", "on", "1")
+_FALSE_WORDS = ("false", "no", "off", "0")
+
+
 def _normalize_settings(values, describe):
     """`values` (by setting name) without the `None`s, validated and normalized: booleans as bool,
     `color` as linear [r, g, b], `alpha_cutoff` as float. `describe(name)` names a setting in the
@@ -257,7 +261,17 @@ def _normalize_settings(values, describe):
 
     for name in ("unlit", "double_sided"):
         if name in settings:
-            settings[name] = bool(settings[name])
+            value = settings[name]
+            if isinstance(value, str):
+                # a text custom property: bool("false") would be True
+                word = value.strip().lower()
+                if word not in _TRUE_WORDS + _FALSE_WORDS:
+                    fail(name, f"true or false ({', '.join(_TRUE_WORDS + _FALSE_WORDS)} as text)")
+                settings[name] = word in _TRUE_WORDS
+            elif isinstance(value, (bool, int, float)):
+                settings[name] = bool(value)
+            else:
+                fail(name, "true or false")
     if "color" in settings:
         value = settings["color"]
         hex_digits = value[1:] if isinstance(value, str) and value.startswith("#") else value
@@ -288,7 +302,8 @@ def resolve_material_settings(material_name, properties, defaults):
     """The settings for one material: `defaults` (the export-wide `material_<setting>` keyword
     arguments, by setting name) overridden by `properties` (the material's own `gg_<setting>`
     custom properties, by setting name), `None` meaning "not set", validated and normalized (see
-    `_normalize_settings`). Raises `ValueError` naming the argument or the material's property."""
+    `_normalize_settings`). Raises `ValueError` naming the argument or the material's property.
+    A boolean setting takes a bool, a number, or text (true / false, yes / no, on / off, 1 / 0)."""
     settings = _normalize_settings(defaults, lambda name: f"material_{name}")
     settings.update(
         _normalize_settings(properties, lambda name: f'material "{material_name}": {MATERIAL_PROPERTY_PREFIX}{name}')
@@ -555,10 +570,15 @@ def patch_glb_materials(glb, material_properties, defaults):
     return write_glb(gltf, chunks)
 
 
+def used_material_names(objects):
+    """The names of the materials in the material slots of `objects` (empty slots skipped)."""
+    return {slot.material.name for obj in objects for slot in obj.material_slots if slot.material}
+
+
 def collect_material_properties():
     """The material settings of every material of the blend file that has any, as
     `{material name: {setting: value}}`, read from its `gg_<setting>` custom properties (see
-    `MATERIAL_SETTINGS`)."""
+    `MATERIAL_SETTINGS`), unchecked: a material counts only if it reaches the .glb."""
     result = {}
     for material in bpy.data.materials:
         keys = set(material.keys())
@@ -642,11 +662,15 @@ def export_glb_meta(
         "wrap_t": material_wrap_t,
         "double_sided": material_double_sided,
     }
-    # before the export, which is the slow part
+    exported = [obj for obj in bpy.context.scene.objects if obj.type in ["MESH", "LIGHT", "CURVE"]]
+    # before the export, which is the slow part. Only the materials of what is exported: one nothing
+    # exported uses doesn't reach the .glb, and `patch_glb_materials` checks whatever else does
     resolve_material_settings("(export-wide)", {}, material_defaults)
     material_properties = collect_material_properties() if export_materials else {}
+    used = used_material_names(obj for obj in exported if not obj.hide_render)
     for name, properties in material_properties.items():
-        resolve_material_settings(name, properties, material_defaults)
+        if name in used:
+            resolve_material_settings(name, properties, material_defaults)
     out_dir = os.path.dirname(filepath)
     if out_dir:
         os.makedirs(out_dir, exist_ok=True)
@@ -654,7 +678,7 @@ def export_glb_meta(
     metadata = collect_scene_metadata()
 
     for obj in bpy.context.scene.objects:
-        include_in_export = obj.type in ["MESH", "LIGHT", "CURVE"]
+        include_in_export = obj in exported
         include_in_glb = not obj.hide_render
         obj.select_set(state=include_in_export and include_in_glb)
         if not include_in_export:

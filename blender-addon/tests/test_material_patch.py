@@ -305,6 +305,28 @@ class PrecedenceAndValidationTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, message):
                 patched(scene(), properties, **defaults)
 
+    def test_reads_a_boolean_given_as_text(self):
+        gltf, _, _ = patched(scene(), {"body": {"unlit": "false"}, "glass": {"unlit": "True"}})
+        self.assertNotIn("KHR_materials_unlit", material(gltf, "body").get("extensions", {}))
+        self.assertIn("KHR_materials_unlit", material(gltf, "glass")["extensions"])
+        gltf, _, _ = patched(scene(), {"strip": {"double_sided": "off"}}, double_sided=" Yes ")
+        self.assertFalse(material(gltf, "strip").get("doubleSided", False))
+        self.assertTrue(material(gltf, "glass")["doubleSided"])
+        for value in ("maybe", "", [1]):
+            with self.assertRaisesRegex(ValueError, 'material "body": gg_unlit must be true or false'):
+                patched(scene(), {"body": {"unlit": value}})
+
+    def test_ignores_the_properties_of_a_material_not_in_the_file(self):
+        gltf, _, _ = patched(scene(), {"unused": {"alpha_mode": "masked"}, "glass": {"alpha_mode": "blend"}})
+        self.assertEqual(material(gltf, "glass")["alphaMode"], "BLEND")
+
+    def test_names_the_materials_of_the_objects_given(self):
+        def obj(*materials):
+            slots = [types.SimpleNamespace(material=types.SimpleNamespace(name=m) if m else None) for m in materials]
+            return types.SimpleNamespace(material_slots=slots)
+
+        self.assertEqual(exporter.used_material_names([obj("body", None), obj(), obj("glass", "body")]), {"body", "glass"})
+
     def test_leaves_the_input_document_alone(self):
         g = scene()
         before = copy.deepcopy(g)
