@@ -29,6 +29,11 @@ where one exists.
 
 ## [Unreleased]
 
+### Fixed
+
+- core: `GgGlobalClock.tick$` emits the current time, as `IClock.tick$` documents; it emitted the
+  previous frame's.
+
 ## [0.0.94] - 2026-12-27
 
 ### Added
