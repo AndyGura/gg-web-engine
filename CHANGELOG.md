@@ -109,6 +109,9 @@ where one exists.
   was given (matter-js replaced them with 1 and 0, so no ice floor or trampoline) and reports mass 0
   (it reported `Infinity`, `null` in JSON). A trigger reports `bodyType` `'static'`, as on Rapier (it
   reported `'dynamic'`).
+- core: a character's `pushMass` no longer resets to the adapter default (80) when it crouches or
+  stands up, or spawns crouched: the rebuilt capsule left it out, so `pushMass: 0` started pushing
+  bodies after the first crouch.
 
 ## [0.0.94] - 2026-12-27
 

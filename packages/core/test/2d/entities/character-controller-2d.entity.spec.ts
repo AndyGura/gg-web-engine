@@ -286,7 +286,7 @@ describe('CharacterController2dEntity', () => {
   });
 
   describe('crouch', () => {
-    const setupSpawnedEntity = () => {
+    const setupSpawnedEntity = (options: { pushMass?: number } = {}, crouchedAtSpawn = false) => {
       const visualScene = { factory: { createSprite: jest.fn(() => mock2DObject()) }, dispose: () => {} };
       const createdControllers: ReturnType<typeof mockCharacterController2d>[] = [];
       const physicsWorld = {
@@ -306,10 +306,13 @@ describe('CharacterController2dEntity', () => {
       const initialCc = mockCharacterController2d(0.4, 1);
       initialCc.position = { x: 0, y: -0.9 }; // feet at y=0 (radius 0.4 + centersDistance/2 0.5, up is -Y)
       const entity = new CharacterController2dEntity(
-        { radius: 0.4, centersDistance: 1, crouchCentersDistance: 0.5 },
+        { radius: 0.4, centersDistance: 1, crouchCentersDistance: 0.5, ...options },
         null,
         initialCc,
       );
+      if (crouchedAtSpawn) {
+        entity.isCrouching = true;
+      }
       world.addEntity(entity);
       return { entity, physicsWorld, createdControllers };
     };
@@ -322,6 +325,20 @@ describe('CharacterController2dEntity', () => {
       const [, transform] = physicsWorld.factory.createCharacterController.mock.calls[0];
       // feet were at y=0; crouching with crouchCentersDistance=0.5 -> new center at -(radius+0.25)=-0.65
       expect(transform.position.y).toBeCloseTo(-0.65);
+    });
+
+    it("rebuilds the capsule with the character's pushMass when it crouches and stands up", () => {
+      const { entity, physicsWorld } = setupSpawnedEntity({ pushMass: 0 });
+      entity.isCrouching = true;
+      entity.isCrouching = false;
+      const calls = physicsWorld.factory.createCharacterController.mock.calls;
+      expect(calls.map(([options]: any[]) => options.pushMass)).toEqual([0, 0]);
+    });
+
+    it("rebuilds the capsule of a character crouched before it spawns with the character's pushMass", () => {
+      const { physicsWorld } = setupSpawnedEntity({ pushMass: 0 }, true);
+      const calls = physicsWorld.factory.createCharacterController.mock.calls;
+      expect(calls.map(([options]: any[]) => options.pushMass)).toEqual([0]);
     });
 
     it('standing up is blocked by a raycast hit and retried until clear', () => {

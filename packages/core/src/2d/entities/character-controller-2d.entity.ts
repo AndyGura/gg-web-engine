@@ -587,6 +587,7 @@ export class CharacterController2dEntity<TypeDoc extends Gg2dWorldTypeDocRepo = 
         minStepWidth: this.options.minStepWidth,
         maxSlopeClimbAngleRad: this.options.maxSlopeClimbAngleRad,
         snapToGroundDistance: this.options.snapToGroundDistance,
+        pushMass: this.options.pushMass,
         up,
         ownCollisionGroups: old.ownCollisionGroups,
         interactWithCollisionGroups: old.interactWithCollisionGroups,

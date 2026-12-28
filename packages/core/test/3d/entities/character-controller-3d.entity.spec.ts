@@ -368,7 +368,7 @@ describe('CharacterController3dEntity', () => {
   });
 
   describe('crouch', () => {
-    const setupSpawnedEntity = () => {
+    const setupSpawnedEntity = (options: { pushMass?: number } = {}, crouchedAtSpawn = false) => {
       const visualScene = { factory: { createCapsule: jest.fn(() => mock3DObject()) }, dispose: () => {} };
       const createdControllers: ReturnType<typeof mockCharacterController>[] = [];
       const physicsWorld = {
@@ -388,10 +388,13 @@ describe('CharacterController3dEntity', () => {
       const initialCc = mockCharacterController(0.4, 1);
       initialCc.position = { x: 0, y: 0, z: 0.9 }; // feet at z=0 (radius 0.4 + centersDistance/2 0.5)
       const entity = new CharacterController3dEntity(
-        { radius: 0.4, centersDistance: 1, crouchCentersDistance: 0.5 },
+        { radius: 0.4, centersDistance: 1, crouchCentersDistance: 0.5, ...options },
         null,
         initialCc,
       );
+      if (crouchedAtSpawn) {
+        entity.isCrouching = true;
+      }
       world.addEntity(entity);
       return { entity, physicsWorld, createdControllers };
     };
@@ -404,6 +407,20 @@ describe('CharacterController3dEntity', () => {
       const [, transform] = physicsWorld.factory.createCharacterController.mock.calls[0];
       // feet were at z=0; standing up with crouchCentersDistance=0.5 -> new center at radius+0.25=0.65
       expect(transform.position.z).toBeCloseTo(0.65);
+    });
+
+    it("rebuilds the capsule with the character's pushMass when it crouches and stands up", () => {
+      const { entity, physicsWorld } = setupSpawnedEntity({ pushMass: 0 });
+      entity.isCrouching = true;
+      entity.isCrouching = false;
+      const calls = physicsWorld.factory.createCharacterController.mock.calls;
+      expect(calls.map(([options]: any[]) => options.pushMass)).toEqual([0, 0]);
+    });
+
+    it("rebuilds the capsule of a character crouched before it spawns with the character's pushMass", () => {
+      const { physicsWorld } = setupSpawnedEntity({ pushMass: 0 }, true);
+      const calls = physicsWorld.factory.createCharacterController.mock.calls;
+      expect(calls.map(([options]: any[]) => options.pushMass)).toEqual([0]);
     });
 
     it('standing up is blocked by a raycast hit and retried until clear', () => {
