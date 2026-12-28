@@ -145,15 +145,21 @@ deactivation Bullet's own bookkeeping will honor on some later internal step - `
 one source of truth for whether a body reads as asleep, whether from the debug view or from
 `IRigidBodyComponent.isSleeping` directly.
 
-**A leak that was consciously left alone**: `AmmoRigidBodyComponent`/`AmmoTriggerComponent` never
-capture or free their collision shape (`this._nativeBody.getCollisionShape()`) anywhere, including in
-`dispose()` - only the character controller's capsule (which owns a private, never-shared shape) was
-fixed here, since that was the concretely reported leak. Ammo/Bullet shapes are shareable across
-multiple bodies by design, and this package's factory (`ammo-factory.ts`) doesn't currently track
-whether a given native shape is exclusively owned by the one body that created it or reused elsewhere
-- freeing it unconditionally in `dispose()` risks a use-after-free for a shared shape. Fixing this
-properly needs that ownership question answered first; treat it as a known, separate, unresolved gap
-rather than assuming `dispose()` on an ordinary Ammo rigid body/trigger is fully leak-free.
+**Shapes are freed by reference count, through `src/owned-shapes.ts`.** Bullet shapes are shared
+by the bodies built on them (a rigid body's or trigger's `clone()` reuses `getCollisionShape()`),
+and `createRigidBodyFromShape`/`createTriggerFromShape` accept a shape the app built, so no body
+frees its shape outright. `AmmoFactory.createShape` registers every shape it builds from a
+descriptor (`ownShape`, with a `MESH`'s `btTriangleMesh` and a `COMPOUND`'s children, which neither
+`btBvhTriangleMeshShape` nor `btCompoundShape` frees); `createRigidBodyFromShape`/
+`createTriggerFromShape` take a use of the shape for each native body (`useShape`); and
+`AmmoBodyComponent.dispose()` gives it back after destroying the native body (`releaseShape`),
+which frees the shape, then its mesh or children, when the count reaches 0. An unregistered shape
+(the app's) is never freed. The count is per native body, not per component: a raycast vehicle
+shares its chassis body's native body and only the vehicle disposes it, so a count per component
+would never reach 0. The registry is keyed by native pointer and an entry is deleted as its shape is
+freed, since the heap reuses pointers. The character controller builds and frees its own capsule,
+outside the registry. The temporaries the factory allocates while building bodies (transforms,
+vectors, construction info, motion state) are a separate, still open leak.
 
 ## A freshly-created collider not being visible to a query the very same tick
 
@@ -1201,14 +1207,25 @@ exceeds roughly the body's own size) and `sweptSphereRadius = radius * 0.5` (Bul
 CCD setup convention, e.g. its `Kinematic`/`Chains` demos: the swept sphere approximating the moving
 shape is smaller than the shape itself, not equal to it).
 
-## `MESH` shapes were degenerate until this was fixed
+## `MESH` shapes: indexed, unwelded, quantized
 
-`AmmoFactory.createShape`'s `MESH` case built every triangle's three corners as
-`(vertices[f[0]].x, vertices[f[1]].y, vertices[f[2]].z)` - the same point three times - so every
-triangle-mesh collider was a cloud of zero-area triangles nothing collided with (a car or box fell
-straight through). Each corner is `vertices[f[j]]`. Regression: `ammo-frame-rate-independence.spec.ts`'s
-"collides with a triangle mesh". A mesh-shape bug like this is invisible to a test that only checks
-a body *was created* from every shape descriptor - drop something on it.
+`AmmoFactory.createShape`'s `MESH` case reads the descriptor through core's `meshShapeArrays` (typed
+arrays as given, or `Point3`s and index triples converted; indices validated, since an index past the
+vertices would make Bullet read outside the mesh) and adds each vertex once in order with
+`findOrAddVertex(v, false)` and each face with `addTriangleIndices`. `addTriangle(a, b, c, true)` -
+what it did before - welds: Bullet's `findOrAddVertex` searches every vertex added so far for each
+corner, quadratic in the vertex count (1.4 s for 15k vertices, where the indexed build takes 0.1 s
+for 58k), and the descriptor is indexed already. The triangles are the same either way, so collisions
+don't change: `ammo-mesh-shape.spec.ts` casts rays off the edges against both builds (a ray through
+a shared edge may report either triangle's normal). The `btBvhTriangleMeshShape` uses quantized AABB
+compression (a quarter of the BVH memory; the quantized boxes only grow, the triangles are tested
+exactly). A leak spec counting these constructors must track liveness per pointer: the scratch
+vector freed during the build can hand its address to the BVH shape created right after.
+
+An older bug built every triangle's three corners as `(vertices[f[0]].x, vertices[f[1]].y,
+vertices[f[2]].z)`, a degenerate point nothing collided with; `ammo-frame-rate-independence.spec.ts`'s
+"collides with a triangle mesh" drops a box on a mesh for it. A test that only checks a body *was
+created* from a descriptor misses a broken mesh - drop something on it.
 
 ## Frame switch (`onFrameSwitch`): every copy of the pose Bullet keeps
 

@@ -35,6 +35,10 @@ where one exists.
   `getWheelGroundOffset`, also on `RaycastVehicle3dEntity`): the wheel meets the ground as if it
   were that much higher (or lower), for road bumps and noise; its suspension, contact and drawn
   transform follow. `clone()` copies it, `resetSuspension()` keeps it.
+- core, ammo, rapier3d, three: a `MESH` shape takes its `vertices` as a `Float32Array` (`x, y, z` per
+  vertex) and its `faces` as a `Uint32Array` (three indices per triangle), with no object per vertex
+  (`MeshShapeGeometry`); `meshShapeArrays`/`meshShapePoints` convert between the two forms. A face
+  index past the vertices is refused.
 
 ### Changed
 
@@ -59,6 +63,11 @@ where one exists.
   car had no wheels.
 - rapier3d: `clone()` of a raycast vehicle keeps collision groups set on the vehicle after it was
   created.
+- ammo: a `MESH` shape builds in linear time (each vertex was searched for among all earlier ones:
+  1.4 s for 15k vertices) and is freed with its body. Every shape the factory builds from a
+  descriptor is freed when the last body using it (its clones) is disposed; a shape passed to
+  `createRigidBodyFromShape` stays the caller's.
+- rapier3d: `MESH` and `CONVEX_HULL` shapes build in linear time.
 
 ## [0.0.94] - 2026-12-27
 

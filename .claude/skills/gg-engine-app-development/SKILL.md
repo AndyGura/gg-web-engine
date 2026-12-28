@@ -423,7 +423,11 @@ wrap it in an `Entity3d`/`Entity2d` instead and add it via `world.addEntity`.
 ## Where to find capabilities
 
 - **Available 3D shapes**: `Shape3DDescriptor` in `packages/core/src/3d/models/shapes.ts` —
-  `PLANE`, `BOX`, `CONE`, `CYLINDER`, `CAPSULE`, `SPHERE`, `COMPOUND`, `CONVEX_HULL`, `MESH`.
+  `PLANE`, `BOX`, `CONE`, `CYLINDER`, `CAPSULE`, `SPHERE`, `COMPOUND`, `CONVEX_HULL`, `MESH`. A
+  large `MESH` (level geometry) takes `vertices` as a `Float32Array` (`x, y, z` per vertex) and
+  `faces` as a `Uint32Array` (three indices per triangle), the form a loaded geometry's buffers
+  already have; leave the arrays unchanged once a body is built from them. A body frees its shapes
+  when the last body sharing them (its clones) is disposed.
 - **Available 2D shapes**: `Shape2DDescriptor` in `packages/core/src/2d/models/shapes.ts` —
   `BOX`, `CIRCLE`, `CAPSULE`, `CONVEX_HULL`, `POLYGON`, `COMPOUND`.
 - **Body options** (`Partial<Body3DOptions>`/`Body2DOptions`): `mass`, `bodyType` (`'dynamic'` |

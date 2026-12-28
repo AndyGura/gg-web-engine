@@ -687,7 +687,11 @@ ground-snap/jump and push pitfalls.
    (`Shape2DDescriptor`: `BOX`/`CIRCLE`/`CAPSULE`/`CONVEX_HULL`/`POLYGON`/`COMPOUND`;
    `Shape3DDescriptor`: `PLANE`/`BOX`/`CONE`/`CYLINDER`/`CAPSULE`/`SPHERE`/`COMPOUND`/
    `CONVEX_HULL`/`MESH` — see `packages/core/src/{2d,3d}/models/shapes.ts`) and build the native
-   collider shape(s). Throw `Shape "<x>" not implemented for <Lib>` for anything unsupported
+   collider shape(s). Read a `MESH` through core's `meshShapeArrays`: its geometry comes as
+   `Point3`s and index triples or as a `Float32Array` and a `Uint32Array`, and the helper returns
+   typed arrays either way (without copying the typed form) and refuses an index past the vertices
+   before it can reach native code. Build from the indices as given - no welding, no per-triangle
+   copies - since a level mesh has tens of thousands of vertices. Throw `Shape "<x>" not implemented for <Lib>` for anything unsupported
    instead of guessing. `COMPOUND`'s `children` are `{ position?, rotation?, shape }` - a 2D
    `rotation` is a plain radians scalar (added to a child's own accumulated rotation when
    composing), unlike 3D's `Point4` quaternion. If the native library has no way to nest a compound

@@ -4,6 +4,7 @@ import {
   getCylinderRadii,
   IDisplayObject3dComponentFactory,
   Light3dDescriptor,
+  meshShapeArrays,
   ParticleSystem3dRenderOptions,
   Pnt3,
   Sprite3dOptions,
@@ -19,6 +20,7 @@ import {
   BoxGeometry,
   CanvasTexture,
   SRGBColorSpace,
+  BufferAttribute,
   BufferGeometry,
   CapsuleGeometry,
   ConeGeometry,
@@ -218,18 +220,17 @@ export class ThreeFactory extends IDisplayObject3dComponentFactory<ThreeVisualTy
           mesh.add(submesh);
         }
         break;
-      case 'MESH':
+      case 'MESH': {
+        // typed arrays are drawn as they are, with no object per vertex (a physics debug view of a
+        // large level mesh draws the body's own arrays)
+        const { positions, indices } = meshShapeArrays(descriptor);
         const geometry = new BufferGeometry();
-        geometry.setFromPoints(descriptor.vertices.map(x => new Vector3(...Pnt3.spr(x))));
-        geometry.setIndex(
-          descriptor.faces.reduce((p, c) => {
-            p.push(...c);
-            return p;
-          }, [] as number[]),
-        );
+        geometry.setAttribute('position', new BufferAttribute(positions, 3));
+        geometry.setIndex(new BufferAttribute(indices, 1));
         geometry.computeVertexNormals();
         mesh = new Mesh(geometry, threeMat);
         break;
+      }
       case 'CONVEX_HULL':
         mesh = new Mesh(this.createConvexHullGeometry(descriptor.vertices), threeMat);
         break;

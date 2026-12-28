@@ -2,6 +2,7 @@ import { BitMask, CollisionGroup, Frame3d, IEntity, Point3, Point4, Shape3DDescr
 import { AmmoWorldComponent } from './ammo-world.component';
 import Ammo from '../ammo.js/ammo';
 import { AmmoGgWorld } from '../types';
+import { releaseShape } from '../owned-shapes';
 
 /**
  * What every Ammo.js body component shares (rigid bodies, triggers, character controllers): one
@@ -256,11 +257,19 @@ export abstract class AmmoBodyComponent<T extends Ammo.btCollisionObject> {
       return;
     }
     this.nativeDisposed = true;
+    const shape = this.nativeBody.getCollisionShape();
+    const pointer = Ammo.getPointer(this.nativeBody);
     try {
       Ammo.destroy(this.nativeBody);
     } catch {
       // pass
     }
-    AmmoBodyComponent.nativeBodyReverseMap.delete(Ammo.getPointer(this.nativeBody));
+    AmmoBodyComponent.nativeBodyReverseMap.delete(pointer);
+    // frees the shape if the factory built it and this body was its last user (see `owned-shapes`)
+    try {
+      releaseShape(shape);
+    } catch {
+      // pass
+    }
   }
 }

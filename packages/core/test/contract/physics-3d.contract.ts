@@ -204,6 +204,34 @@ export function describePhysics3dContract(
         }
       }
 
+      if (!unsupported.has('MESH')) {
+        it('builds a static MESH ground from typed arrays that stops a falling body', () => {
+          add(
+            world.factory.createRigidBody({
+              shape: {
+                shape: 'MESH',
+                vertices: new Float32Array([-5, -5, 0, 5, -5, 0, 5, 5, 0, -5, 5, 0]),
+                faces: new Uint32Array([0, 1, 2, 0, 2, 3]),
+              },
+              body: { bodyType: 'static', mass: 0 },
+            }),
+          );
+          const body = ball({ x: 0, y: 0, z: 3 });
+          simulate(3);
+          expect(body.position.z).toBeGreaterThan(0.2);
+          expect(body.position.z).toBeLessThan(1);
+        });
+
+        it('refuses a MESH whose faces index past its vertices', () => {
+          expect(() =>
+            world.factory.createRigidBody({
+              shape: { shape: 'MESH', vertices: new Float32Array(9), faces: new Uint32Array([0, 1, 3]) },
+              body: { bodyType: 'static', mass: 0 },
+            }),
+          ).toThrow();
+        });
+      }
+
       it('reports the transform it was created with', () => {
         const rotation = Qtrn.fromEuler({ x: 0, y: 0, z: Math.PI / 2 });
         const body = world.factory.createRigidBody(

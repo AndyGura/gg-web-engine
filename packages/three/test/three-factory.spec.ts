@@ -104,6 +104,15 @@ describe('ThreeFactory', () => {
     }
   });
 
+  it('draws a MESH given as typed arrays from those arrays, with no copy', () => {
+    const vertices = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]);
+    const faces = new Uint32Array([0, 1, 2, 0, 1, 3, 0, 2, 3, 1, 2, 3]);
+    const mesh = factory.createPrimitive({ shape: 'MESH', vertices, faces }).nativeMesh as Mesh;
+    expect(mesh.geometry.getAttribute('position').array).toBe(vertices);
+    expect(mesh.geometry.getIndex()!.array).toBe(faces);
+    expect(normalsOf(mesh)).toHaveLength(4);
+  });
+
   it('builds a CONVEX_HULL primitive with flat outward normals', () => {
     const hull = factory.createPrimitive({ shape: 'CONVEX_HULL', vertices: tetrahedron }).nativeMesh as Mesh;
     const position = hull.geometry.getAttribute('position') as BufferAttribute;

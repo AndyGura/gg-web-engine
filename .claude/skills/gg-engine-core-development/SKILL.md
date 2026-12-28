@@ -2690,6 +2690,11 @@ Generator pitfalls, each hit while building this:
   fields are therefore a named alias (`BoxFields3D`, ...) that the unions reference directly.
 - **`Required<Pick<...>>` loses `required`**; intersect the `Pick` (which carries the JSDoc
   descriptions) with the descriptor's own required fields instead, as `DescriptorFields3D` does.
+- **A descriptor field with a form JSON can't carry** (a `MESH`'s `Float32Array`/`Uint32Array`,
+  `MeshShapeGeometry`) is pinned to its plain form in the composition (`MeshFields3D`), and its
+  `ShapeFieldsMatch` entry checks only that the JSON form is assignable to the descriptor, not that
+  the two are the same. The level loader's serializer turns the typed form back into the plain one
+  (`meshShapePoints`).
 
 ## Debugging a running example live, without real keyboard/mouse input
 

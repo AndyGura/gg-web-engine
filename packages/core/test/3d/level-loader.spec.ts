@@ -1084,6 +1084,31 @@ describe('Gg3dLevelLoader', () => {
       ]);
     });
 
+    it('serializes a MESH given as typed arrays as Point3s and index triples', () => {
+      const body = mock3DBody({
+        shape: 'MESH',
+        vertices: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0.5]),
+        faces: new Uint32Array([0, 1, 2, 2, 1, 3]),
+      });
+      const entity = new Entity3d({ objectBody: body });
+      entity.name = 'TypedMeshPrimitive';
+
+      const json = levelLoader.serializeEntity(entity)!;
+      expect(json.shape).toBe('MESH');
+      expect(json.config.vertices).toEqual([
+        { x: 0, y: 0, z: 0 },
+        { x: 1, y: 0, z: 0 },
+        { x: 0, y: 1, z: 0 },
+        { x: 1, y: 1, z: 0.5 },
+      ]);
+      expect(json.config.faces).toEqual([
+        [0, 1, 2],
+        [2, 1, 3],
+      ]);
+      // and survives the trip through JSON as such
+      expect(JSON.parse(JSON.stringify(json)).config.faces).toEqual(json.config.faces);
+    });
+
     it('recovers material from object3D when it implements IMaterialReadable3dComponent', () => {
       const body = mock3DBody({ shape: 'BOX', dimensions: { x: 1, y: 1, z: 1 } });
       const object3D = { ...mock3DObject(), materialOptions: { color: 8947848, shading: 'phong' } };

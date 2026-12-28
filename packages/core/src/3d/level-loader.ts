@@ -17,7 +17,7 @@ import {
 import { LoadModelOptions } from './loaders';
 import { DisplayObject3dOpts } from './factories';
 import { Body3DOptions } from './models/body-options';
-import { Shape3DDescriptor } from './models/shapes';
+import { meshShapePoints, Shape3DDescriptor } from './models/shapes';
 import { Entity3d } from './entities/entity-3d';
 import { Trigger3dEntity } from './entities/trigger-3d.entity';
 import { Camera3dEntity } from './entities/camera-3d.entity';
@@ -106,7 +106,8 @@ const defaultWheelDisplaySize = { tyreRadius: 0.4, tyreWidth: 0.3 };
  * Inverse of `Gg3dLevelLoader.buildShapeDescriptor`: turns any live `Shape3DDescriptor` (as
  * read off a rigid body's or trigger's `debugBodySettings.shape`) back into the flat `shape` +
  * shape-fields form a level JSON uses, recursing into a `COMPOUND`'s children (each keeping its own `position`/
- * `rotation`). `collisionMargin` has no level-JSON field and is left out. Backs
+ * `rotation`). `collisionMargin` has no level-JSON field and is left out; a `MESH` given as typed
+ * arrays comes out as `Point3`s and index triples. Backs
  * `Gg3dLevelLoader.serializePrimitive` and `Gg3dLevelLoader.serializeTrigger`.
  */
 function shapeSettingsFromDescriptor(shape: Shape3DDescriptor): Primitive3DShapeSettings {
@@ -119,6 +120,10 @@ function shapeSettingsFromDescriptor(shape: Shape3DDescriptor): Primitive3DShape
         ...shapeSettingsFromDescriptor(child.shape),
       })),
     };
+  }
+  if (shape.shape === 'MESH') {
+    // a typed-array MESH would serialize as objects keyed by index
+    return { shape: 'MESH', ...meshShapePoints(shape) };
   }
   const { collisionMargin: _collisionMargin, ...settings } = shape;
   return settings;
