@@ -211,6 +211,37 @@ export function describePhysics2dContract(
         expect(body.linearVelocity.x).toBeLessThan(2.2);
       });
 
+      it('gives a dynamic body without mass 1 kg', () => {
+        world.gravity = { x: 0, y: 0 };
+        const body = add(
+          world.factory.createRigidBody({
+            shape: { shape: 'CIRCLE', radius: 0.2 },
+            body: { bodyType: 'dynamic', canSleep: false },
+          }),
+        );
+        expect(body.bodyOptions.mass).toBeCloseTo(1);
+        body.applyImpulse({ x: 1, y: 0 });
+        steps(1);
+        expect(body.linearVelocity.x).toBeGreaterThan(0.9);
+        expect(body.linearVelocity.x).toBeLessThan(1.1);
+      });
+
+      it('makes a frictionless body with friction 0, and clones it frictionless', () => {
+        const body = world.factory.createRigidBody({
+          shape: { shape: 'CIRCLE', radius: 0.2 },
+          body: { bodyType: 'dynamic', mass: 1, friction: 0 },
+        });
+        expect(body.bodyOptions.friction).toBe(0);
+        expect(body.clone().bodyOptions.friction).toBe(0);
+      });
+
+      it('only reads the body options it is given', () => {
+        const options = Object.freeze({ bodyType: 'static' as const, mass: 5, friction: 0.3 });
+        const shape = Object.freeze({ shape: 'CIRCLE' as const, radius: 0.2 });
+        world.factory.createRigidBody(Object.freeze({ shape, body: options }));
+        expect(options).toEqual({ bodyType: 'static', mass: 5, friction: 0.3 });
+      });
+
       it('accelerates by force / mass while the force is applied every step (N and kg)', () => {
         world.gravity = { x: 0, y: 0 };
         const body = circle({ x: 0, y: 0 }, 2);

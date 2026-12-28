@@ -717,6 +717,10 @@ ground-snap/jump and push pitfalls.
    switches on (`options.bodyType ?? (options.mass ? 'dynamic' : 'static')` is the established
    fallback for a caller that only ever set `mass`, from before `bodyType` existed) — a body is
    static/fixed for `'static'`, and dynamic (with the given `mass`, defaulting to `1`) otherwise.
+   A `0` is a value: test `friction`, `restitution` and the like with `!== undefined`, not for
+   truthiness (`friction: 0` is a frictionless body, not the engine's default), and read the options
+   without writing into them (a caller may pass a frozen or shared object). The contract suites
+   check both, and the 1 kg default.
    `canSleep: false` must keep a *dynamic* body out of the engine's inactivity-driven sleep for
    good (Bullet: `setActivationState(DISABLE_DEACTIVATION)`; Rapier: `RigidBodyDesc.setCanSleep
    (false)`; matter-js: `body.sleepThreshold = Infinity`, which only matters once an app turns on

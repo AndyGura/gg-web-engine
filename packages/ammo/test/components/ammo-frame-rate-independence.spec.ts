@@ -372,7 +372,7 @@ describe('SurfaceFollowingEntity on Ammo', () => {
     world.worldClock.pause();
     physics.gravity = { x: 0, y: 0, z: -9.82 };
     const body = physics.factory.createRigidBody(
-      { shape: { shape: 'BOX', dimensions: { x: 1, y: 1, z: 1 } }, body: { bodyType: 'dynamic', mass: 1000, friction: 0 } },
+      { shape: { shape: 'BOX', dimensions: { x: 1, y: 1, z: 1 } }, body: { bodyType: 'dynamic', mass: 1000 } },
       { position: { x: 100, y: 50, z: 0.5 } },
     );
     world.addEntity(new Entity3d({ objectBody: body }));

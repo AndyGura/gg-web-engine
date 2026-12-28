@@ -90,6 +90,12 @@ where one exists.
 - rapier3d: `MESH` and `CONVEX_HULL` shapes build in linear time.
 - core: `Trigger3dEntity.onEntityLeft`/`Trigger2dEntity.onEntityLeft` emit `null`, as typed, when
   the physics adapter can't tell which body left (they emitted `undefined`).
+- ammo: `friction: 0` makes a frictionless body (it fell back to 0.5), also on `clone()`, and
+  `collisionMargin: 0` a shape without margin. A dynamic body without `mass` (or with 0) weighs
+  1 kg as on the other backends; it had mass 0 and never moved. The factory no longer writes into
+  the body options passed to it. A trigger created at a rotation with `w` 0 (half a turn) keeps it;
+  it came out a quarter turn off. Bodies, triggers and character controllers no longer leak native
+  memory (about 0.7 KB per rigid body).
 
 ## [0.0.94] - 2026-12-27
 

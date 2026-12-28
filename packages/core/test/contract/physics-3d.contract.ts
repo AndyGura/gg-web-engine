@@ -289,6 +289,40 @@ export function describePhysics3dContract(
         expect(body.linearVelocity.x).toBeLessThan(2.2);
       });
 
+      it('gives a dynamic body without mass 1 kg', () => {
+        world.gravity = { x: 0, y: 0, z: 0 };
+        const body = add(
+          world.factory.createRigidBody({
+            shape: { shape: 'SPHERE', radius: 0.5 },
+            body: { bodyType: 'dynamic', canSleep: false },
+          }),
+        );
+        expect(body.bodyOptions.mass).toBeCloseTo(1);
+        body.applyImpulse({ x: 1, y: 0, z: 0 });
+        simulate(1 / 60);
+        expect(body.linearVelocity.x).toBeGreaterThan(0.9);
+        expect(body.linearVelocity.x).toBeLessThan(1.1);
+      });
+
+      it('makes a frictionless body with friction 0, and clones it frictionless', () => {
+        const body = world.factory.createRigidBody({
+          shape: { shape: 'SPHERE', radius: 0.5 },
+          body: { bodyType: 'dynamic', mass: 1, friction: 0 },
+        });
+        expect(body.bodyOptions.friction).toBe(0);
+        expect(body.clone().bodyOptions.friction).toBe(0);
+      });
+
+      it('only reads the body options it is given', () => {
+        const options = Object.freeze({ bodyType: 'static' as const, mass: 5, friction: 0.3 });
+        const descriptor = Object.freeze({
+          shape: Object.freeze({ shape: 'SPHERE' as const, radius: 0.5 }),
+          body: options,
+        });
+        world.factory.createRigidBody(descriptor);
+        expect(options).toEqual({ bodyType: 'static', mass: 5, friction: 0.3 });
+      });
+
       it('accelerates by force / mass while the force is applied every step (N and kg)', () => {
         world.gravity = { x: 0, y: 0, z: 0 };
         const body = ball({ x: 0, y: 0, z: 0 }, 2);
@@ -480,6 +514,21 @@ export function describePhysics3dContract(
         }
         expect(entered).toContain(inG);
         expect(entered).not.toContain(inMain);
+      });
+
+      it('starts at the rotation it was created with, half a turn included, and so does its clone', () => {
+        // w exactly 0 (Qtrn.fromAngle leaves a rounding error in it)
+        const halfTurn = { x: 0, y: 0, z: 1, w: 0 };
+        const trigger = world.factory.createTrigger(
+          { shape: 'BOX', dimensions: { x: 2, y: 1, z: 1 } },
+          { position: { x: 1, y: 2, z: 3 }, rotation: halfTurn },
+        );
+        for (const t of [trigger, trigger.clone()]) {
+          const x = Pnt3.rot(Pnt3.X, t.rotation);
+          expect(x.x).toBeCloseTo(-1);
+          expect(x.y).toBeCloseTo(0);
+          expect(t.position).toEqual({ x: 1, y: 2, z: 3 });
+        }
       });
 
       it('clones with the same collision groups', () => {

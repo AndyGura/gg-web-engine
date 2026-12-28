@@ -207,8 +207,8 @@ world.addPrimitiveRigidBody(
 `body` is a `Partial` of <Api name="BodyOptions" />; what you leave out takes the adapter's
 default. <Api name="BodyType" /> decides how the body moves:
 
-- `'dynamic'`: gravity, forces and collisions move it, according to its `mass` in kg. Always give
-  a dynamic body its mass: the backends don't agree on a default. {/* known-bug: on Ammo a dynamic body without `mass` never moves. Rewrite this item with the fix (default 1 kg): https://trello.com/c/8Vwa6Cuq */}
+- `'dynamic'`: gravity, forces and collisions move it, according to its `mass` in kg, 1 kg when
+  left out.
 - `'static'`: never moves; level geometry.
 - `'kinematic_pos'`: you move it by writing `position`/`rotation`; nothing pushes it, and it
   pushes the dynamic bodies in its way. Moving platforms, doors.

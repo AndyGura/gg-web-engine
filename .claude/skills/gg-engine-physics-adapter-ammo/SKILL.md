@@ -181,9 +181,21 @@ rethrowing, since no body will ever use them.
 The count is per native body, not per component: a raycast vehicle shares its chassis body's native
 body and only the vehicle disposes it, so a count per component would never reach 0. The registry is
 keyed by native pointer, and an entry is deleted when its shape is freed, since the heap reuses
-pointers. The character controller builds and frees its own capsule outside the registry. The
-temporaries the factory allocates while building bodies (transforms, vectors, construction info,
-motion state) are a separate leak that is still open.
+pointers. The character controller builds and frees its own capsule outside the registry.
+
+**Every other native object is freed by the time what it was made for is.** The factory frees the
+vectors, quaternions, transforms and the `btRigidBodyConstructionInfo` it builds with right after
+use, since Bullet copies them (shape constructors their vectors, `addChildShape` and
+`btDefaultMotionState` their transform, `btRigidBody` its construction info and inertia, a ghost
+object's `setWorldTransform` its transform). The motion state lives as long as its body, and
+`btRigidBody`'s destructor leaves it alone: `AmmoRigidBodyComponent.dispose()` frees it, from
+`getMotionState()`, after the body. `test/ammo-native-leaks.spec.ts` checks every path: it swaps each
+Ammo class whose prototype has `__destroy__` for a wrapper that records every `new` by pointer, spies
+on `Ammo.destroy` to drop the pointer again, runs a scenario once unwatched (module-wide objects such
+as the shared `btVehicleTuning` and the scratch vectors are made on first use) and expects a second
+run to leave nothing. It keys by pointer, not by wrapper object, because the motion state is freed
+through the `btMotionState` wrapper `getMotionState()` returns, not the `btDefaultMotionState` one the
+factory made. A new `new Ammo.X(...)` in the adapter gets a case there.
 
 ## A freshly-created collider not being visible to a query the very same tick
 

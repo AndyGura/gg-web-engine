@@ -80,6 +80,17 @@ describe('AmmoFactory', () => {
     });
   });
 
+  it('sets a collision margin of 0 when asked, and keeps Bullet\'s otherwise', () => {
+    const margin = (collisionMargin?: number) =>
+      factory
+        .createRigidBody({ shape: { shape: 'BOX', dimensions: { x: 1, y: 1, z: 1 }, collisionMargin }, body: { mass: 1 } })
+        .nativeBody.getCollisionShape()
+        .getMargin();
+    expect(margin(0)).toBe(0);
+    expect(margin(0.1)).toBeCloseTo(0.1);
+    expect(margin()).toBeCloseTo(0.04);
+  });
+
   it('should throw a clear error for an unsupported shape', () => {
     expect(() => factory.createRigidBody({
       shape: { shape: 'NOT_A_SHAPE' } as any,
@@ -143,6 +154,13 @@ describe('AmmoFactory', () => {
       body.addToWorld({ physicsWorld: world } as any);
 
       expect(body.bodyOptions.bodyType).toBe(bodyType);
+    });
+
+    it('gives a body of another type than dynamic mass 0, whatever mass it was given', () => {
+      const options = { bodyType: 'kinematic_pos' as const, mass: 5 };
+      const body = factory.createRigidBody({ shape: { shape: 'SPHERE', radius: 1 }, body: options });
+      expect(body.bodyOptions.mass).toBe(0);
+      expect(options.mass).toBe(5);
     });
 
     it('reflects a mutated ownCollisionGroups/interactWithCollisionGroups live', () => {

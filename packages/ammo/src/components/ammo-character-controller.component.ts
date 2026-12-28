@@ -189,10 +189,15 @@ export class AmmoCharacterControllerComponent
     ghostObject.setCollisionFlags(CF_CHARACTER_OBJECT | CF_NO_CONTACT_RESPONSE);
     const pos = transform?.position || Pnt3.O;
     const rot = transform?.rotation || Qtrn.O;
+    const origin = new Ammo.btVector3(pos.x, pos.y, pos.z);
+    const quaternion = new Ammo.btQuaternion(rot.x, rot.y, rot.z, rot.w);
+    // the ghost object's own transform: setOrigin/setRotation copy the values
     const initialTransform = ghostObject.getWorldTransform();
-    initialTransform.setOrigin(new Ammo.btVector3(pos.x, pos.y, pos.z));
-    initialTransform.setRotation(new Ammo.btQuaternion(rot.x, rot.y, rot.z, rot.w));
+    initialTransform.setOrigin(origin);
+    initialTransform.setRotation(quaternion);
     ghostObject.setWorldTransform(initialTransform);
+    Ammo.destroy(origin);
+    Ammo.destroy(quaternion);
 
     super(world, ghostObject, { shape: 'CAPSULE', radius: options.radius, centersDistance: options.centersDistance });
 
