@@ -112,6 +112,9 @@ where one exists.
 - core: a character's `pushMass` no longer resets to the adapter default (80) when it crouches or
   stands up, or spawns crouched: the rebuilt capsule left it out, so `pushMass: 0` started pushing
   bodies after the first crouch.
+- core: an option of `CharacterController3dEntity`/`CharacterController2dEntity` given as
+  `undefined` keeps its default. It replaced the default with `undefined`, in the entity's
+  `options` and in every capsule rebuilt to crouch and stand up.
 - matter: a concave `POLYGON` too small for matter-js, every convex part of it under 0.001 m², is
   refused with an error saying so. The error named the shape as not implemented.
 

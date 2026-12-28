@@ -335,6 +335,14 @@ describe('CharacterController2dEntity', () => {
       expect(calls.map(([options]: any[]) => options.pushMass)).toEqual([0, 0]);
     });
 
+    it('rebuilds the capsule with the default pushMass when the character was given pushMass undefined', () => {
+      const { entity, physicsWorld } = setupSpawnedEntity({ pushMass: undefined });
+      expect(entity.options.pushMass).toBe(80);
+      entity.isCrouching = true;
+      const calls = physicsWorld.factory.createCharacterController.mock.calls;
+      expect(calls.map(([options]: any[]) => options.pushMass)).toEqual([80]);
+    });
+
     it("rebuilds the capsule of a character crouched before it spawns with the character's pushMass", () => {
       const { physicsWorld } = setupSpawnedEntity({ pushMass: 0 }, true);
       const calls = physicsWorld.factory.createCharacterController.mock.calls;

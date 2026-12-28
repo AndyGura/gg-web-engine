@@ -336,7 +336,11 @@ export class CharacterController2dEntity<TypeDoc extends Gg2dWorldTypeDocRepo = 
 
   /**
    * @param options - Capsule and gameplay settings; `radius` and `centersDistance` are required and
-   * must match `characterController`'s capsule
+   * must match `characterController`'s capsule. Every capsule the entity builds to crouch and stand
+   * up takes its settings (`offset`, `maxStepHeight`, `minStepWidth`, `maxSlopeClimbAngleRad`,
+   * `snapToGroundDistance`, `pushMass`) from here, and `up` and the collision groups from the
+   * capsule it replaces: give the settings `characterController` was built with, or crouching
+   * changes them
    * @param object2D - What to draw at the capsule's position, e.g. `factory.createCapsule(radius,
    * centersDistance)` or an animated sprite; `null` for none
    * @param characterController - The capsule mover, from
@@ -353,7 +357,9 @@ export class CharacterController2dEntity<TypeDoc extends Gg2dWorldTypeDocRepo = 
     this.options = {
       ...DEFAULT_OPTIONS,
       crouchCentersDistance: options.centersDistance * 0.6,
-      ...options,
+      // an option given as `undefined` (an app passing on an unset config value) keeps its default:
+      // left in, it would also replace the adapter's default in every capsule `recreateCapsule` builds
+      ...(Object.fromEntries(Object.entries(options).filter(([, value]) => value !== undefined)) as typeof options),
     };
     this.object2D = object2D;
     this.characterController = characterController;
