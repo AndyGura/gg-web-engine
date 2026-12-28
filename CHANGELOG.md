@@ -46,6 +46,10 @@ where one exists.
   per axis), per material (`gg_*` custom properties) or for the whole export (`material_*` options,
   also in the export panel and the CLI): three.js loads such materials as `MeshBasicMaterial` with
   no code.
+- matter: `MatterRigidBodyComponent` and `MatterTriggerComponent` take and expose `centreOfMass`:
+  where the native body's position (matter-js keeps it at the centre of mass) sits in the shape's
+  frame, in meters. `position` and `rotation` are the shape origin's pose, `centreOfMass` away from
+  the native one. It defaults to the origin, as for a body wrapped before.
 
 ### Changed
 
@@ -70,6 +74,10 @@ where one exists.
   type didn't say. Migration: with `strictNullChecks`, check the entity before using it
   (`if (entity) world.removeEntity(entity, true)`); comparing it (`entity === player`) or testing
   it with `instanceof` needs no change.
+- matter: `new MatterRigidBodyComponent(nativeBody, shape)` without a `bodyType` reports
+  `'static'` for a native body that is static (it reported `'dynamic'`), so such a body is not
+  network-synced and its `bodyOptions` reload it static. Migration: pass `'dynamic'` explicitly to
+  keep the old report.
 
 ### Fixed
 
