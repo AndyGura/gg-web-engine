@@ -396,30 +396,43 @@
       select.title = ids.length < 2 ? 'This example runs on one backend only' : '';
     }
 
+    // The list of each dimension is built the first time it is shown and kept. Rebuilding it on
+    // every selection would request every thumbnail again, and a missing one (a 404, which browsers
+    // don't cache) would be fetched and removed again on every click, making the list jump.
+    const listItems = new Map();
+    const listButtons = new Map();
+    function listFor(dim) {
+      if (!listItems.has(dim)) {
+        listItems.set(dim, examples.filter(e => e.dim === dim).map(e => {
+          const li = document.createElement('li');
+          const button = document.createElement('button');
+          button.innerHTML =
+            `<img class="thumb" alt="" loading="lazy" decoding="async" width="640" height="360">` +
+            `<span class="text"><span class="title"></span><span class="desc"></span></span>`;
+          const thumb = button.querySelector('.thumb');
+          // an example the docs site has no screenshot of yet is listed without one
+          thumb.onerror = () => thumb.remove();
+          thumb.src = screenshotUrl(e);
+          button.querySelector('.title').textContent = e.title;
+          button.querySelector('.desc').textContent = e.description ?? '';
+          button.onclick = () => {
+            select(e, { physics: state.physics, visual: state.visual, extra: new URLSearchParams() });
+            if (matchMedia('(max-width: 720px)').matches) document.body.classList.add('nav-hidden');
+          };
+          li.append(button);
+          listButtons.set(e, button);
+          return li;
+        }));
+      }
+      return listItems.get(dim);
+    }
+
     function render() {
       const { example } = state;
       for (const tab of dimTabs) tab.setAttribute('aria-selected', String(tab.dataset.dim === example.dim));
-      list.innerHTML = '';
-      for (const e of examples.filter(e => e.dim === example.dim)) {
-        const li = document.createElement('li');
-        const button = document.createElement('button');
-        button.setAttribute('aria-current', String(e === example));
-        button.innerHTML =
-          `<img class="thumb" alt="" loading="lazy" decoding="async" width="640" height="360">` +
-          `<span class="text"><span class="title"></span><span class="desc"></span></span>`;
-        const thumb = button.querySelector('.thumb');
-        // an example the docs site has no screenshot of yet is listed without one
-        thumb.onerror = () => thumb.remove();
-        thumb.src = screenshotUrl(e);
-        button.querySelector('.title').textContent = e.title;
-        button.querySelector('.desc').textContent = e.description ?? '';
-        button.onclick = () => {
-          select(e, { physics: state.physics, visual: state.visual, extra: new URLSearchParams() });
-          if (matchMedia('(max-width: 720px)').matches) document.body.classList.add('nav-hidden');
-        };
-        li.append(button);
-        list.append(li);
-      }
+      const items = listFor(example.dim);
+      if (list.firstElementChild !== (items[0] ?? null)) list.replaceChildren(...items);
+      for (const [e, button] of listButtons) button.setAttribute('aria-current', String(e === example));
       fillSelect(visualSelect, example.visual, VISUAL_LABELS, state.visual);
       fillSelect(physicsSelect, example.physics, PHYSICS_LABELS, state.physics);
       document.title = `${example.title} (${example.dim.toUpperCase()}) - GG Web Engine examples`;
