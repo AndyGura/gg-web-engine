@@ -16,7 +16,6 @@ import {
   TickOrder,
 } from '../../../../base';
 import { BehaviorSubject, filter, Subject, takeUntil } from 'rxjs';
-import { map } from 'rxjs/operators';
 import { Renderer3dEntity } from '../../renderer-3d.entity';
 import { IFrameSwitchable } from '../../../interfaces/i-frame-switchable';
 import { Frame3d } from '../../../models/frame-3d';
@@ -103,18 +102,24 @@ export class OrbitCameraController extends IEntity implements IFrameSwitchable {
    * orbit and `target` stay as they were. Its mouse input keeps running while the world's input is
    * enabled, so the wheel over its element still doesn't scroll the page. Activating it again
    * re-reads the orbit from the camera's current pose (`reset()`), so the view doesn't jump back to
-   * where this controller left it.
+   * where this controller left it: at once when set here, on the camera's next tick when the parent
+   * is activated.
    */
   get active(): boolean {
     return super.active;
   }
 
   set active(value: boolean) {
-    if (!super.active && value) {
+    const wasActive = super.active;
+    super.active = value;
+    if (!wasActive && super.active) {
       this.reset();
     }
-    super.active = value;
+    this.seenActive = super.active;
   }
+
+  /** `active` as the controller last saw it, to notice a parent activating it. */
+  private seenActive: boolean = true;
 
   /**
    * The camera's offset from `target` in spherical coordinates (`Pnt3.toSpherical`: `radius` in
@@ -308,16 +313,19 @@ export class OrbitCameraController extends IEntity implements IFrameSwitchable {
     }
 
     // Setup updating camera position and rotation based on input
-    this.camera.tick$
-      .pipe(
-        takeUntil(this._onRemoved$),
-        filter(() => this.active),
-        map(() => this._spherical),
-      )
-      .subscribe(spherical => {
-        this.camera.position = Pnt3.add(this.target, Pnt3.fromSpherical(spherical));
+    this.seenActive = this.active;
+    this.camera.tick$.pipe(takeUntil(this._onRemoved$)).subscribe(() => {
+      const active = this.active;
+      if (active && !this.seenActive) {
+        // activated through the parent, which bypasses this controller's `active` setter
+        this.reset();
+      }
+      this.seenActive = active;
+      if (active) {
+        this.camera.position = Pnt3.add(this.target, Pnt3.fromSpherical(this._spherical));
         this.camera.rotation = Qtrn.lookAt(this.camera.position, this.target);
-      });
+      }
+    });
 
     // start input
     runWhileInputEnabled(

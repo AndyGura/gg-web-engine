@@ -1,4 +1,4 @@
-import { IEntity, OrbitCameraController, Renderer3dEntity } from '../../../../../src';
+import { IEntity, OrbitCameraController, Pnt3, Qtrn, Renderer3dEntity } from '../../../../../src';
 import { mock3DObject } from '../../../../mocks/object.mock';
 import { MockWorld } from '../../../../mocks/world.mock';
 
@@ -98,4 +98,28 @@ describe('OrbitCameraController', () => {
     allButOrbiting();
     expect(state()).toEqual(before);
   });
+
+  for (const through of ['itself', 'its parent'] as const) {
+    it(`keeps the camera where something else moved it, when made active again through ${through}`, async () => {
+      const camera = mockRenderer();
+      controller = new OrbitCameraController(camera);
+      const parent = new (class extends IEntity {
+        static readonly entityTypeName: string = 'Parent';
+        readonly tickOrder = 0;
+      })();
+      parent.addChildren(controller);
+      world.addEntity(parent);
+      await flush();
+      const toggled = through === 'itself' ? controller : parent;
+      toggled.active = false;
+      camera.position = { x: 0, y: 20, z: 5 };
+      camera.rotation = Qtrn.lookAt(camera.position, Pnt3.O);
+      camera.tick$.next([16, 16]);
+      toggled.active = true;
+      camera.tick$.next([32, 16]);
+      expect(camera.position.x).toBeCloseTo(0, 6);
+      expect(camera.position.y).toBeCloseTo(20, 6);
+      expect(camera.position.z).toBeCloseTo(5, 6);
+    });
+  }
 });
