@@ -1,0 +1,211 @@
+{
+ "version": "0.0.95",
+ "previous": "0.0.94",
+ "added": [
+  {
+   "key": "ammo:AmmoFactory.static MAX_QUANTIZED_BVH_TRIANGLES",
+   "pkg": "ammo",
+   "name": "AmmoFactory.static MAX_QUANTIZED_BVH_TRIANGLES",
+   "kind": "property",
+   "member": true,
+   "from": "AmmoFactory"
+  },
+  {
+   "key": "ammo:AmmoRaycastVehicleComponent.wheels",
+   "pkg": "ammo",
+   "name": "AmmoRaycastVehicleComponent.wheels",
+   "kind": "property",
+   "member": true,
+   "from": "AmmoRaycastVehicleComponent"
+  },
+  {
+   "key": "ammo:AmmoRaycastVehicleComponent.getWheelGroundOffset",
+   "pkg": "ammo",
+   "name": "AmmoRaycastVehicleComponent.getWheelGroundOffset",
+   "kind": "method",
+   "member": true,
+   "from": "AmmoRaycastVehicleComponent"
+  },
+  {
+   "key": "ammo:AmmoRaycastVehicleComponent.setWheelGroundOffset",
+   "pkg": "ammo",
+   "name": "AmmoRaycastVehicleComponent.setWheelGroundOffset",
+   "kind": "method",
+   "member": true,
+   "from": "AmmoRaycastVehicleComponent"
+  },
+  {
+   "key": "core:RaycastVehicle3dEntity.getWheelGroundOffset",
+   "pkg": "core",
+   "name": "RaycastVehicle3dEntity.getWheelGroundOffset",
+   "kind": "method",
+   "member": true,
+   "from": "RaycastVehicle3dEntity"
+  },
+  {
+   "key": "core:RaycastVehicle3dEntity.setWheelGroundOffset",
+   "pkg": "core",
+   "name": "RaycastVehicle3dEntity.setWheelGroundOffset",
+   "kind": "method",
+   "member": true,
+   "from": "RaycastVehicle3dEntity"
+  },
+  {
+   "key": "core:IRaycastVehicleComponent.getWheelGroundOffset",
+   "pkg": "core",
+   "name": "IRaycastVehicleComponent.getWheelGroundOffset",
+   "kind": "method",
+   "member": true,
+   "from": "IRaycastVehicleComponent"
+  },
+  {
+   "key": "core:IRaycastVehicleComponent.setWheelGroundOffset",
+   "pkg": "core",
+   "name": "IRaycastVehicleComponent.setWheelGroundOffset",
+   "kind": "method",
+   "member": true,
+   "from": "IRaycastVehicleComponent"
+  },
+  {
+   "key": "core:MeshShapeGeometry",
+   "pkg": "core",
+   "name": "MeshShapeGeometry",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:meshShapeArrays",
+   "pkg": "core",
+   "name": "meshShapeArrays",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:meshShapePoints",
+   "pkg": "core",
+   "name": "meshShapePoints",
+   "kind": "function",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "matter:MatterRigidBodyComponent.centreOfMass",
+   "pkg": "matter",
+   "name": "MatterRigidBodyComponent.centreOfMass",
+   "kind": "property",
+   "member": true,
+   "from": "MatterRigidBodyComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dRaycastVehicleComponent.getWheelGroundOffset",
+   "pkg": "rapier3d",
+   "name": "Rapier3dRaycastVehicleComponent.getWheelGroundOffset",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier3dRaycastVehicleComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dRaycastVehicleComponent.setWheelGroundOffset",
+   "pkg": "rapier3d",
+   "name": "Rapier3dRaycastVehicleComponent.setWheelGroundOffset",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier3dRaycastVehicleComponent"
+  }
+ ],
+ "removed": [
+  {
+   "key": "ammo:AmmoRaycastVehicleComponent.brakeForces",
+   "pkg": "ammo",
+   "name": "AmmoRaycastVehicleComponent.brakeForces",
+   "kind": "property",
+   "member": true,
+   "from": "AmmoRaycastVehicleComponent"
+  },
+  {
+   "key": "ammo:AmmoRaycastVehicleComponent.steering",
+   "pkg": "ammo",
+   "name": "AmmoRaycastVehicleComponent.steering",
+   "kind": "property",
+   "member": true,
+   "from": "AmmoRaycastVehicleComponent"
+  },
+  {
+   "key": "ammo:AmmoRaycastVehicleComponent.stepSteering",
+   "pkg": "ammo",
+   "name": "AmmoRaycastVehicleComponent.stepSteering",
+   "kind": "property",
+   "member": true,
+   "from": "AmmoRaycastVehicleComponent"
+  }
+ ],
+ "changed": [
+  {
+   "key": "core:Trigger2dEntity.onEntityEntered",
+   "pkg": "core",
+   "name": "Trigger2dEntity.onEntityEntered",
+   "kind": "accessor",
+   "member": true,
+   "from": "Trigger2dEntity"
+  },
+  {
+   "key": "core:Trigger3dEntity.onEntityEntered",
+   "pkg": "core",
+   "name": "Trigger3dEntity.onEntityEntered",
+   "kind": "accessor",
+   "member": true,
+   "from": "Trigger3dEntity"
+  },
+  {
+   "key": "core:Shape3DDescriptor",
+   "pkg": "core",
+   "name": "Shape3DDescriptor",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:Shape3DMeshDescriptor",
+   "pkg": "core",
+   "name": "Shape3DMeshDescriptor",
+   "kind": "type",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "core:VERSION",
+   "pkg": "core",
+   "name": "VERSION",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "matter:MatterRigidBodyComponent.constructor",
+   "pkg": "matter",
+   "name": "MatterRigidBodyComponent.constructor",
+   "kind": "constructor",
+   "member": true,
+   "from": "MatterRigidBodyComponent"
+  },
+  {
+   "key": "matter:MatterTriggerComponent.constructor",
+   "pkg": "matter",
+   "name": "MatterTriggerComponent.constructor",
+   "kind": "constructor",
+   "member": true,
+   "from": "MatterTriggerComponent"
+  }
+ ],
+ "moved": [],
+ "counts": {
+  "added": 14,
+  "removed": 3,
+  "changed": 7,
+  "moved": 0,
+  "newSymbols": 3,
+  "newMembers": 11
+ }
+}

@@ -29,6 +29,8 @@ where one exists.
 
 ## [Unreleased]
 
+## [0.0.95] - 2026-12-29
+
 ### Added
 
 - core, ammo, rapier3d: raycast vehicles' `setWheelGroundOffset(wheel, meters)` (and
@@ -2253,7 +2255,8 @@ tuning)`. `NetworkApplyContext.sinceReceivedMs` (optional): how long ago the sta
 
 First published version: `@gg-web-engine/core`, `three`, `pixi`, `ammo`, and `matter`.
 
-[Unreleased]: https://github.com/AndyGura/gg-web-engine/compare/0.0.94...HEAD
+[Unreleased]: https://github.com/AndyGura/gg-web-engine/compare/0.0.95...HEAD
+[0.0.95]: https://github.com/AndyGura/gg-web-engine/compare/0.0.94...0.0.95
 [0.0.94]: https://github.com/AndyGura/gg-web-engine/compare/0.0.93...0.0.94
 [0.0.93]: https://github.com/AndyGura/gg-web-engine/compare/0.0.92...0.0.93
 [0.0.92]: https://github.com/AndyGura/gg-web-engine/compare/0.0.91...0.0.92
