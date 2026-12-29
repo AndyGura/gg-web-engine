@@ -1338,6 +1338,23 @@ describe('GgWorld', () => {
   });
 
   describe('dispose', () => {
+    it('does nothing on a second call: other worlds stay listed, the scenes are disposed once', () => {
+      const first = new MockWorld();
+      const other = new MockWorld();
+      const physicsDispose = jest.spyOn(first.physicsWorld!, 'dispose');
+      const visualDispose = jest.spyOn(first.visualScene!, 'dispose');
+      const disposed = jest.fn();
+      first.disposed$.subscribe(disposed);
+      first.dispose();
+      expect(() => first.dispose()).not.toThrow();
+      expect(GgWorld.documentWorlds).toContain(other);
+      expect(GgWorld.documentWorlds).not.toContain(first);
+      expect(physicsDispose).toHaveBeenCalledTimes(1);
+      expect(visualDispose).toHaveBeenCalledTimes(1);
+      expect(disposed).toHaveBeenCalledTimes(1);
+      other.dispose();
+    });
+
     it('does not start listening to the keyboard again when input is enabled after dispose', () => {
       const disposedWorld = new MockWorld();
       disposedWorld.inputEnabled = false;

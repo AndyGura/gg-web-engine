@@ -46,6 +46,8 @@ where one exists.
   the fingers (it was the change of the angle between their page-position vectors), and no longer
   jumps when a finger is added or lifted or a new two-finger gesture starts (`OrbitCameraController`
   panned and zoomed by a jump at the start of a pinch).
+- core: calling `world.dispose()` a second time does nothing; it disposed the scenes again (Ammo's
+  threw) and removed another world from `GgWorld.documentWorlds`.
 
 ## [0.0.95] - 2026-12-29
 

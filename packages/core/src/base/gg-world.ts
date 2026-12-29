@@ -826,9 +826,12 @@ export abstract class GgWorld<
   /**
    * Releases everything the world holds: its entities, the loader's cached assets, then the
    * physics, visual and audio scenes. A step that throws doesn't stop the ones after it; the first
-   * error is rethrown once every step has run.
+   * error is rethrown once every step has run. A second call does nothing.
    */
   public dispose(): void {
+    if (this.isDisposed) {
+      return;
+    }
     this.isDisposed = true;
     if ((window as any).ggstatic) {
       (window as any).ggstatic.deregisterWorldCommands(this);
@@ -872,7 +875,10 @@ export abstract class GgWorld<
     step(() => this.physicsWorld?.dispose());
     step(() => this.visualScene?.dispose());
     step(() => this.audioScene?.dispose());
-    GgWorld._documentWorlds.splice(GgWorld._documentWorlds.indexOf(this), 1);
+    const index = GgWorld._documentWorlds.indexOf(this);
+    if (index >= 0) {
+      GgWorld._documentWorlds.splice(index, 1);
+    }
     this.disposed$.next();
     this.disposed$.complete();
     if (errors.length) {
