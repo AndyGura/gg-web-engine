@@ -814,6 +814,9 @@ following; a path fixed in space is written in global coordinates and mapped wit
   `'equalpower'` panning on a touch device (`MOBILE_AUDIO_DEFAULTS`) and does nothing elsewhere;
   pass `true`/`false` as its second argument to use your own detection or a player setting.
 - **Raycasting**: `world.physicsWorld.raycast({ from, to, collisionFilterGroups?, collisionFilterMask? })`.
+  Without filters it hits bodies of every group. Triggers are never hit; a character's capsule is,
+  and `hitBody` is then the character controller, so narrow it before calling rigid-body members
+  (`linearVelocity`, `applyImpulse`).
 - **Collision groups**: `world.physicsWorld.registerCollisionGroup()` /
   `deregisterCollisionGroup(group)`; every body has `mainCollisionGroup` set by default (both
   `ownCollisionGroups` and `interactWithCollisionGroups` start as `[mainCollisionGroup]`, not

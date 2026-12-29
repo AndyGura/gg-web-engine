@@ -9,6 +9,7 @@ import {
   IRenderableEntity,
   IRendererComponent,
   IRendererEntity,
+  IBodyComponent,
   IRigidBodyComponent,
   ITriggerComponent,
   IVisualSceneComponent,
@@ -58,6 +59,8 @@ export type PhysicsTypeDocRepo<D, R> = {
   rigidBody: IRigidBodyComponent<D, R>;
   /** The adapter's trigger (sensor volume) component. */
   trigger: ITriggerComponent<D, R>;
+  /** The adapter's character controller component (a capsule a `raycast()` can hit). */
+  characterController: IBodyComponent<D, R>;
 };
 
 /**

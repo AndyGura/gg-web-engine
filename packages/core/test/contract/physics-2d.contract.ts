@@ -394,6 +394,38 @@ export function describePhysics2dContract(
         expect(a.position.x).toBeGreaterThan(0.3);
         expect(b.position.x).toBeLessThan(-0.3);
       });
+
+      it("puts a body made without groups in the main group, and one made with 'all' in all 16", () => {
+        const plain = world.factory.createRigidBody({ shape: { shape: 'CIRCLE', radius: 0.2 }, body: { mass: 1 } });
+        expect(plain.ownCollisionGroups).toEqual([world.mainCollisionGroup]);
+        expect(plain.interactWithCollisionGroups).toEqual([world.mainCollisionGroup]);
+        const all = world.factory.createRigidBody({
+          shape: { shape: 'CIRCLE', radius: 0.2 },
+          body: { mass: 1, ownCollisionGroups: 'all', interactWithCollisionGroups: 'all' },
+        });
+        expect(all.ownCollisionGroups).toHaveLength(16);
+        expect(all.interactWithCollisionGroups).toHaveLength(16);
+      });
+
+      it('lets a body made without groups pass through a body only in a registered group', () => {
+        world.gravity = { x: 0, y: 0 };
+        const g = world.registerCollisionGroup();
+        const a = circle({ x: -1, y: 0 });
+        const b = add(
+          world.factory.createRigidBody(
+            {
+              shape: { shape: 'CIRCLE', radius: 0.2 },
+              body: { mass: 1, canSleep: false, ownCollisionGroups: [g], interactWithCollisionGroups: [g] },
+            },
+            { position: { x: 1, y: 0 } },
+          ),
+        );
+        a.linearVelocity = { x: 3, y: 0 };
+        b.linearVelocity = { x: -3, y: 0 };
+        steps(60);
+        expect(a.position.x).toBeGreaterThan(0.3);
+        expect(b.position.x).toBeLessThan(-0.3);
+      });
     });
 
     describe('shape placement', () => {
@@ -441,7 +473,12 @@ export function describePhysics2dContract(
       });
 
       it('puts a concave static POLYGON where its vertices say, turned about the body origin', () => {
-        add(world.factory.createRigidBody({ shape: { shape: 'POLYGON', vertices: lShape }, body: { bodyType: 'static' } }, { position: { x: 5, y: 0 } }));
+        add(
+          world.factory.createRigidBody(
+            { shape: { shape: 'POLYGON', vertices: lShape }, body: { bodyType: 'static' } },
+            { position: { x: 5, y: 0 } },
+          ),
+        );
         add(
           world.factory.createRigidBody(
             { shape: { shape: 'POLYGON', vertices: lShape }, body: { bodyType: 'static' } },
@@ -453,7 +490,10 @@ export function describePhysics2dContract(
         add(
           world.factory.createRigidBody(
             {
-              shape: { shape: 'COMPOUND', children: [{ shape: { shape: 'POLYGON', vertices: lShape }, position: { x: 1, y: 0 } }] },
+              shape: {
+                shape: 'COMPOUND',
+                children: [{ shape: { shape: 'POLYGON', vertices: lShape }, position: { x: 1, y: 0 } }],
+              },
               body: { bodyType: 'static' },
             },
             { position: { x: 0, y: 10 } },
@@ -544,6 +584,12 @@ export function describePhysics2dContract(
     });
 
     describe('triggers', () => {
+      it('puts a trigger made without groups in the main group', () => {
+        const trigger = world.factory.createTrigger({ shape: 'BOX', dimensions: { x: 1, y: 1 } });
+        expect(trigger.ownCollisionGroups).toEqual([world.mainCollisionGroup]);
+        expect(trigger.interactWithCollisionGroups).toEqual([world.mainCollisionGroup]);
+      });
+
       it('fires onEntityEntered and onEntityLeft as a body passes through', () => {
         world.gravity = { x: 0, y: 0 };
         const trigger = add(
@@ -622,6 +668,28 @@ export function describePhysics2dContract(
         const result = world.raycast({ from: { x: 0, y: 0 }, to: { x: 0, y: 10 } });
         expect(result.hasHit).toBe(false);
       });
+      it('hits a body outside the main group when no filter is given', () => {
+        const g = world.registerCollisionGroup();
+        const box = staticBox({ x: 0, y: 5 }, { x: 2, y: 2 });
+        box.ownCollisionGroups = box.interactWithCollisionGroups = [g];
+        steps(1);
+        const ray = { from: { x: 0, y: 0 }, to: { x: 0, y: 10 } };
+        expect(world.raycast(ray).hitBody).toBe(box);
+        expect(world.raycast({ ...ray, collisionFilterMask: [g] }).hitBody).toBe(box);
+        expect(world.raycast({ ...ray, collisionFilterMask: [world.mainCollisionGroup] }).hasHit).toBe(false);
+      });
+
+      it('reports a character controller as hitBody when the ray reaches its capsule', () => {
+        const character = add(
+          world.factory.createCharacterController({ radius: 0.15, centersDistance: 0.5 }, { position: { x: 0, y: 5 } }),
+        );
+        steps(1);
+        const result = world.raycast({ from: { x: 0, y: 0 }, to: { x: 0, y: 10 } });
+        expect(result.hasHit).toBe(true);
+        expect(result.hitBody).toBe(character);
+        expect(result.hitDistance).toBeGreaterThan(4.5);
+        expect(result.hitDistance).toBeLessThan(4.65);
+      });
     });
 
     describe('character controller', () => {
@@ -631,7 +699,10 @@ export function describePhysics2dContract(
         // ground top at y = 0
         staticBox({ x: 0, y: 0.5 }, { x: 40, y: 1 });
         character = add(
-          world.factory.createCharacterController({ radius: 0.15, centersDistance: 0.5 }, { position: { x: 0, y: -1 } }),
+          world.factory.createCharacterController(
+            { radius: 0.15, centersDistance: 0.5 },
+            { position: { x: 0, y: -1 } },
+          ),
         );
         steps(1);
       });

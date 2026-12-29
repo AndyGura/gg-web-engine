@@ -399,10 +399,8 @@ surface.addCollider(car.raycastVehicle.vehicleComponent);
 ```
 
 Each collider gets a collision group of its own (one of the world's 15), and its plane is in that
-group only. Another body meets the plane only if it is in that group too: on Rapier a body created
-without groups is in the main group and doesn't, while on Ammo it is in every group and does. On
-Ammo, give the bodies that must not ride on these planes, other cars included, explicit groups
-(`[mainCollisionGroup]`).
+group only. Another body meets the plane only if it is in that group too: a body without groups is
+in the main group, on every backend, and doesn't, while a body given `'all'` does.
 
 ## Touch controls
 

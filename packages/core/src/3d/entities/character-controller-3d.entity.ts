@@ -117,8 +117,13 @@ export interface CharacterState3d {
   airHorizontalVelocity?: Point3;
 }
 
+// no collision groups: the capsule is built by the factory, with its own defaults, before this
+// entity; `serializeSettings` reads the capsule's live groups
 const DEFAULT_OPTIONS: Required<
-  Omit<CharacterController3dEntityOptions, 'radius' | 'centersDistance' | 'crouchCentersDistance'>
+  Omit<
+    CharacterController3dEntityOptions,
+    'radius' | 'centersDistance' | 'crouchCentersDistance' | 'ownCollisionGroups' | 'interactWithCollisionGroups'
+  >
 > = {
   offset: 0.01,
   maxStepHeight: 0.3,
@@ -126,8 +131,6 @@ const DEFAULT_OPTIONS: Required<
   maxSlopeClimbAngleRad: (50 * Math.PI) / 180,
   snapToGroundDistance: 0.3,
   up: Pnt3.Z,
-  ownCollisionGroups: 'all',
-  interactWithCollisionGroups: 'all',
   pushMass: 80,
   walkSpeed: 4,
   runSpeedMultiplier: 1.8,
@@ -198,9 +201,14 @@ export class CharacterController3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = 
    * defaulting to `0.6 * centersDistance`). The gameplay tuning (`walkSpeed`, the multipliers,
    * `jumpSpeed`, `gravity`, `airControlFactor`) and `maxSlopeClimbAngleRad` are read on every tick,
    * so changing them takes effect at once; the other capsule settings only reach the physics
-   * capsule when it is next rebuilt (crouching or standing up).
+   * capsule when it is next rebuilt (crouching or standing up). `ownCollisionGroups`/
+   * `interactWithCollisionGroups` are the ones given, if any: the capsule's live groups are on
+   * `characterController`.
    */
-  public readonly options: Required<CharacterController3dEntityOptions>;
+  public readonly options: Required<
+    Omit<CharacterController3dEntityOptions, 'ownCollisionGroups' | 'interactWithCollisionGroups'>
+  > &
+    Pick<CharacterController3dEntityOptions, 'ownCollisionGroups' | 'interactWithCollisionGroups'>;
 
   /** Local-space desired move direction (XY plane, "+Y forward / +X right", Z unused); set by an input driver - see this class's doc. */
   public moveDirection: Point3 = Pnt3.O;
@@ -804,7 +812,13 @@ export class CharacterController3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = 
     );
     const from = Pnt3.add(currentTop, Pnt3.scalarMult(up, skin));
     const to = Pnt3.add(currentTop, Pnt3.scalarMult(up, heightDiff));
-    const result = this.world.physicsWorld.raycast({ from, to });
+    // only what the capsule collides with can keep it from standing up
+    const result = this.world.physicsWorld.raycast({
+      from,
+      to,
+      collisionFilterGroups: [...this.characterController.ownCollisionGroups],
+      collisionFilterMask: [...this.characterController.interactWithCollisionGroups],
+    });
     if (!result.hasHit) {
       this._isCrouching = false;
       this._wantsToStand = false;
@@ -947,6 +961,16 @@ export class CharacterController3dEntity<TypeDoc extends Gg3dWorldTypeDocRepo = 
       if (value !== undefined && JSON.stringify(value) !== JSON.stringify(defaultValue)) {
         config[key] = value;
       }
+    }
+    // the capsule's live groups, saved when they differ from a character's default: the world's
+    // main group, interacting with all 16
+    const own = this.characterController.ownCollisionGroups;
+    if (own.length !== 1 || own[0] !== this.world?.physicsWorld?.mainCollisionGroup) {
+      config.ownCollisionGroups = [...own];
+    }
+    const interact = this.characterController.interactWithCollisionGroups;
+    if (interact.length < 16) {
+      config.interactWithCollisionGroups = [...interact];
     }
     if (this.options.crouchCentersDistance !== this.options.centersDistance * 0.6) {
       config.crouchCentersDistance = this.options.crouchCentersDistance;

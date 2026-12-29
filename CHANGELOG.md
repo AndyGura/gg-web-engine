@@ -29,7 +29,34 @@ where one exists.
 
 ## [Unreleased]
 
+### Changed
+
+- Physics: a body or trigger created without collision groups belongs to and collides with the main
+  group only, on every backend (matter-js put it in every group), and a level JSON body gets the
+  same default (it was in every group on Rapier and matter-js). Migration: a body in a group of its
+  own that should still meet default bodies lists the main group in `interactWithCollisionGroups`
+  (and the default bodies need it in theirs, or give them `'all'`).
+- Physics: a raycast with no filter hits bodies of every group on Ammo too (it counted as the main
+  group there), and a ray reaching a character's capsule reports that character controller as
+  `hitBody` on every backend (Rapier reported no body, matter-js missed the capsule).
+  `IPhysicsWorldComponent.raycast` is typed `RaycastResult<D, PTypeDoc['rigidBody'] |
+  PTypeDoc['characterController']>` (it named triggers, which are never hit), and
+  `PhysicsTypeDocRepo` has a `characterController` entry. Migration: narrow `hitBody` before
+  calling rigid-body members on it (`linearVelocity`, `applyImpulse`); a ray that should skip bodies
+  outside the main group passes `collisionFilterMask: [physicsWorld.mainCollisionGroup]`; an app's
+  own physics type doc repo declares `characterController`.
+- core: `CharacterController3dEntity.options`/`CharacterController2dEntity.options` hold
+  `ownCollisionGroups`/`interactWithCollisionGroups` only when given (they read `'all'`, which the
+  capsule never used; its groups are on `characterController`), and the crouch headroom check only
+  counts bodies the capsule collides with.
+
 ### Fixed
+
+- ammo: `ownCollisionGroups: 'all'`/`interactWithCollisionGroups: 'all'` put a body in every group;
+  they were ignored.
+- core: the `"Player"` serializer saves the capsule's collision groups whenever they differ from a
+  character's default, so a character in every group (`'all'`) reloads that way; it compared the
+  entity's options with a default `'all'` and saved nothing for them.
 
 - core: a `PausableClock` read from a handler of its parent's tick that runs before the clock's
   own (a clock from `world.createClock()` read in an entity's `tick`) counts that tick: it reports

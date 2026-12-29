@@ -79,7 +79,7 @@ export function buildMatterRigidBody(
   // `bodyType`/`mass`/`restitution`/`friction` - `ownCollisionGroups`/`interactWithCollisionGroups`
   // must be applied through the component's own setters afterward (same as
   // `MatterCharacterControllerComponent`'s constructor already does for a character), or a
-  // configured collision group is silently dropped in favor of the "all groups" default every
+  // configured collision group is silently dropped in favor of the main-group default every
   // `MatterRigidBodyComponent` otherwise starts with.
   if (descriptor.body.ownCollisionGroups !== undefined) {
     component.ownCollisionGroups = descriptor.body.ownCollisionGroups;

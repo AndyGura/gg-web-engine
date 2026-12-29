@@ -80,18 +80,17 @@ function environmentTextureAssets(texture: unknown): AssetRef[] {
   return [];
 }
 
-const defaultBodyOptions: Body3DOptions = {
+// collision groups are left to the factory: the main group, as for a body created in code
+const defaultBodyOptions: Omit<Body3DOptions, 'ownCollisionGroups' | 'interactWithCollisionGroups'> = {
   bodyType: 'dynamic',
   mass: 1,
   restitution: 0.2,
   friction: 0.5,
-  ownCollisionGroups: 'all',
-  interactWithCollisionGroups: 'all',
   ccd: false,
   canSleep: true,
 };
 
-const defaultCarChassisBodyOptions: Body3DOptions = {
+const defaultCarChassisBodyOptions: Omit<Body3DOptions, 'ownCollisionGroups' | 'interactWithCollisionGroups'> = {
   ...defaultBodyOptions,
   mass: 800,
 };

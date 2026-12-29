@@ -376,15 +376,13 @@ for (let i = 0; i < 20; i++) {
 }
 ```
 
-{/* known-bug: default collision groups differ by backend and between code and level JSON. Rewrite this aside with the fix (main group only everywhere): https://trello.com/c/46G2ea7S */}
-
-<Aside type="caution" title="Defaults differ">
-A body created in code without groups is in the main group only on Ammo and Rapier, and in every
-group on matter-js. A body from a level JSON is in every group on Rapier and matter-js, and in the
-main group only on Ammo. Everything collides with everything either way, but a body in a group of
-its own meets default bodies only where those are in every group. Give both sides explicit groups,
-as above, when a game runs on more than one backend. When adding a group to a body that has some,
-add to its list instead of replacing it, or it stops colliding with the level.
+<Aside title="Defaults">
+A body or trigger without groups belongs to the main group and collides with the main group only,
+on every backend, whether it was created in code or loaded from level JSON. A character belongs to
+the main group and collides with every group. `'all'` means all 16 groups. So a body in a group of
+its own meets default bodies only if its `interactWithCollisionGroups` includes the main group, as
+the debris above does. When adding a group to a body that has some, add to its list instead of
+replacing it, or it stops colliding with the level.
 </Aside>
 
 Groups can't keep two particular bodies apart while both still collide with the rest of the world.
@@ -417,7 +415,8 @@ const groundHit = world.physicsWorld.raycast({
 
 `collisionFilterMask` lists the groups a body must belong to for the ray to hit it, and
 `collisionFilterGroups` the groups the ray counts as; leave both out to hit everything. Triggers
-are never hit. A ray has no "except me": one cast from inside a body hits that body (at distance 0
+are never hit; a character's capsule is, and `hitBody` is then the character controller, so narrow
+it before using rigid-body members such as `linearVelocity`. A ray has no "except me": one cast from inside a body hits that body (at distance 0
 on Ammo and Rapier), so start it a little outside the caster's own shape. A body created on this tick
 shows up after the next physics step on Ammo and Rapier.
 
@@ -500,8 +499,7 @@ classes behind each contract:
 
 - **Ammo vs Rapier (3D).** CCD sweeps a sphere on Ammo, the real shape on Rapier. Rapier has native
   position- and velocity-driven kinematic bodies; Ammo moves `kinematic_vel` bodies itself once per
-  `simulate()`. Default collision groups differ (above), and a ray without filters counts as the
-  main group on Ammo, so it misses bodies that don't interact with that group. {/* known-bug: default groups and unfiltered Ammo rays. Drop the two sentences before this comment with the fix: https://trello.com/c/46G2ea7S */} On Ammo, a trigger
+  `simulate()`. On Ammo, a trigger
   and a body that are both `MESH` or `PLANE` overlap whenever their bounding boxes do.
 - **matter-js vs Rapier (2D).** matter-js has no CCD and no kinematic bodies: both kinematic types
   become static bodies, which don't carry what rests on them. Its bodies sleep only when told to.

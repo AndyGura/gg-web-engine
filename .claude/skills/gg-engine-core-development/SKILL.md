@@ -1703,16 +1703,12 @@ that first hit is closer than `holderClearance()` could ever put a genuinely dif
 plausibly the holder's own capsule) - this is what lets a prop close enough to be found before any
 self-hit would even occur get grabbed directly, without ever needing the skip at all.
 
-This can't be replaced with checking `result.hitBody?.entity === holder` instead (a more "obviously
-correct"-looking identity check) - self-hit resolution isn't reliable across every adapter in the
-first place: `Rapier3dWorldComponent.raycast()` deliberately still filters a character controller back
-out of `hitBody` even though `handleIdEntityMap` itself now also tracks character controllers (for
-`Trigger3dEntity`'s sake - see `gg-engine-physics-adapter-rapier`), since widening `raycast()`'s own
-public return-type generic is separate, not-yet-done work outside `IPhysicsWorldComponent.raycast`'s
-documented `PTypeDoc['rigidBody'] | PTypeDoc['trigger']` contract - so a self-hit there still always
-resolves to `hitBody: undefined`, indistinguishable by identity from any other untracked hit. The
-distance-based heuristic works identically regardless of whether a given adapter can resolve the
-self-hit's identity at all.
+Every adapter reports a ray reaching a character's capsule with that character as `hitBody`, so a
+self-hit can be told apart by identity (`result.hitBody === holder.characterController`), but that
+alone doesn't replace the geometric skip: it says the first hit was the holder, not where a retry
+can start. A ray from inside the capsule reports it at distance 0 on Rapier, and Ammo's `rayTest`
+can't see the shape containing its own origin at all, so no hit tells where the ray leaves the
+capsule; `characterControllerSelfHitSkip()` computes that from the capsule's geometry.
 
 Regression coverage: `character-controller-self-hit-skip.spec.ts` covers the helper directly (default
 skin, custom skin, the pitched-above-midsection case, the `maxDistance * 0.9` clamp).

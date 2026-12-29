@@ -27,8 +27,6 @@ const defaultBody = {
   mass: 1,
   restitution: 0.2,
   friction: 0.5,
-  ownCollisionGroups: 'all',
-  interactWithCollisionGroups: 'all',
   ccd: false,
   canSleep: true,
 };
@@ -77,6 +75,17 @@ describe('Gg3dLevelLoader', () => {
   });
 
   describe('loadLevel', () => {
+    it('leaves collision groups out of a Primitive that sets none, so the factory puts it in the main group', async () => {
+      await levelLoader.loadLevel(
+        { entities: [{ class: 'Primitive', shape: 'SPHERE', config: { radius: 1, body: { mass: 3 } } }] },
+        'TestLevel',
+      );
+      const body = (world.addPrimitiveRigidBody as jest.Mock).mock.calls[0][0].body;
+      expect(body.mass).toBe(3);
+      expect('ownCollisionGroups' in body).toBe(false);
+      expect('interactWithCollisionGroups' in body).toBe(false);
+    });
+
     it('should load a level with box primitives', async () => {
       // Create a level JSON with a box primitive
       const levelJson: LevelJson = {

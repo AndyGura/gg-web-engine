@@ -482,8 +482,9 @@ cylinder-only - `"CONE"` and the 2D shapes have no elliptical counterpart.
 
 Common `config` fields for both: `material` (`DisplayObject2dOpts`/`DisplayObject3dOpts`, e.g.
 `{ "color": ... }`; see the 3D material note below), `body` (`Partial<Body2DOptions>`/`Partial<Body3DOptions>`, merged over a
-default dynamic body: `{ bodyType: 'dynamic', mass: 1, restitution: 0.2, friction: 0.5,
-ownCollisionGroups: 'all', interactWithCollisionGroups: 'all' }`), and optional `linearVelocity`/
+default dynamic body: `{ bodyType: 'dynamic', mass: 1, restitution: 0.2, friction: 0.5 }`; with no
+`ownCollisionGroups`/`interactWithCollisionGroups` the factory puts it in the main group, as for a
+body created in code), and optional `linearVelocity`/
 `angularVelocity` (2D: `Point2`/a radians-per-second number; 3D: `Point3`/`Point3`) applied once
 right after the body is created, e.g. to spawn something already moving. Missing a shape-required
 field, or using an unrecognized `shape` value, throws (and fails the whole `loadLevel` call - see

@@ -658,14 +658,14 @@ assuming parity by construction.
 `transformOptions(descriptor.body)` (used to build every shape's native `Bodies.rectangle`/`circle`/
 `fromVertices` options) only ever reads `bodyType`/`mass`/`restitution`/`friction` - it has no notion of
 collision groups at all. `MatterRigidBodyComponent`'s own `_ownCGsMask`/`_interactWithCGsMask` default
-to "all groups" (`BitMask.full(16)`) at construction and are only ever changed by its
+to the main group (group 0, the engine-wide default for bodies and triggers) at construction and are only ever changed by its
 `ownCollisionGroups`/`interactWithCollisionGroups` *setters* (which also call `updateCollisionFilter()`
 to push the new mask into `nativeBody.collisionFilter`). `createRigidBody` must therefore explicitly
 assign `component.ownCollisionGroups = descriptor.body.ownCollisionGroups` (and the interact-with
 counterpart) after constructing the component, whenever the descriptor actually specifies one - a body
 created with an explicit `ownCollisionGroups`/`interactWithCollisionGroups` in its `Body2DOptions`
-otherwise silently gets the "collides with everything" default instead, indistinguishable from a body
-that never asked for group filtering at all. `MatterCharacterControllerComponent`'s own constructor
+otherwise silently gets the main-group default instead, indistinguishable from a body that never
+asked for group filtering at all. `MatterCharacterControllerComponent`'s own constructor
 already did this correctly for a character (`this.ownCollisionGroups = this.options.ownCollisionGroups`
 etc.) - `createRigidBody` needed the equivalent explicit pair of assignments for an ordinary rigid body.
 `createTrigger` has no equivalent gap: `Shape2DDescriptor` (its own descriptor type) carries no body
@@ -675,7 +675,12 @@ own setters regardless, the same way an app would for any other post-creation co
 Found via this adapter's own pre-existing (previously `describe.skip`'d, since `raycast()` itself threw
 until it was implemented - see above) collision-filtering raycast tests: a ray configured to only hit
 one of two differently-grouped candidates hit both, because the "excluded" one's `collisionFilter` was
-silently still the default "all groups" despite its `Body2DOptions` asking for a specific group.
+silently still the default despite its `Body2DOptions` asking for a specific group.
+
+`raycast()` also tests the capsules of the `MatterCharacterControllerComponent`s in `children`
+(through the same `Detector.canCollide` group filter): a capsule is never in the matter world, so
+`Composite.allBodies` doesn't list it, but a ray reaching it must report the character as
+`hitBody`, as on the other backends.
 
 ## `MatterRigidBodyComponent.clone()` rebuilds from shape and options, never from the native body
 

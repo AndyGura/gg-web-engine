@@ -93,8 +93,13 @@ export interface CharacterState2d {
   airHorizontalVelocity?: Point2;
 }
 
+// no collision groups: the capsule is built by the factory, with its own defaults, before this
+// entity; `serializeSettings` reads the capsule's live groups
 const DEFAULT_OPTIONS: Required<
-  Omit<CharacterController2dEntityOptions, 'radius' | 'centersDistance' | 'crouchCentersDistance'>
+  Omit<
+    CharacterController2dEntityOptions,
+    'radius' | 'centersDistance' | 'crouchCentersDistance' | 'ownCollisionGroups' | 'interactWithCollisionGroups'
+  >
 > = {
   offset: 0.01,
   maxStepHeight: 0.3,
@@ -102,8 +107,6 @@ const DEFAULT_OPTIONS: Required<
   maxSlopeClimbAngleRad: (50 * Math.PI) / 180,
   snapToGroundDistance: 0.3,
   up: Pnt2.nY,
-  ownCollisionGroups: 'all',
-  interactWithCollisionGroups: 'all',
   pushMass: 80,
   walkSpeed: 4,
   runSpeedMultiplier: 1.8,
@@ -149,8 +152,13 @@ export class CharacterController2dEntity<TypeDoc extends Gg2dWorldTypeDocRepo = 
    * `centersDistance`). This entity reads them as it goes, so a changed gameplay field (`walkSpeed`,
    * `jumpSpeed`, `gravity`, ...) takes effect on the next tick; the capsule mover keeps the values
    * it was created with until the capsule is rebuilt, on the next crouch or stand-up.
+   * `ownCollisionGroups`/`interactWithCollisionGroups` are the ones given, if any: the capsule's
+   * live groups are on `characterController`.
    */
-  public readonly options: Required<CharacterController2dEntityOptions>;
+  public readonly options: Required<
+    Omit<CharacterController2dEntityOptions, 'ownCollisionGroups' | 'interactWithCollisionGroups'>
+  > &
+    Pick<CharacterController2dEntityOptions, 'ownCollisionGroups' | 'interactWithCollisionGroups'>;
 
   /** Desired horizontal move direction/speed fraction - see this class's own doc. Set by an input
    * driver. */
@@ -556,7 +564,13 @@ export class CharacterController2dEntity<TypeDoc extends Gg2dWorldTypeDocRepo = 
     );
     const from = Pnt2.add(currentTop, Pnt2.scalarMult(up, skin));
     const to = Pnt2.add(currentTop, Pnt2.scalarMult(up, heightDiff));
-    const result = this.world.physicsWorld.raycast({ from, to });
+    // only what the capsule collides with can keep it from standing up
+    const result = this.world.physicsWorld.raycast({
+      from,
+      to,
+      collisionFilterGroups: [...this.characterController.ownCollisionGroups],
+      collisionFilterMask: [...this.characterController.interactWithCollisionGroups],
+    });
     if (!result.hasHit) {
       this._isCrouching = false;
       this._wantsToStand = false;
@@ -677,6 +691,16 @@ export class CharacterController2dEntity<TypeDoc extends Gg2dWorldTypeDocRepo = 
       if (value !== undefined && JSON.stringify(value) !== JSON.stringify(defaultValue)) {
         config[key] = value;
       }
+    }
+    // the capsule's live groups, saved when they differ from a character's default: the world's
+    // main group, interacting with all 16
+    const own = this.characterController.ownCollisionGroups;
+    if (own.length !== 1 || own[0] !== this.world?.physicsWorld?.mainCollisionGroup) {
+      config.ownCollisionGroups = [...own];
+    }
+    const interact = this.characterController.interactWithCollisionGroups;
+    if (interact.length < 16) {
+      config.interactWithCollisionGroups = [...interact];
     }
     if (this.options.crouchCentersDistance !== this.options.centersDistance * 0.6) {
       config.crouchCentersDistance = this.options.crouchCentersDistance;

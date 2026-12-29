@@ -20,6 +20,10 @@ import { AmmoRigidBodyComponent } from './ammo-rigid-body.component';
 import { AmmoTriggerComponent, isAmmoTrigger } from './ammo-trigger.component';
 import { AmmoBodyComponent } from './ammo-body.component';
 import type { AmmoRaycastVehicleComponent } from './ammo-raycast-vehicle.component';
+import type { AmmoCharacterControllerComponent } from './ammo-character-controller.component';
+
+/** What `raycast()` reports as `hitBody`: a rigid body (a vehicle chassis included) or a character. */
+type AmmoRaycastHit = AmmoRigidBodyComponent | AmmoCharacterControllerComponent;
 
 const AMMO_ASYNC_INIT = 'Ammo loads its WASM module asynchronously, so `init()` has to be awaited, not just called';
 
@@ -668,7 +672,7 @@ export class AmmoWorldComponent implements IPhysicsWorld3dComponent<AmmoPhysicsT
    * the ray instead of just the closest (negligible - a ray typically crosses only a handful of
    * shapes).
    */
-  raycast(options: RaycastOptions<Point3>): RaycastResult<Point3, AmmoRigidBodyComponent | AmmoTriggerComponent> {
+  raycast(options: RaycastOptions<Point3>): RaycastResult<Point3, AmmoRaycastHit> {
     if (!this._dynamicAmmoWorld) {
       return { hasHit: false };
     }
@@ -677,9 +681,11 @@ export class AmmoWorldComponent implements IPhysicsWorld3dComponent<AmmoPhysicsT
 
     const rayCallback = new Ammo.AllHitsRayResultCallback(from, to);
 
-    if (options.collisionFilterGroups) {
-      rayCallback.set_m_collisionFilterGroup(BitMask.pack(options.collisionFilterGroups, 16));
-    }
+    // without groups the ray is in all of them, so it hits bodies of every group: Bullet's default
+    // (group 0 only) would miss a body that doesn't interact with the main group
+    rayCallback.set_m_collisionFilterGroup(
+      options.collisionFilterGroups ? BitMask.pack(options.collisionFilterGroups, 16) : BitMask.full(16),
+    );
     if (options.collisionFilterMask !== undefined) {
       rayCallback.set_m_collisionFilterMask(BitMask.pack(options.collisionFilterMask, 16));
     }
@@ -712,16 +718,16 @@ export class AmmoWorldComponent implements IPhysicsWorld3dComponent<AmmoPhysicsT
   private closestNonTriggerHit(
     rayCallback: Ammo.AllHitsRayResultCallback,
     from: Point3,
-  ): RaycastResult<Point3, AmmoRigidBodyComponent | AmmoTriggerComponent> {
+  ): RaycastResult<Point3, AmmoRaycastHit> {
     const objects = rayCallback.get_m_collisionObjects();
     const fractions = rayCallback.get_m_hitFractions();
     const count = objects.size();
     let bestIndex = -1;
     let bestFraction = Infinity;
-    let bestBody: AmmoRigidBodyComponent | AmmoTriggerComponent | undefined;
+    let bestBody: AmmoRaycastHit | undefined;
     for (let i = 0; i < count; i++) {
       const body = AmmoBodyComponent.nativeBodyReverseMap.get(Ammo.getPointer(objects.at(i))) as
-        AmmoRigidBodyComponent | AmmoTriggerComponent | undefined;
+        AmmoRaycastHit | AmmoTriggerComponent | undefined;
       if (isAmmoTrigger(body)) {
         continue;
       }
@@ -796,9 +802,7 @@ export class AmmoWorldComponent implements IPhysicsWorld3dComponent<AmmoPhysicsT
    * default let through, it just can't rescue a candidate Bullet's fixed default already excluded
    * before this callback ever ran.
    */
-  private solidRayFallback(
-    options: RaycastOptions<Point3>,
-  ): RaycastResult<Point3, AmmoRigidBodyComponent | AmmoTriggerComponent> | null {
+  private solidRayFallback(options: RaycastOptions<Point3>): RaycastResult<Point3, AmmoRaycastHit> | null {
     const collisionWorld = this._dynamicAmmoWorld!;
     const requestedMask =
       options.collisionFilterMask !== undefined ? BitMask.pack(options.collisionFilterMask, 16) : null;
@@ -818,7 +822,7 @@ export class AmmoWorldComponent implements IPhysicsWorld3dComponent<AmmoPhysicsT
     probe.setWorldTransform(transform);
     const probePtr = Ammo.getPointer(probe);
 
-    let hitBody: AmmoRigidBodyComponent | AmmoTriggerComponent | undefined;
+    let hitBody: AmmoRaycastHit | undefined;
     let hitNormal: Point3 = { x: 0, y: 0, z: 0 };
     const callback = new Ammo.ConcreteContactResultCallback();
     (callback as unknown as { addSingleResult: (...args: number[]) => number }).addSingleResult = (
@@ -838,7 +842,7 @@ export class AmmoWorldComponent implements IPhysicsWorld3dComponent<AmmoPhysicsT
       const otherWrap = AmmoWP.wrapPointer(otherWrapPtr, Ammo.btCollisionObjectWrapper);
       const otherPtr = Ammo.getPointer(otherWrap.getCollisionObject());
       const candidate = AmmoBodyComponent.nativeBodyReverseMap.get(otherPtr) as
-        AmmoRigidBodyComponent | AmmoTriggerComponent | undefined;
+        AmmoRaycastHit | AmmoTriggerComponent | undefined;
       if (!candidate) {
         return 0;
       }

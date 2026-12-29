@@ -109,10 +109,12 @@ export interface IPhysicsWorldComponent<
   deregisterCollisionGroup(group: CollisionGroup): void;
 
   /**
-   * Performs a raycast in the physics world.
+   * Casts a ray from `options.from` to `options.to` and reports the closest body it hits: a rigid
+   * body or a character controller's capsule, never a trigger. Without `collisionFilterGroups`/
+   * `collisionFilterMask` it hits bodies of every group.
    *
-   * @param options - The options for the raycast.
-   * @returns The result of the raycast.
+   * @param options - The ray and its optional group filter.
+   * @returns The closest hit, with the rigid body or character controller as `hitBody`.
    */
-  raycast(options: RaycastOptions<D>): RaycastResult<D, PTypeDoc['rigidBody'] | PTypeDoc['trigger']>;
+  raycast(options: RaycastOptions<D>): RaycastResult<D, PTypeDoc['rigidBody'] | PTypeDoc['characterController']>;
 }
