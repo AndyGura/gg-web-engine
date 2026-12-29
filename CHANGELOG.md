@@ -46,6 +46,10 @@ where one exists.
   per axis), per material (`gg_*` custom properties) or for the whole export (`material_*` options,
   also in the export panel and the CLI): three.js loads such materials as `MeshBasicMaterial` with
   no code.
+- matter: `MatterRigidBodyComponent` and `MatterTriggerComponent` take and expose `centreOfMass`:
+  where the native body's position (matter-js keeps it at the centre of mass) sits in the shape's
+  frame, in meters. `position` and `rotation` are the shape origin's pose, `centreOfMass` away from
+  the native one. It defaults to the origin, as for a body wrapped before.
 
 ### Changed
 
@@ -65,6 +69,15 @@ where one exists.
   the sum of the deltas `tick$` emitted since `start()`: it equals the `elapsed` a tick carries and
   stands still between ticks. It ran live from the parent's time, ahead of the tick by the time
   spent in earlier handlers. `pause()` keeps the last tick's time.
+- core: `Trigger3dEntity.onEntityEntered`/`Trigger2dEntity.onEntityEntered` are typed `entity | null`,
+  as `onEntityLeft` already was: they emit `null` for a body that belongs to no entity, which the
+  type didn't say. Migration: with `strictNullChecks`, check the entity before using it
+  (`if (entity) world.removeEntity(entity, true)`); comparing it (`entity === player`) or testing
+  it with `instanceof` needs no change.
+- matter: `new MatterRigidBodyComponent(nativeBody, shape)` without a `bodyType` reports
+  `'static'` for a native body that is static (it reported `'dynamic'`), so such a body is not
+  network-synced and its `bodyOptions` reload it static. Migration: pass `'dynamic'` explicitly to
+  keep the old report.
 
 ### Fixed
 
@@ -88,6 +101,30 @@ where one exists.
   outside Bullet's memory, breaking every Ammo world on the page; on Rapier it failed later with an
   unrelated message.
 - rapier3d: `MESH` and `CONVEX_HULL` shapes build in linear time.
+- core: `Trigger3dEntity.onEntityLeft`/`Trigger2dEntity.onEntityLeft` emit `null`, as typed, when
+  the physics adapter can't tell which body left (they emitted `undefined`).
+- ammo: `friction: 0` makes a frictionless body (it fell back to 0.5), also on `clone()`, and
+  `collisionMargin: 0` a shape without margin. A dynamic body without `mass` (or with 0) weighs
+  1 kg as on the other backends; it had mass 0 and never moved. The factory no longer writes into
+  the body options passed to it. A trigger created at a rotation with `w` 0 (half a turn) keeps it;
+  it came out a quarter turn off. Bodies, triggers and character controllers no longer leak native
+  memory (about 0.7 KB per rigid body).
+- matter: `CONVEX_HULL`, `POLYGON` and lopsided `COMPOUND` bodies and triggers sit around their
+  origin, where they are drawn and where Rapier puts them; they collided shifted by their centroid.
+  `position` is the origin's, `rotation` turns the body about it, and a force or impulse at a point
+  takes its lever arm from the centre of mass. A concave `POLYGON` inside a `COMPOUND` keeps its
+  outline (it collided as its convex hull). A static body keeps the `friction` and `restitution` it
+  was given (matter-js replaced them with 1 and 0, so no ice floor or trampoline) and reports mass 0
+  (it reported `Infinity`, `null` in JSON). A trigger reports `bodyType` `'static'`, as on Rapier (it
+  reported `'dynamic'`).
+- core: a character's `pushMass` no longer resets to the adapter default (80) when it crouches or
+  stands up, or spawns crouched: the rebuilt capsule left it out, so `pushMass: 0` started pushing
+  bodies after the first crouch.
+- core: an option of `CharacterController3dEntity`/`CharacterController2dEntity` given as
+  `undefined` keeps its default. It replaced the default with `undefined`, in the entity's
+  `options` and in every capsule rebuilt to crouch and stand up.
+- matter: a concave `POLYGON` too small for matter-js, every convex part of it under 0.001 m², is
+  refused with an error saying so. The error named the shape as not implemented.
 
 ## [0.0.94] - 2026-12-27
 

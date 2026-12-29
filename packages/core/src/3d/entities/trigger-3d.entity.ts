@@ -28,24 +28,27 @@ export class Trigger3dEntity<PTypeDoc extends PhysicsTypeDocRepo3D = PhysicsType
    * `null`.
    */
   get onEntityEntered(): Observable<
-    IEntity<
-      Point3,
-      Point4,
-      Gg3dWorldTypeDocRepo & {
-        pTypeDoc: PTypeDoc;
-      }
-    > &
-      IPositionable3d
+    | (IEntity<
+        Point3,
+        Point4,
+        Gg3dWorldTypeDocRepo & {
+          pTypeDoc: PTypeDoc;
+        }
+      > &
+        IPositionable3d)
+    | null
   > {
     return this.objectBody.onEntityEntered.pipe(
-      map(c => c.entity as IEntity<Point3, Point4, Gg3dWorldTypeDocPPatch<PTypeDoc>> & IPositionable3d),
+      map(
+        c => (c.entity ?? null) as (IEntity<Point3, Point4, Gg3dWorldTypeDocPPatch<PTypeDoc>> & IPositionable3d) | null,
+      ),
     );
   }
 
   /**
    * Emits the entity of each body that stops overlapping this trigger, including a body removed
    * from the world while inside (its entity's `world` is already `null` then) - see
-   * `ITriggerComponent.onEntityLeft`. Nullish when the adapter could not tell which body left, or
+   * `ITriggerComponent.onEntityLeft`. `null` when the adapter could not tell which body left, or
    * the body belongs to no entity.
    */
   get onEntityLeft(): Observable<
@@ -60,7 +63,10 @@ export class Trigger3dEntity<PTypeDoc extends PhysicsTypeDocRepo3D = PhysicsType
     | null
   > {
     return this.objectBody.onEntityLeft.pipe(
-      map(c => c?.entity as IEntity<Point3, Point4, Gg3dWorldTypeDocPPatch<PTypeDoc>> & IPositionable3d),
+      map(
+        c =>
+          (c?.entity ?? null) as (IEntity<Point3, Point4, Gg3dWorldTypeDocPPatch<PTypeDoc>> & IPositionable3d) | null,
+      ),
     );
   }
 

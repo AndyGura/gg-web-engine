@@ -25,7 +25,7 @@ sources:
   - packages/rapier2d/src
   - packages/matter/src
   - README.md
-verified: '12ccd19b'
+verified: 'a9c207a0'
 ---
 import Api from '../../../../components/guides/Api.astro';
 import ApiCards from '../../../../components/guides/ApiCards.astro';
@@ -207,8 +207,8 @@ world.addPrimitiveRigidBody(
 `body` is a `Partial` of <Api name="BodyOptions" />; what you leave out takes the adapter's
 default. <Api name="BodyType" /> decides how the body moves:
 
-- `'dynamic'`: gravity, forces and collisions move it, according to its `mass` in kg. Always give
-  a dynamic body its mass: the backends don't agree on a default. {/* known-bug: on Ammo a dynamic body without `mass` never moves. Rewrite this item with the fix (default 1 kg): https://trello.com/c/8Vwa6Cuq */}
+- `'dynamic'`: gravity, forces and collisions move it, according to its `mass` in kg, 1 kg when
+  left out.
 - `'static'`: never moves; level geometry.
 - `'kinematic_pos'`: you move it by writing `position`/`rotation`; nothing pushes it, and it
   pushes the dynamic bodies in its way. Moving platforms, doors.
@@ -242,9 +242,10 @@ turntable.objectBody!.angularVelocity = { x: 0, y: 0, z: 0.5 }; // rad/s around 
 
 `friction` (0 is ice) and `restitution` (0 absorbs a hit, 1 bounces back fully) describe the
 surface. Each engine has its own defaults (Rapier: 0.5 and 0.1, Bullet: 0.5 and 0, matter-js: 0.1
-and 0) and its own rule for combining the values of two touching bodies, so set them where they
-matter. `entity.objectBody.bodyOptions` reads the full set back. Only the collision groups change
-after creation: to change mass or type, create a new body.
+and 0, and for a static body 1 and 0, which leave both to the body touching it) and its own rule for
+combining the values of two touching bodies, so set them where they matter.
+`entity.objectBody.bodyOptions` reads the full set back. Only the collision groups change after
+creation: to change mass or type, create a new body.
 
 ## Forces, impulses and velocity
 
@@ -323,14 +324,17 @@ const killZone = new Trigger3dEntity(
 killZone.position = { x: 0, y: 0, z: -20 }; // set the pose on the entity
 world.addEntity(killZone);
 
-killZone.onEntityEntered.subscribe(entity => world.removeEntity(entity, true));
+killZone.onEntityEntered.subscribe(entity => {
+  if (entity) world.removeEntity(entity, true);
+});
 killZone.onEntityLeft.subscribe(entity => {
   if (entity && !entity.world) console.log(entity.name, 'was removed while inside');
 });
 ```
 
 Bodies and characters both count, and the overlap is the real shapes', not their bounding boxes.
-An entity removed while inside still produces `onEntityLeft`, with its `world` already `null`. A
+Both events emit the entity the body belongs to, or `null` for a body that belongs to none (one
+built from the factory and never wrapped in an entity). An entity removed while inside still produces `onEntityLeft`, with its `world` already `null`. A
 `MESH` trigger has no inside: it reports only bodies crossing its triangles, so build volumes from
 `CONVEX_HULL` or a `COMPOUND` of convex shapes. Raycasts and character controllers pass through
 triggers. In level JSON, the `"Trigger"` class can wire `onEntityEntered` straight to a blueprint
@@ -501,7 +505,8 @@ classes behind each contract:
   and a body that are both `MESH` or `PLANE` overlap whenever their bounding boxes do.
 - **matter-js vs Rapier (2D).** matter-js has no CCD and no kinematic bodies: both kinematic types
   become static bodies, which don't carry what rests on them. Its bodies sleep only when told to.
-  Round bodies take long to settle on slopes.
+  Round bodies take long to settle on slopes. A concave `POLYGON` leaves out the convex parts it
+  splits into that are under 0.001 m², and one with no part left is refused.
 
 The [Backends](/backends/) page has the full matrices and download sizes.
 

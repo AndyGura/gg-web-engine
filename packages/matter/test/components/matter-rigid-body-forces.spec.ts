@@ -147,6 +147,27 @@ describe('MatterRigidBodyComponent force API', () => {
     expect(kicked.angularVelocity).toBeGreaterThan(0);
   });
 
+  it("takes a point's lever arm from the centre of mass, not from the shape's origin", () => {
+    // a triangle whose centre of mass, (1/3, 1/3), is off its origin
+    const triangle = factory.createRigidBody(
+      {
+        shape: { shape: 'POLYGON', vertices: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }] },
+        body: { bodyType: 'dynamic', mass: 1 },
+      },
+      { position: { x: 2, y: 3 } },
+    );
+    triangle.addToWorld({ physicsWorld: world } as any);
+    const centre = { x: 2 + 1 / 3, y: 3 + 1 / 3 };
+    triangle.applyImpulse({ x: 0, y: 1 }, centre);
+    expect(triangle.angularVelocity).toBeCloseTo(0);
+    expect(triangle.linearVelocity.y).toBeCloseTo(1);
+    triangle.applyForce({ x: 0, y: 10 }, centre);
+    world.simulate(STEP);
+    expect(triangle.angularVelocity).toBeCloseTo(0);
+    triangle.applyImpulse({ x: 0, y: 1 }, triangle.position);
+    expect(triangle.angularVelocity).toBeLessThan(-0.1);
+  });
+
   it('a static body ignores forces and impulses', () => {
     const body = factory.createRigidBody(
       { shape: { shape: 'BOX', dimensions: { x: 0.5, y: 0.5 } }, body: { bodyType: 'static', mass: 0 } },

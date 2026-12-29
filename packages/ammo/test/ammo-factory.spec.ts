@@ -80,6 +80,31 @@ describe('AmmoFactory', () => {
     });
   });
 
+  it('sets a collision margin of 0 when asked, and keeps Bullet\'s otherwise', () => {
+    const margin = (collisionMargin?: number) =>
+      factory
+        .createRigidBody({ shape: { shape: 'BOX', dimensions: { x: 1, y: 1, z: 1 }, collisionMargin }, body: { mass: 1 } })
+        .nativeBody.getCollisionShape()
+        .getMargin();
+    expect(margin(0)).toBe(0);
+    expect(margin(0.1)).toBeCloseTo(0.1);
+    expect(margin()).toBeCloseTo(0.04);
+  });
+
+  it('places a body, a trigger and a COMPOUND child given a null position or rotation at the origin, unturned', () => {
+    // level JSON can hold null where a position or rotation is left out
+    const at = { position: null, rotation: null } as any;
+    const box = { shape: 'BOX' as const, dimensions: { x: 1, y: 1, z: 1 } };
+    const body = factory.createRigidBody({ shape: box, body: { mass: 1 } }, at);
+    const trigger = factory.createTrigger(box, at);
+    for (const placed of [body, trigger]) {
+      expect(placed.position).toEqual({ x: 0, y: 0, z: 0 });
+      expect(placed.rotation).toEqual({ x: 0, y: 0, z: 0, w: 1 });
+    }
+    const compound = { shape: 'COMPOUND' as const, children: [{ shape: box, position: null, rotation: null } as any] };
+    expect(() => factory.createRigidBody({ shape: compound, body: { mass: 1 } })).not.toThrow();
+  });
+
   it('should throw a clear error for an unsupported shape', () => {
     expect(() => factory.createRigidBody({
       shape: { shape: 'NOT_A_SHAPE' } as any,
@@ -143,6 +168,13 @@ describe('AmmoFactory', () => {
       body.addToWorld({ physicsWorld: world } as any);
 
       expect(body.bodyOptions.bodyType).toBe(bodyType);
+    });
+
+    it('gives a body of another type than dynamic mass 0, whatever mass it was given', () => {
+      const options = { bodyType: 'kinematic_pos' as const, mass: 5 };
+      const body = factory.createRigidBody({ shape: { shape: 'SPHERE', radius: 1 }, body: options });
+      expect(body.bodyOptions.mass).toBe(0);
+      expect(options.mass).toBe(5);
     });
 
     it('reflects a mutated ownCollisionGroups/interactWithCollisionGroups live', () => {

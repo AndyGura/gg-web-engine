@@ -541,7 +541,9 @@ to subscribe to:
 ```typescript
 const level = await world.loader.loadLevelFromUrl(LEVEL_URL, 'MainLevel'); // has a "Trigger" entity named "KillZone"
 const killZone = level.getChildEntityByName<Trigger3dEntity>('KillZone');
-killZone.onEntityEntered.subscribe(entity => world.removeEntity(entity, true));
+killZone.onEntityEntered.subscribe(entity => {
+  if (entity) world.removeEntity(entity, true); // null for a body that belongs to no entity
+});
 ```
 
 ### Collision events - `onCollisionStart`/`onCollisionEnd` on any physics-bodied entity
@@ -1132,7 +1134,9 @@ trigger overlap. It replaces code like:
 
 ```typescript
 const killZone = level.getChildEntityByName<Trigger3dEntity>('KillZone');
-killZone.onEntityEntered.subscribe(entity => world.removeEntity(entity, true));
+killZone.onEntityEntered.subscribe(entity => {
+  if (entity) world.removeEntity(entity, true); // null for a body that belongs to no entity
+});
 ```
 
 with a declarative binding entirely inside the level JSON. For a single built-in/registered node

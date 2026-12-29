@@ -122,6 +122,16 @@ stale paragraph outright instead of appending a delta next to it. Save the actua
 `milestones.md`'s changelog-style status entries, where a "what changed and why" narrative is the
 point.
 
+## Public types say what the code does
+
+A public type that disagrees with what the code does at runtime is a bug, even when nothing fails
+to compile: a value that can be `null` or `undefined` without it in the type (often hidden by an
+`as` cast), a type wider or narrower than what is really emitted, returned or accepted, a doc
+comment promising what the type doesn't. Fix one that falls within the task, with a `Changed`
+CHANGELOG entry and a migration note when it breaks app code, and fix what then fails (packages,
+examples, templates, guide code blocks, skill samples). Tell the user about any other one you
+notice instead of passing over it.
+
 ## Non-obvious repo facts worth knowing before diving in
 
 - **Every 3D world in this engine is Z-up, always** — `{x, y}` is the ground plane, `+Z` is up. This

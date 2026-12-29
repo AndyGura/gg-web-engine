@@ -211,6 +211,47 @@ export function describePhysics2dContract(
         expect(body.linearVelocity.x).toBeLessThan(2.2);
       });
 
+      it('gives a dynamic body without mass 1 kg', () => {
+        world.gravity = { x: 0, y: 0 };
+        const body = add(
+          world.factory.createRigidBody({
+            shape: { shape: 'CIRCLE', radius: 0.2 },
+            body: { bodyType: 'dynamic', canSleep: false },
+          }),
+        );
+        expect(body.bodyOptions.mass).toBeCloseTo(1);
+        body.applyImpulse({ x: 1, y: 0 });
+        steps(1);
+        expect(body.linearVelocity.x).toBeGreaterThan(0.9);
+        expect(body.linearVelocity.x).toBeLessThan(1.1);
+      });
+
+      it('makes a frictionless body with friction 0, and clones it frictionless', () => {
+        const body = world.factory.createRigidBody({
+          shape: { shape: 'CIRCLE', radius: 0.2 },
+          body: { bodyType: 'dynamic', mass: 1, friction: 0 },
+        });
+        expect(body.bodyOptions.friction).toBe(0);
+        expect(body.clone().bodyOptions.friction).toBe(0);
+      });
+
+      it('reads a static body back with mass 0 and the friction and restitution it was given', () => {
+        const body = world.factory.createRigidBody({
+          shape: { shape: 'BOX', dimensions: { x: 1, y: 1 } },
+          body: { bodyType: 'static', friction: 0.2, restitution: 0.6 },
+        });
+        expect(body.bodyOptions.mass).toBe(0);
+        expect(body.bodyOptions.friction).toBeCloseTo(0.2);
+        expect(body.bodyOptions.restitution).toBeCloseTo(0.6);
+      });
+
+      it('only reads the body options it is given', () => {
+        const options = Object.freeze({ bodyType: 'static' as const, mass: 5, friction: 0.3 });
+        const shape = Object.freeze({ shape: 'CIRCLE' as const, radius: 0.2 });
+        world.factory.createRigidBody(Object.freeze({ shape, body: options }));
+        expect(options).toEqual({ bodyType: 'static', mass: 5, friction: 0.3 });
+      });
+
       it('accelerates by force / mass while the force is applied every step (N and kg)', () => {
         world.gravity = { x: 0, y: 0 };
         const body = circle({ x: 0, y: 0 }, 2);
@@ -352,6 +393,153 @@ export function describePhysics2dContract(
         steps(60);
         expect(a.position.x).toBeGreaterThan(0.3);
         expect(b.position.x).toBeLessThan(-0.3);
+      });
+    });
+
+    describe('shape placement', () => {
+      // where a horizontal ray along `y` first meets a body, coming from the left or the right
+      const hitX = (y: number, from: 'left' | 'right'): number | undefined => {
+        const [a, b] = from === 'left' ? [-20, 20] : [20, -20];
+        return world.raycast({ from: { x: a, y }, to: { x: b, y } }).hitPoint?.x;
+      };
+      const triangle = [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+        { x: 0, y: 1 },
+      ];
+      // the guide's L-shaped block: concave, so the adapters split it into convex parts
+      const lShape = [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+        { x: 1, y: 0.3 },
+        { x: 0.3, y: 0.3 },
+        { x: 0.3, y: 1 },
+        { x: 0, y: 1 },
+      ];
+
+      it.each([
+        { shape: { shape: 'CONVEX_HULL' as const, vertices: triangle } },
+        { shape: { shape: 'POLYGON' as const, vertices: triangle } },
+      ])('puts a static $shape.shape where its vertices say, around the body origin', ({ shape }) => {
+        add(world.factory.createRigidBody({ shape, body: { bodyType: 'static' } }, { position: { x: 10, y: 0 } }));
+        steps(1);
+        expect(hitX(0.1, 'left')).toBeCloseTo(10, 2);
+        expect(hitX(0.5, 'right')).toBeCloseTo(10.5, 2);
+      });
+
+      it('puts the parts of a lopsided static COMPOUND where they say, around the body origin', () => {
+        const box = { shape: 'BOX' as const, dimensions: { x: 1, y: 1 } };
+        add(
+          world.factory.createRigidBody({
+            shape: { shape: 'COMPOUND', children: [{ shape: box }, { shape: box, position: { x: 2, y: 0 } }] },
+            body: { bodyType: 'static' },
+          }),
+        );
+        steps(1);
+        expect(hitX(0, 'left')).toBeCloseTo(-0.5, 2);
+        expect(hitX(0, 'right')).toBeCloseTo(2.5, 2);
+      });
+
+      it('puts a concave static POLYGON where its vertices say, turned about the body origin', () => {
+        add(world.factory.createRigidBody({ shape: { shape: 'POLYGON', vertices: lShape }, body: { bodyType: 'static' } }, { position: { x: 5, y: 0 } }));
+        add(
+          world.factory.createRigidBody(
+            { shape: { shape: 'POLYGON', vertices: lShape }, body: { bodyType: 'static' } },
+            // a quarter turn takes (x, y) to (-y, x): the L then spans x -1..0 and y 0..1
+            { position: { x: -5, y: 0 }, rotation: Math.PI / 2 },
+          ),
+        );
+        // and as a part of a COMPOUND, moved by its child position
+        add(
+          world.factory.createRigidBody(
+            {
+              shape: { shape: 'COMPOUND', children: [{ shape: { shape: 'POLYGON', vertices: lShape }, position: { x: 1, y: 0 } }] },
+              body: { bodyType: 'static' },
+            },
+            { position: { x: 0, y: 10 } },
+          ),
+        );
+        steps(1);
+        expect(hitX(0.1, 'right')).toBeCloseTo(6, 2);
+        expect(hitX(0.6, 'right')).toBeCloseTo(5.3, 2);
+        expect(hitX(0.1, 'left')).toBeCloseTo(-6, 2);
+        expect(hitX(0.6, 'left')).toBeCloseTo(-5.3, 2);
+        expect(hitX(10.1, 'right')).toBeCloseTo(2, 2);
+        expect(hitX(10.6, 'right')).toBeCloseTo(1.3, 2);
+        expect(hitX(10.6, 'left')).toBeCloseTo(1, 2);
+      });
+
+      it.each(['static', 'kinematic_pos'] as const)(
+        'puts a concave %s POLYGON with parts of unequal area where its vertices say',
+        bodyType => {
+          // one arm twice as long as the other: the convex parts the adapters split it into differ
+          // in area, so the centre of mass is not the mean of their centres
+          const longL = [
+            { x: 0, y: 0 },
+            { x: 2, y: 0 },
+            { x: 2, y: 0.3 },
+            { x: 0.3, y: 0.3 },
+            { x: 0.3, y: 1 },
+            { x: 0, y: 1 },
+          ];
+          add(
+            world.factory.createRigidBody(
+              { shape: { shape: 'POLYGON', vertices: longL }, body: { bodyType } },
+              { position: { x: 5, y: 0 } },
+            ),
+          );
+          add(
+            world.factory.createRigidBody(
+              {
+                shape: {
+                  shape: 'COMPOUND',
+                  children: [
+                    { shape: { shape: 'POLYGON', vertices: longL }, position: { x: 1, y: 0 } },
+                    { shape: { shape: 'BOX', dimensions: { x: 0.5, y: 0.5 } }, position: { x: -1, y: 0.5 } },
+                  ],
+                },
+                body: { bodyType },
+              },
+              { position: { x: 0, y: 10 } },
+            ),
+          );
+          steps(1);
+          expect(hitX(0.1, 'right')).toBeCloseTo(7, 2);
+          expect(hitX(0.6, 'right')).toBeCloseTo(5.3, 2);
+          expect(hitX(0.6, 'left')).toBeCloseTo(5, 2);
+          expect(hitX(10.1, 'right')).toBeCloseTo(3, 2);
+          expect(hitX(10.6, 'right')).toBeCloseTo(1.3, 2);
+          expect(hitX(10.6, 'left')).toBeCloseTo(-1.25, 2);
+        },
+      );
+
+      it('reads an off-centre dynamic body back at its pose, and keeps its origin when turned or cloned', () => {
+        world.gravity = { x: 0, y: 0 };
+        const body = add(
+          world.factory.createRigidBody(
+            { shape: { shape: 'POLYGON', vertices: triangle }, body: { bodyType: 'dynamic', mass: 1 } },
+            { position: { x: 10, y: 0 }, rotation: 0.5 },
+          ),
+        );
+        expect(body.position.x).toBeCloseTo(10);
+        expect(body.position.y).toBeCloseTo(0);
+        expect(body.rotation).toBeCloseTo(0.5);
+        // a quarter turn about the origin: the triangle spans x 9..10 and y 0..1, its long side
+        // running from (9, 0) to (10, 1)
+        body.rotation = Math.PI / 2;
+        expect(body.position.x).toBeCloseTo(10);
+        expect(body.position.y).toBeCloseTo(0);
+        steps(1);
+        expect(hitX(0.1, 'right')).toBeCloseTo(10, 2);
+        expect(hitX(0.1, 'left')).toBeCloseTo(9.1, 2);
+        body.rotation = 1.2;
+        body.position = { x: 3, y: 4 };
+        expect(body.position.x).toBeCloseTo(3);
+        expect(body.position.y).toBeCloseTo(4);
+        const copy = body.clone();
+        expect(copy.position.x).toBeCloseTo(3);
+        expect(copy.position.y).toBeCloseTo(4);
+        expect(copy.rotation).toBeCloseTo(1.2);
       });
     });
 

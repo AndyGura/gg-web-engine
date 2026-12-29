@@ -22,8 +22,8 @@ import { AmmoGgWorld, AmmoPhysicsTypeDocRepo } from '../types';
  * velocity-driven kinematic body, so a `'kinematic_vel'` body is moved by `AmmoWorldComponent`
  * once per `simulate()` call from its velocities. Collision events are derived from Bullet's
  * contact manifolds after each step (see `AmmoWorldComponent.enableCollisionEvents`).
- * `dispose()` frees the native body. It also frees the collision shape if `AmmoFactory` built it
- * from a descriptor and no clone still uses it. Don't keep such a shape (from
+ * `dispose()` frees the native body and its motion state. It also frees the collision shape if
+ * `AmmoFactory` built it from a descriptor and no clone still uses it. Don't keep such a shape (from
  * `nativeBody.getCollisionShape()`) after its last body is disposed. To reuse a shape or free it
  * yourself, build it yourself and pass it to `createRigidBodyFromShape`: that shape stays yours.
  */
@@ -395,7 +395,19 @@ export class AmmoRigidBodyComponent
   }
 
   dispose(): void {
+    if (this.nativeDisposed) {
+      return;
+    }
+    // btRigidBody doesn't free its motion state; the factory makes one per body
+    const motionState = this.nativeBody.getMotionState();
     super.dispose();
+    if (Ammo.getPointer(motionState) !== 0) {
+      try {
+        Ammo.destroy(motionState);
+      } catch {
+        // pass - see AmmoBodyComponent.dispose()
+      }
+    }
     this.onCollisionStart$.complete();
     this.onCollisionEnd$.complete();
   }

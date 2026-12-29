@@ -158,7 +158,11 @@ The gallery's own URL scheme is `?example=3d/primitives&physics=rapier3d&visual=
 query parameter is forwarded to the example's iframe untouched (so a room link an example produces
 keeps working wrapped in the gallery), and the "Open standalone" button opens the example's own
 URL - reading the iframe's live URL, which an example may have rewritten (`2d/coin-run` puts its
-room id there). Old `#Label__visual__physics` hash links are translated. Preview the page locally
+room id there). Old `#Label__visual__physics` hash links are translated. The header links to the
+docs site and GitHub, and each list entry shows the example's screenshot straight from the docs
+site (`https://andygura.github.io/gg-web-engine/examples/<dir with / as ->.jpg`, the file the
+`banner` step above commits): a new example's entry gets its picture once the docs site is deployed
+with it, and is listed without one until then. Preview the page locally
 against `dist/` builds with `node examples/serve_gallery.mjs` (a dependency-free static server that
 mounts each example's `dist/` at its `dir`, like the CDN); `fetch` of `examples.json` means the page
 does not work opened as a `file://` URL.

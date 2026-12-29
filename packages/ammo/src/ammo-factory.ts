@@ -6,10 +6,8 @@ import {
   getCylinderRadii,
   IPhysicsBody3dComponentFactory,
   meshShapeArrays,
-  Pnt3,
   Point3,
   Point4,
-  Qtrn,
   Shape3DDescriptor,
   warnIfMeshTrigger,
   warnOnce,
@@ -22,6 +20,7 @@ import { AmmoPhysicsTypeDocRepo } from './types';
 import { AmmoRaycastVehicleComponent } from './components/ammo-raycast-vehicle.component';
 import { AmmoCharacterControllerComponent } from './components/ammo-character-controller.component';
 import { discardShape, ownShape, useShape } from './owned-shapes';
+import { newTransform } from './ammo-scratch';
 
 /** btCollisionObject::CF_STATIC_OBJECT - not exposed as a numeric constant by the Ammo.js embind
  * bindings (only as the string-keyed `btCollisionObject_CollisionFlags` type), same reason this
@@ -110,20 +109,31 @@ export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTy
   protected createShape(descriptor: Shape3DDescriptor): Ammo.btCollisionShape {
     let shape!: Ammo.btCollisionShape;
     switch (descriptor.shape) {
-      case 'PLANE':
-        shape = new Ammo.btStaticPlaneShape(new Ammo.btVector3(0, 0, 1), 0);
+      // Bullet's shape constructors copy their vectors, and `addChildShape` its transform
+      case 'PLANE': {
+        const normal = new Ammo.btVector3(0, 0, 1);
+        shape = new Ammo.btStaticPlaneShape(normal, 0);
+        Ammo.destroy(normal);
         break;
-      case 'BOX':
-        shape = new Ammo.btBoxShape(
-          new Ammo.btVector3(descriptor.dimensions.x / 2, descriptor.dimensions.y / 2, descriptor.dimensions.z / 2),
+      }
+      case 'BOX': {
+        const halfExtents = new Ammo.btVector3(
+          descriptor.dimensions.x / 2,
+          descriptor.dimensions.y / 2,
+          descriptor.dimensions.z / 2,
         );
+        shape = new Ammo.btBoxShape(halfExtents);
+        Ammo.destroy(halfExtents);
         break;
+      }
       case 'CAPSULE':
         shape = new Ammo.btCapsuleShapeZ(descriptor.radius, descriptor.centersDistance);
         break;
       case 'CYLINDER': {
         const { radiusX, radiusY } = getCylinderRadii(descriptor);
-        shape = new Ammo.btCylinderShapeZ(new Ammo.btVector3(radiusX, radiusY, descriptor.height / 2));
+        const halfExtents = new Ammo.btVector3(radiusX, radiusY, descriptor.height / 2);
+        shape = new Ammo.btCylinderShapeZ(halfExtents);
+        Ammo.destroy(halfExtents);
         break;
       }
       case 'CONE':
@@ -139,12 +149,9 @@ export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTy
           for (const item of descriptor.children) {
             const subShape = this.createShape(item.shape);
             childShapes.push(subShape);
-            const subShapeTransform = new Ammo.btTransform();
-            const pos = item.position || Pnt3.O;
-            const rot = item.rotation || Qtrn.O;
-            subShapeTransform.setOrigin(new Ammo.btVector3(pos.x, pos.y, pos.z));
-            subShapeTransform.setRotation(new Ammo.btQuaternion(rot.x, rot.y, rot.z, rot.w));
+            const subShapeTransform = newTransform(item.position, item.rotation);
             cs.addChildShape(subShapeTransform, subShape);
+            Ammo.destroy(subShapeTransform);
           }
         } catch (e) {
           // a child that can't be built: no body will ever own the children built before it
@@ -203,7 +210,7 @@ export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTy
     if (descriptor.shape !== 'COMPOUND' && descriptor.shape !== 'MESH') {
       ownShape(shape);
     }
-    if (descriptor.collisionMargin) {
+    if (descriptor.collisionMargin !== undefined) {
       shape.setMargin(descriptor.collisionMargin);
     }
     return shape;
@@ -217,9 +224,10 @@ export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTy
    * its original's, and so does a body given it here. A shape built by the caller stays the
    * caller's: no body frees it.
    *
-   * `bodyType` defaults to `'dynamic'` when `options.mass` is non-zero, `'static'` otherwise; for any
-   * other type than `'dynamic'` the mass is 0 (written back into `options.mass`). Kinematic bodies,
-   * and dynamic ones with `canSleep: false`, never deactivate. `ccd` (dynamic bodies only) uses
+   * `bodyType` defaults to `'dynamic'` when `options.mass` is non-zero, `'static'` otherwise. A
+   * dynamic body weighs `options.mass`, 1 kg when it is left out or 0; a body of any other type has
+   * mass 0. `options` is only read. Friction and restitution default to Bullet's 0.5 and 0. Kinematic
+   * bodies, and dynamic ones with `canSleep: false`, never deactivate. `ccd` (dynamic bodies only) uses
    * Bullet's swept-sphere CCD, sized from the body's bounding box. Rolling and spinning friction are
    * fixed at 0.05.
    * @param shapeDescr - the descriptor `nativeShape` was built from, kept as the body's `shape`.
@@ -231,25 +239,17 @@ export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTy
     options: Partial<Body3DOptions>,
     transform?: { position?: Point3; rotation?: Point4 },
   ): AmmoRigidBodyComponent {
-    let bodyType: BodyType = options.bodyType ?? (options.mass ? 'dynamic' : 'static');
-    if (bodyType !== 'dynamic') {
-      options.mass = 0;
-    }
-    const pos = transform?.position || Pnt3.O;
-    const rot = transform?.rotation || Qtrn.O;
-    const ammoTransform = new Ammo.btTransform();
-    ammoTransform.setOrigin(new Ammo.btVector3(pos.x, pos.y, pos.z));
-    ammoTransform.setRotation(new Ammo.btQuaternion(rot.x, rot.y, rot.z, rot.w));
+    const bodyType: BodyType = options.bodyType ?? (options.mass ? 'dynamic' : 'static');
+    const mass = bodyType === 'dynamic' ? options.mass || 1 : 0;
+    const ammoTransform = newTransform(transform?.position, transform?.rotation);
+    // lives as long as the body: AmmoRigidBodyComponent.dispose() frees it
     const motionState = new Ammo.btDefaultMotionState(ammoTransform);
+    Ammo.destroy(ammoTransform);
     const localInertia = new Ammo.btVector3(0, 0, 0);
-    nativeShape.calculateLocalInertia(options.mass || 0, localInertia);
-    const environmentBodyCI = new Ammo.btRigidBodyConstructionInfo(
-      options.mass || 0,
-      motionState,
-      nativeShape,
-      localInertia,
-    );
-    if (options.friction) {
+    nativeShape.calculateLocalInertia(mass, localInertia);
+    // btRigidBody copies what it needs from the construction info and the inertia vector
+    const environmentBodyCI = new Ammo.btRigidBodyConstructionInfo(mass, motionState, nativeShape, localInertia);
+    if (options.friction !== undefined) {
       environmentBodyCI.set_m_friction(options.friction);
     }
     // Rolling friction (resistance to *spinning*, e.g. what eventually settles a rolling ball) is a
@@ -276,10 +276,12 @@ export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTy
     // instantly"; several points in between logged similar 2-3.5s settle times, so this isn't a sharp
     // knife-edge to keep re-tuning by hand if scenarios change slightly.)
     environmentBodyCI.set_m_rollingFriction(0.05);
-    if (options.restitution) {
+    if (options.restitution !== undefined) {
       environmentBodyCI.set_m_restitution(options.restitution);
     }
     const nativeBody = new Ammo.btRigidBody(environmentBodyCI);
+    Ammo.destroy(environmentBodyCI);
+    Ammo.destroy(localInertia);
     useShape(nativeShape);
     // `m_rollingFriction` above only damps spin about an axis *tangent* to the contact normal (the
     // axis that couples to translation via the rolling condition, v = ω × r) - that's the only axis
@@ -372,21 +374,9 @@ export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTy
     ghostObject.setCollisionShape(nativeShape);
     useShape(nativeShape);
     ghostObject.setCollisionFlags(ghostObject.getCollisionFlags() | 4); // 4 is a CF_NO_CONTACT_RESPONSE collision flag
-    ghostObject
-      .getWorldTransform()
-      .setOrigin(
-        new Ammo.btVector3(transform?.position?.x || 0, transform?.position?.y || 0, transform?.position?.z || 0),
-      );
-    ghostObject
-      .getWorldTransform()
-      .setRotation(
-        new Ammo.btQuaternion(
-          transform?.rotation?.x || 0,
-          transform?.rotation?.y || 0,
-          transform?.rotation?.z || 0,
-          transform?.rotation?.w || 1,
-        ),
-      );
+    const ammoTransform = newTransform(transform?.position, transform?.rotation);
+    ghostObject.setWorldTransform(ammoTransform);
+    Ammo.destroy(ammoTransform);
     return new AmmoTriggerComponent(this.world, ghostObject, shapeDescr);
   }
 }

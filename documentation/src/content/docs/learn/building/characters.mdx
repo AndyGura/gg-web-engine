@@ -26,7 +26,7 @@ sources:
   - examples/3d/tower-climb
   - examples/2d/player-character
   - examples/2d/platformer
-verified: '82175a1c'
+verified: 'a9c207a0'
 ---
 import Api from '../../../../components/guides/Api.astro';
 import ApiCards from '../../../../components/guides/ApiCards.astro';
@@ -105,8 +105,8 @@ world.addEntity(npc);
 
 Give both the same capsule settings. The factory builds the first capsule from them; the entity
 builds the capsules it swaps in when crouching and standing up from its own copy (`offset`,
-`maxStepHeight`, `minStepWidth`, `maxSlopeClimbAngleRad`, `snapToGroundDistance`), and checks
-`maxSlopeClimbAngleRad` on every tick. The gameplay settings (`walkSpeed`, the multipliers,
+`maxStepHeight`, `minStepWidth`, `maxSlopeClimbAngleRad`, `snapToGroundDistance`, `pushMass`),
+and checks `maxSlopeClimbAngleRad` on every tick. The gameplay settings (`walkSpeed`, the multipliers,
 `jumpSpeed`, `gravity`, `airControlFactor`) live on the entity only and are read on every tick, so
 `npc.options.walkSpeed = 3` takes effect at once. See
 <Api name="CharacterController3dEntityOptions" /> for every field and default.
