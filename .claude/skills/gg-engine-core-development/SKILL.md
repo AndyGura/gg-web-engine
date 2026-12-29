@@ -1135,8 +1135,31 @@ started. Extend that test when a screen or a world gains something that needs re
 **A `PausableClock`'s time moves in ticks.** A started clock's `elapsedTime` is the elapsed value of
 its last emitted tick (`lastFiredTickElapsed`): the sum of every delta `tick$` emitted since
 `start()`. It is 0 until the first tick and frozen while paused. It never reads the parent live, so
-a tick handler sees exactly the time its tick carries. In a browser, a live `performance.now()` read
-would run ahead of the tick by however long the earlier handlers took.
+a tick handler sees exactly the time its tick carries and the clock stands still between ticks. In a
+browser, a live `performance.now()` read would run ahead of the tick by however long the earlier
+handlers took.
+
+**A read doesn't depend on the order of the parent's subscribers.** A clock subscribes to its
+parent's `tick$` at `start()`/`resume()`, so a clock from `world.createClock()` started after
+`world.init()` ticks after every entity (the world's tick loop subscribed first, and rxjs delivers in
+subscription order). Read from an entity's `tick`, `elapsedTime` would be one tick behind, and a lap
+timer read and restarted there (`stop(); start()`) would lose that tick from both runs. So every
+`IClock` records its latest tick (`tickCount`, `lastTick`) in a subscription its constructor makes
+first, before any other handler of the tick runs. A running clock whose `seenParentTicks` differs
+from the parent's `tickCount` has a parent tick due (`uncountedParentTick`), and `elapsedTime`
+returns what its tick for it will carry (`upcomingTick`: `deltaOf` plus the `firesAt` rate-limit
+check, the same two helpers `onParentTick` uses), or the last tick's time when `tickRateLimit` will
+hold it back. When the parent is itself a `PausableClock` that hasn't counted its own parent's tick
+yet, its `upcomingTick` is the due tick, recursively: a world clock's child read from a handler of
+the global clock's frame that runs before the world clock's. `stop()` and `pause()`
+(`stopListeningTicksCountingDue`) unsubscribe and then count the due tick through `onParentTick`,
+firing it, so the time they keep is the time a read just before returned. Unsubscribing first keeps
+that tick from reaching the clock's own handler later in the frame, and keeps a handler of the
+fired tick from reading it twice. `GgGlobalClock.elapsedTime` is the frame's time while its `tick$`
+handlers run (`frameTime`) and `performance.now()` otherwise, so a clock restarted inside a frame
+counts from that frame, not from however far into it the restart came. Specs: `pausable-clock.spec.ts`
+"read from an earlier handler of the parent's tick" and the restart cases under "on the global
+clock".
 
 Each tick's delta is the delta the parent emitted, times `timeScale`, so every clock on one parent
 advances by the same amount. Two worlds on the global clock both count the frame time; reading
@@ -1154,7 +1177,7 @@ range the parent restarted after the call, and the parent's delta is used whole.
 same for negative deltas (a parent with a negative time scale).
 
 `pause()` rolls `countedElapsed` back to the last emitted tick and drops the time since then (part of
-a frame, or what `tickRateLimit` held back). That keeps `step()` and the first tick after `resume()`
+a frame, or what `tickRateLimit` held back), after counting a due parent tick as above. That keeps `step()` and the first tick after `resume()`
 consistent with the sum of deltas. A child of another `PausableClock` reads its parent's tick time,
 so a child started inside a parent tick counts from that tick exactly. The specs
 (`test/base/clock/pausable-clock.spec.ts`) drive a parent mock whose frames come at fixed times, and

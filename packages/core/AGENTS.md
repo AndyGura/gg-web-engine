@@ -153,7 +153,9 @@ delta can ever be, so returning to a long-backgrounded tab (if you didn't opt in
 genuinely needs unbounded ticks. World time moves in ticks: `world.worldTime` (and any
 `PausableClock`'s `elapsedTime`) is the time of the last tick, the sum of every tick delta since
 `start()`, so it equals the `elapsed` a `tick$` handler receives and stands still between ticks; the
-first tick after `start()`/`resumeWorld()` counts only from that call.
+first tick after `start()`/`resumeWorld()` counts only from that call. A clock from
+`world.createClock()` ticks after the entities, yet an entity's `tick` reading it gets the current
+tick's time, and `stop(); start()` there (a lap timer) loses no time between the runs.
 
 ## Opt-in fixed physics timestep
 

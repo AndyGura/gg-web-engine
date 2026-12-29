@@ -12,7 +12,7 @@ sources:
   - packages/core/src/base/components/rendering/i-renderer.component.ts
   - packages/core/src/base/components/rendering/canvas-reuse.ts
   - packages/core/src/base/setup-errors.ts
-verified: '03f3f872'
+verified: '3edbd28a'
 ---
 import Api from '../../../../components/guides/Api.astro';
 import ApiCards from '../../../../components/guides/ApiCards.astro';
@@ -244,7 +244,9 @@ spawnClock.dispose();
 
 A clock from `createClock` ticks only on world ticks, so it pauses with the world, follows its time
 scale and advances on `step`; it has a pause, time scale and rate limit of its own on top. Prefer it
-over `setInterval` for anything that belongs to the game.
+over `setInterval` for anything that belongs to the game. Its own tick comes after the entities'
+ticks, but an entity reading it already gets the current tick's time, and a clock stopped and
+started again there (a lap timer) loses nothing between the two runs.
 
 `world.visibility$` reports every change of the tab's visibility (`true` = visible), whether or not
 `pauseWhenHidden` is on, for muting audio or pausing network updates yourself.

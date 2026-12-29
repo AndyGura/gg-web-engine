@@ -6,8 +6,10 @@ import { IClock } from './i-clock';
  * A clock following a parent clock's ticks, with its own start, pause, time scale, tick rate limit
  * and cap on tick deltas. Its time advances in ticks: `elapsedTime` is the time of its last tick,
  * the sum of every delta it emitted since `start()`, so a tick handler reads the same time the tick
- * carries. Each tick's delta is the parent's tick delta, scaled; the first tick after `start()`,
- * `resume()` or a `timeScale` change counts the parent's time from that call instead.
+ * carries. Read during a parent tick that hasn't reached its own handler yet, it already counts that
+ * tick, so the order of the parent's subscribers doesn't matter. Each tick's delta is the parent's
+ * tick delta, scaled; the first tick after `start()`, `resume()` or a `timeScale` change counts the
+ * parent's time from that call instead.
  */
 export class PausableClock extends IClock {
   /** Rounding allowed when a measure from a call is checked against the parent's delta, in ms. */
@@ -76,14 +78,18 @@ export class PausableClock extends IClock {
    * The clock's time in milliseconds: the time of its last tick (the sum of every delta `tick$`
    * emitted since `start()`), 0 from `start()` until the first tick, frozen while paused, and the
    * time it stopped at once stopped. It doesn't move between ticks, so a tick handler reads exactly
-   * the elapsed time its tick carries. Short of the parent's time by every delta clamped to
-   * `maxTickDelta`, scaled by `timeScale`.
+   * the elapsed time its tick carries. Read from a handler of the parent's tick that runs before
+   * this clock's own (an entity's `tick` reading a clock from `world.createClock()`), it already
+   * counts that tick: the time this clock's tick for it will carry, or the time it keeps when
+   * `tickRateLimit` holds that tick back. The same goes for a tick of an ancestor that hasn't
+   * reached the parent yet. Short of the parent's time by every delta clamped to `maxTickDelta`,
+   * scaled by `timeScale`.
    */
   public get elapsedTime(): number {
     if (this.isStopped) {
       return this.lastStopElapsed;
     }
-    return this.lastFiredTickElapsed;
+    return this.upcomingTick()?.[0] ?? this.lastFiredTickElapsed;
   }
 
   /**
@@ -134,6 +140,8 @@ export class PausableClock extends IClock {
   private countedElapsed: number = 0;
   /** The elapsed time of the last tick `tick$` emitted: `elapsedTime` while started. */
   private lastFiredTickElapsed: number = 0;
+  /** The parent's `tickCount` as of the last parent tick counted, or of `start()`/`resume()`. */
+  private seenParentTicks: number = 0;
 
   /**
    * Constructs a new PausableClock instance.
@@ -163,6 +171,7 @@ export class PausableClock extends IClock {
     this.lastFiredTickElapsed = 0;
     this.pendingTime = this.pendingParentTime = 0;
     this.startedAt = this.lastParentTime = this.parentClock.elapsedTime;
+    this.seenParentTicks = this.parentClock.tickCount;
     this.countingFromCall = true;
     if (this.isPaused) {
       this.pausedAt = this.startedAt;
@@ -172,26 +181,33 @@ export class PausableClock extends IClock {
   }
 
   /**
-   * Stops the clock. `elapsedTime` keeps the time it stopped at until the next `start()`.
+   * Stops the clock. `elapsedTime` keeps the time it stopped at until the next `start()`. Stopped
+   * from a handler of the parent's tick that runs before this clock's own, it ticks for that parent
+   * tick first, so the time it keeps is the time it reported there.
    */
   stop() {
-    this.stopListeningTicks();
+    this.stopListeningTicksCountingDue();
     this.lastStopElapsed = this.elapsedTime;
     this.startedAt = this.pausedAt = -1;
   }
 
   /**
    * Pauses the clock: no ticks, and `elapsedTime` frozen at the last tick's time, until `resume()`.
-   * The parent's time since that tick is dropped. Works before `start()` too, and the clock then
-   * starts paused. Does nothing on a paused clock, except taking over a pause made by
-   * `timeScale = 0`: a non-zero `timeScale` then doesn't end it.
+   * The parent's time since its latest tick is dropped. Paused from a handler of the parent's tick
+   * that runs before this clock's own, it ticks for that parent tick first. Works before `start()`
+   * too, and the clock then starts paused. Does nothing on a paused clock, except taking over a
+   * pause made by `timeScale = 0`: a non-zero `timeScale` then doesn't end it.
    */
   pause() {
     this.pausedByTimescale = false;
     if (this.isPaused) {
       return;
     }
-    this.stopListeningTicks();
+    this.stopListeningTicksCountingDue();
+    if (this.isPaused) {
+      // a handler of the tick just counted paused it
+      return;
+    }
     this.countedElapsed = this.lastFiredTickElapsed;
     this.pendingTime = this.pendingParentTime = 0;
     this.pausedAt = this.parentClock.elapsedTime;
@@ -228,6 +244,7 @@ export class PausableClock extends IClock {
     }
     if (!this.isStopped) {
       this.lastParentTime = this.parentClock.elapsedTime;
+      this.seenParentTicks = this.parentClock.tickCount;
       this.pendingTime = this.pendingParentTime = 0;
       this.countingFromCall = true;
       this.startListeningTicks();
@@ -265,6 +282,19 @@ export class PausableClock extends IClock {
    * after the call, that measure falls outside the parent's delta, and the delta is used whole.
    */
   private onParentTick(parentTime: number, parentDelta: number) {
+    const delta = this.deltaOf(parentTime, parentDelta);
+    this.seenParentTicks = this.parentClock.tickCount;
+    this.countingFromCall = false;
+    this.pendingTime = this.pendingParentTime = 0;
+    this.lastParentTime = parentTime;
+    this.countedElapsed += delta;
+    if (this.firesAt(this.countedElapsed)) {
+      this.fireTick(this.countedElapsed - this.lastFiredTickElapsed);
+    }
+  }
+
+  /** The delta a parent tick adds to `countedElapsed`, scaled and clamped: see `onParentTick`. */
+  private deltaOf(parentTime: number, parentDelta: number): number {
     let delta = parentDelta * this._timeScale;
     if (this.countingFromCall) {
       const counted = this.pendingParentTime + (parentTime - this.lastParentTime);
@@ -275,22 +305,64 @@ export class PausableClock extends IClock {
         delta = this.pendingTime + (parentTime - this.lastParentTime) * this._timeScale;
       }
     }
-    this.countingFromCall = false;
-    this.pendingTime = this.pendingParentTime = 0;
-    this.lastParentTime = parentTime;
     if (this.maxTickDelta && delta > this.maxTickDelta) {
       // the remainder is dropped, not carried over to a later tick
       delta = this.maxTickDelta;
     }
-    this.countedElapsed += delta;
-    if (
-      this.tickRateLimit &&
-      Math.floor((this.lastFiredTickElapsed * this.tickRateLimit) / 1000) >=
-        Math.floor((this.countedElapsed * this.tickRateLimit) / 1000)
-    ) {
-      return;
+    return delta;
+  }
+
+  /** Whether a tick reaching `countedElapsed` fires, rather than `tickRateLimit` holding it back. */
+  private firesAt(countedElapsed: number): boolean {
+    return (
+      !this.tickRateLimit ||
+      Math.floor((this.lastFiredTickElapsed * this.tickRateLimit) / 1000) <
+        Math.floor((countedElapsed * this.tickRateLimit) / 1000)
+    );
+  }
+
+  /**
+   * The parent tick this running clock is due to count and hasn't yet, as `[elapsed, delta]`: the
+   * parent's latest tick, read from a handler of it that runs before this clock's own, or the tick
+   * a parent `PausableClock` is due to emit for a tick of its own parent in the same way (a clock
+   * from `world.createClock()` read from a handler of the global clock's frame that runs before the
+   * world clock's). `null` when there is none.
+   */
+  private uncountedParentTick(): readonly [number, number] | null {
+    if (!this.tickSub) {
+      return null;
     }
-    this.fireTick(this.countedElapsed - this.lastFiredTickElapsed);
+    if (this.parentClock.tickCount !== this.seenParentTicks) {
+      return this.parentClock.lastTick;
+    }
+    return this.parentClock instanceof PausableClock ? this.parentClock.upcomingTick() : null;
+  }
+
+  /**
+   * The tick this clock is due to emit for a parent tick it hasn't counted yet, as
+   * `[elapsed, delta]`; `null` when there is none or `tickRateLimit` will hold it back.
+   */
+  private upcomingTick(): readonly [number, number] | null {
+    const parentTick = this.uncountedParentTick();
+    if (!parentTick) {
+      return null;
+    }
+    const counted = this.countedElapsed + this.deltaOf(parentTick[0], parentTick[1]);
+    return this.firesAt(counted) ? [counted, counted - this.lastFiredTickElapsed] : null;
+  }
+
+  /**
+   * Stops following the parent's ticks, then counts the parent tick this clock was due to count
+   * (see `uncountedParentTick`), so `stop()` and `pause()` keep the time `elapsedTime` reported.
+   * Unsubscribed first, so that tick never reaches the clock's own handler, and handlers of the tick
+   * it fires read it once.
+   */
+  private stopListeningTicksCountingDue() {
+    const parentTick = this.uncountedParentTick();
+    this.stopListeningTicks();
+    if (parentTick) {
+      this.onParentTick(parentTick[0], parentTick[1]);
+    }
   }
 
   /** Makes `countedElapsed` the clock's time and emits it with `delta` on `tick$`. */

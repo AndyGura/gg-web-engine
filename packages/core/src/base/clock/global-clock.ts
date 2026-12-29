@@ -19,20 +19,33 @@ export class GgGlobalClock extends IClock {
     return GgGlobalClock._instance;
   }
 
-  /** Current time in milliseconds: `performance.now()`, or `Date.now()` without `performance`. */
+  /** The time of the frame `tick$` is emitting, while its handlers run; `null` otherwise. */
+  private frameTime: number | null = null;
+
+  /**
+   * Current time in milliseconds: `performance.now()`, or `Date.now()` without `performance`.
+   * While the handlers of a tick run, it is that frame's time (the `elapsed` the tick carries), as
+   * a `PausableClock`'s time is during its own tick: a clock started, paused, resumed or restarted
+   * in a frame counts from that frame, however long the handlers before it took.
+   */
   public get elapsedTime(): number {
-    return now();
+    return this.frameTime ?? now();
   }
 
   private constructor() {
     super(null);
-    let oldRelativeTime = this.elapsedTime;
+    let oldRelativeTime = now();
     const tick = () => {
       requestAnimationFrame(tick);
       const prev = oldRelativeTime;
-      const cur = this.elapsedTime;
+      const cur = now();
       oldRelativeTime = cur;
-      this._tick$.next([cur, cur - prev]);
+      this.frameTime = cur;
+      try {
+        this._tick$.next([cur, cur - prev]);
+      } finally {
+        this.frameTime = null;
+      }
     };
     requestAnimationFrame(tick);
   }

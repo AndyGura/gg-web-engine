@@ -29,6 +29,16 @@ where one exists.
 
 ## [Unreleased]
 
+### Fixed
+
+- core: a `PausableClock` read from a handler of its parent's tick that runs before the clock's
+  own (a clock from `world.createClock()` read in an entity's `tick`) counts that tick: it reports
+  the time its own tick is about to carry. Since 0.0.95 it reported its previous tick's time, and a
+  clock stopped or paused there lost that tick: a lap timer read and restarted at each lap counted
+  every lap one frame short. A clock stopped or paused there now ticks for that tick first. During
+  the global clock's frame, `GgGlobalClock.elapsedTime` is the frame's time, so a clock restarted in
+  a frame counts from it. `IClock.tickCount` and `IClock.lastTick` report a clock's latest tick.
+
 ## [0.0.95] - 2026-12-29
 
 ### Added
