@@ -1891,6 +1891,12 @@ landing or lifting mid-gesture changes the list without a move. Pairing those ma
 `OrbitCameraController` jump at the start of a pinch. The center is each list's own mean, and
 `angleDelta` is the turn of the line from finger 0 to finger 1 (`atan2`, wrapped to (-π, π],
 clockwise positive in page coordinates). Specs: `mouse.input.spec.ts` "twoTouchGestureDelta$".
+
+`OrbitCameraController` checks `active` in every input subscription (orbit, wheel, right-drag pan,
+middle-drag dolly, two-finger gesture), not only where it places the camera: an inactive controller
+that kept zooming and panning changed `spherical` and `target` behind the app's back, and the camera
+jumped by all of it when a parent's `active` turned it back on (only its own setter calls
+`reset()`). Spec: `orbit-camera.controller.spec.ts`.
 `ObjectGrabController` ignores the mouse-button edges on a touch device for the same reason - a
 single finger reads as `DRAG`, which is how the view is turned there - and exposes `keyboard`,
 `options`, `heldObject$`, `throwHeld()`/`dropHeld()` publicly so an on-screen button can do what the

@@ -52,6 +52,8 @@ where one exists.
   `grid` link every node of a non-square grid; columns past the row count were left unlinked (their
   chunks never loaded) and extra rows threw. Rows may differ in length; an empty row throws a clear
   error.
+- core: an inactive `OrbitCameraController` (its own `active` or a parent's) no longer zooms, pans
+  or dollies; the camera jumped by all of it once the controller was active again.
 
 ## [0.0.95] - 2026-12-29
 

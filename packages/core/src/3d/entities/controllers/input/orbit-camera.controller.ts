@@ -99,8 +99,11 @@ export class OrbitCameraController extends IEntity implements IFrameSwitchable {
 
   /**
    * Whether the controller moves the camera; inherited from the parent like any entity's `active`.
-   * Activating it again re-reads the orbit from the camera's current pose (`reset()`), so the view
-   * doesn't jump back to where this controller left it.
+   * While inactive it ignores every input (orbit, zoom, pan, dolly, two-finger gestures), so its
+   * orbit and `target` stay as they were. Its mouse input keeps running while the world's input is
+   * enabled, so the wheel over its element still doesn't scroll the page. Activating it again
+   * re-reads the orbit from the camera's current pose (`reset()`), so the view doesn't jump back to
+   * where this controller left it.
    */
   get active(): boolean {
     return super.active;
@@ -231,11 +234,16 @@ export class OrbitCameraController extends IEntity implements IFrameSwitchable {
       }
     }
     if (this.options.zooming) {
-      this.mouseInput.wheel$.pipe(takeUntil(this._onRemoved$)).subscribe(delta => {
-        if (delta != 0) {
-          this._spherical.radius *= Math.pow(0.95, (this.options.zooming as any).sensitivity * (delta > 0 ? -1 : 1));
-        }
-      });
+      this.mouseInput.wheel$
+        .pipe(
+          takeUntil(this._onRemoved$),
+          filter(() => this.active),
+        )
+        .subscribe(delta => {
+          if (delta != 0) {
+            this._spherical.radius *= Math.pow(0.95, (this.options.zooming as any).sensitivity * (delta > 0 ? -1 : 1));
+          }
+        });
     }
 
     const performPan = (delta: Point2) => {
@@ -262,7 +270,7 @@ export class OrbitCameraController extends IEntity implements IFrameSwitchable {
       this.mouseInput.delta$
         .pipe(
           takeUntil(this._onRemoved$),
-          filter(() => this.mouseInput.state == MouseInputState.DRAG_RIGHT_BUTTON),
+          filter(() => this.active && this.mouseInput.state == MouseInputState.DRAG_RIGHT_BUTTON),
         )
         .subscribe(delta => {
           performPan(delta);
@@ -272,26 +280,31 @@ export class OrbitCameraController extends IEntity implements IFrameSwitchable {
       this.mouseInput.delta$
         .pipe(
           takeUntil(this._onRemoved$),
-          filter(() => this.mouseInput.state == MouseInputState.DRAG_MIDDLE_BUTTON),
+          filter(() => this.active && this.mouseInput.state == MouseInputState.DRAG_MIDDLE_BUTTON),
         )
         .subscribe(delta => {
           this._spherical.radius *= Math.pow(0.95, (-(this.options.dollying as any).sensitivity * delta.y) / 10);
         });
     }
     if (MouseInput.isTouchDevice() && (this.options.dollying || this.options.panning)) {
-      this.mouseInput.twoTouchGestureDelta$.pipe(takeUntil(this._onRemoved$)).subscribe(delta => {
-        // dolly on fingers pitch
-        if (this.options.dollying) {
-          this._spherical.radius *= Math.pow(
-            0.95,
-            ((this.options.dollying as any).sensitivity * delta.distanceDelta) / 10,
-          );
-        }
-        // pan on fingers move
-        if (this.options.panning) {
-          performPan(delta.centerPointDelta);
-        }
-      });
+      this.mouseInput.twoTouchGestureDelta$
+        .pipe(
+          takeUntil(this._onRemoved$),
+          filter(() => this.active),
+        )
+        .subscribe(delta => {
+          // dolly on fingers pitch
+          if (this.options.dollying) {
+            this._spherical.radius *= Math.pow(
+              0.95,
+              ((this.options.dollying as any).sensitivity * delta.distanceDelta) / 10,
+            );
+          }
+          // pan on fingers move
+          if (this.options.panning) {
+            performPan(delta.centerPointDelta);
+          }
+        });
     }
 
     // Setup updating camera position and rotation based on input
