@@ -207,10 +207,12 @@ unconditionally because they are demos; don't copy those lines into a game.
   tree-shakes, and some failures appear only there. With a template: `npm run build`, then
   `npm run preview`. The template's `build` script runs `tsc --noEmit` first, so type errors fail
   the build.
-- **webpack 5.114.3 or newer.** The minifier in webpack 5.114.0 to 5.114.2 drops values while
+- **webpack 5.114.3 or 5.114.4.** The minifier in webpack 5.114.0 to 5.114.2 drops values while
   inlining functions: pixi.js games fail with `ReferenceError: names_e is not defined`, and
   Firebase Auth (used by `@gg-web-engine/multiplayer`) with `SyntaxError: Unexpected token ','`.
-  The development server isn't affected.
+  The one in 5.114.5 calls an optional method such as `renderer.gl?.isContextLost()` on another
+  variable: pixi.js games fail with `TypeError: t.isContextLost is not a function`, Ammo games with
+  `removeCollisionObject is not a function`. The development server isn't affected.
 - **Top-level `await`.** The templates and examples `await world.init()` at the top of the entry
   module. webpack 5 supports it; with Vite, keep the default `build.target` or choose one that
   includes top-level `await` (ES2022 or newer).

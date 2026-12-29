@@ -295,8 +295,13 @@ webpack 5.114.0-5.114.2 lost values when inlining a single-use function into its
 colord `extend([namesPlugin])` kept the reference but dropped the plugin's declaration
 (`ReferenceError: names_e is not defined`, every 2D demo blank) and Firebase Auth's
 `_setExternalJSProvider({ loadJS: _loadJSInBrowser, ... })` lost the value (`loadJS:,`, a
-`SyntaxError` that stops `3d/car-race` from parsing). That is why the examples' `webpack` range
-starts at 5.114.3. `3d/fly-city` (Angular's esbuild builder) and the Vite templates never run
+`SyntaxError` that stops `3d/car-race` from parsing). webpack 5.114.5 minifies an optional call on
+a member, `a.b?.c()`, into `a.b==null||t.c()`, calling `c` on an unrelated variable: pixi's
+`renderer.gl?.isContextLost()` threw `t.isContextLost is not a function` in every 2D demo, and
+Ammo's `dynamicAmmoWorld?.removeCollisionObject(...)` threw in `3d/portal-room` and
+`3d/prompt-to-level`. That is why the examples' `webpack` range is `>=5.114.3 <5.114.5`. Widen it
+only to a webpack that fixes the second bug, after the release smoke test (`capture-banners.mjs
+--check`, see `gg-engine-release`) passes on a gallery built with it. `3d/fly-city` (Angular's esbuild builder) and the Vite templates never run
 webpack's minifier. An unmangled `<module>_<name>` identifier (webpack's scope-hoisting rename) in
 a minified bundle is a free variable the minifier left behind; `npx webpack
 --no-optimization-minimize` shows whether the unminified bundle still declares it. After a webpack
