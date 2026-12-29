@@ -411,23 +411,23 @@ export class GgStatic {
   }
 
   /**
-   * Runs one command, a global one or else one of the selected world's. A world command registered
-   * as mutating is first offered to the world's `commandGuard`, which may reject it. Never rejects:
-   * an unknown command, a rejection or an error thrown by the handler comes back as red HTML text.
+   * Runs one command, one of the selected world's or else a global one: a world command wins over
+   * a global one of the same name, as in `availableCommands` (`commands`, `help`). A world command
+   * registered as mutating is first offered to the world's `commandGuard`, which may reject it.
+   * Never rejects: an unknown command, a rejection or an error thrown by the handler comes back as
+   * red HTML text.
    * @returns The handler's output, HTML as the console window shows it
    */
   public async runConsoleCommand(command: string, args: string[]): Promise<string> {
-    let action = (this.consoleCommands.get(null) || {})[command];
+    const worldAction = this.selectedWorld ? (this.consoleCommands.get(this.selectedWorld) || {})[command] : undefined;
+    const action = worldAction ?? (this.consoleCommands.get(null) || {})[command];
     if (!action) {
-      action = (this.consoleCommands.get(this.selectedWorld) || {})[command];
-      if (!action) {
-        return `<span style='color:red'>Unrecognized command: ${command}</span>`;
-      }
-      if (action.mutates && this.selectedWorld?.commandGuard) {
-        const rejection = this.selectedWorld.commandGuard(command, args);
-        if (rejection !== null) {
-          return `<span style='color:red'>Command "${command}" rejected: ${rejection}</span>`;
-        }
+      return `<span style='color:red'>Unrecognized command: ${command}</span>`;
+    }
+    if (worldAction?.mutates && this.selectedWorld?.commandGuard) {
+      const rejection = this.selectedWorld.commandGuard(command, args);
+      if (rejection !== null) {
+        return `<span style='color:red'>Command "${command}" rejected: ${rejection}</span>`;
       }
     }
     try {

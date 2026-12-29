@@ -348,9 +348,17 @@ it, so the app's own reference is the only thing that can pull it into a build. 
   its loader, or an adapter; a console command is a second way to reach it. An app that never touches
   `GgStatic` must lose nothing but the console.
 
+Inside `src/dev`: `GgDebuggerUI` keeps one world per panel (`statsWorld`, `controlsWorld`); one shared
+field let `setShowDebugControls(B)` mark the stats panel as already on B, so `setShowStats(B)`
+returned early and the stats kept measuring the old (or a disposed) world. A world command wins over
+a global one of the same name in `runConsoleCommand` as in `availableCommands`. Class names printed
+by console commands and console errors go through `entityClassName` (`base/dev-text.ts`, internal:
+`entityTypeName`, else the JS class name, which a minifier mangles), and the `entities`/`entity`
+commands escape the entity names they print, since the console writes output with `innerHTML`.
+
 The debugger panel (`gg-debugger.ui.ts`) builds its markup as template strings assigned to
 `innerHTML`. App data put into them - an entity's name, from level JSON or anywhere - goes through
-the file's `escapeHtml`, attribute values included: a name with an apostrophe ends a single-quoted
+`escapeHtml` (`base/dev-text.ts`), attribute values included: a name with an apostrophe ends a single-quoted
 attribute early, and one with markup in it is markup.
 
 What keeps `dev/` out of an app's bundle is `"sideEffects": ["./dist/index.js"]` in

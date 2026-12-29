@@ -97,6 +97,18 @@ describe('GgStatic', () => {
       });
     });
 
+    it("runs the selected world's command over a global one of the same name, as help shows it", async () => {
+      const world = makeWorld('Alpha');
+      const instance = GgStatic.instance;
+      instance.registerConsoleCommand(null, 'x', async () => 'global', 'the global x');
+      instance.registerConsoleCommand(world, 'x', async () => 'world', 'the world x');
+      (instance as any)._selectedWorld$.next(world);
+      expect(await instance.runConsoleCommand('help', ['x'])).toContain('the world x');
+      expect(await instance.runConsoleCommand('x', [])).toBe('world');
+      (instance as any)._selectedWorld$.next(null);
+      expect(await instance.runConsoleCommand('x', [])).toBe('global');
+    });
+
     describe('worlds / world', () => {
       it('worlds lists all worlds, marking the auto-selected one', async () => {
         const instance = GgStatic.instance;

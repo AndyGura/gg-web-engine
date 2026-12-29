@@ -158,7 +158,8 @@ if (import.meta.env.DEV) {
 - **No `<...>` placeholders.** Help text and error messages are shown as HTML, so `<item>` would be
   swallowed as an unknown tag. Write `ITEM_ID`, `X Y Z`, or a choice list like `on|off`.
 - **Pick a name that isn't an existing command plus a suffix.** Completion picks the shortest match,
-  so a `spawn_enemy` next to the built-in `spawn` is hard to reach.
+  so a `spawn_enemy` next to the built-in `spawn` is hard to reach. A world command with the name of
+  a global one takes its place while that world is selected.
 - **Mark commands that change the game** (the fifth argument). The selected world's
   <Api name="GgWorld.commandGuard" /> may then reject them; `@gg-web-engine/multiplayer` uses it to
   refuse local-only edits while a session is joined.

@@ -563,6 +563,14 @@ describe('GgWorld', () => {
         expect(world.worldClock.timeScale).toBe(2);
       });
 
+      it('reports 0 while the clock is paused, though it keeps its last scale', async () => {
+        const commands = collectConsoleCommands(world);
+        expect(await commands.get('timescale')!('0.37')).toBe('0.37');
+        expect(await commands.get('timescale')!('0')).toBe('0');
+        expect(await commands.get('timescale')!()).toBe('0');
+        expect(world.worldClock.timeScale).toBe(0.37);
+      });
+
       it('ignores a non-numeric arg and just reports the current value', async () => {
         const commands = collectConsoleCommands(world);
         expect(await commands.get('timescale')!('abc')).toBe('1');
@@ -762,6 +770,22 @@ describe('GgWorld', () => {
       it('reports no entities when the world/filter is empty', async () => {
         const commands = collectConsoleCommands(world);
         expect(await commands.get('entities')!()).toContain('no entities');
+      });
+
+      it("prints the class's entityTypeName, which minification leaves alone, and escapes names", async () => {
+        const commands = collectConsoleCommands(world);
+        class Xq extends IEntity {
+          static readonly entityTypeName: string = 'Spinner';
+          readonly tickOrder = TickOrder.OBJECTS_BINDING;
+        }
+        const entity = new Xq();
+        entity.name = '<b>bold</b>';
+        world.addEntity(entity);
+        const result = await commands.get('entities')!();
+        expect(result).toContain('Spinner');
+        expect(result).not.toContain('Xq');
+        expect(result).toContain('&lt;b&gt;bold&lt;/b&gt;');
+        expect(await commands.get('entity')!('<b>bold</b>')).toContain('class: Spinner');
       });
     });
 

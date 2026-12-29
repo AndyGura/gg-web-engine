@@ -3,6 +3,7 @@ import { animationFrameScheduler, fromEvent, of, Subject, takeUntil } from 'rxjs
 import Stats from 'stats.js';
 import { repeat } from 'rxjs/operators';
 import { PerformanceMeterEntity, PerformanceReport } from './performance-meter.entity';
+import { escapeHtml } from '../base/dev-text';
 
 type RuntimeDataSnapshot = {
   readonly timeScale: number;
@@ -18,8 +19,6 @@ type RuntimeDataSnapshot = {
 type PerformanceStatsSnapshot = PerformanceReport | null;
 
 /** `text` escaped for HTML text and quoted attribute values: an entity name is arbitrary text. */
-const escapeHtml = (text: string): string =>
-  text.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 const snapshotEqual = (a: RuntimeDataSnapshot, b: RuntimeDataSnapshot): boolean => {
   if (a.timeScale !== b.timeScale) return false;
@@ -74,7 +73,8 @@ export class GgDebuggerUI {
     return !!this.ui.stats;
   }
 
-  private currentWorld: GgWorld<any, any> | null = null;
+  /** The world the stats panel measures. */
+  private statsWorld: GgWorld<any, any> | null = null;
 
   /**
    * Shows the stats panel measuring `selectedWorld`'s ticks, or removes it. Showing it for another
@@ -82,13 +82,13 @@ export class GgDebuggerUI {
    */
   public setShowStats(selectedWorld: GgWorld<any, any> | null, value: boolean) {
     if (value === this.showStats) {
-      if (value && this.currentWorld !== selectedWorld) {
-        this.setShowStats(this.currentWorld, false);
+      if (value && this.statsWorld !== selectedWorld) {
+        this.setShowStats(this.statsWorld, false);
       } else {
         return;
       }
     }
-    this.currentWorld = selectedWorld;
+    this.statsWorld = selectedWorld;
     if (selectedWorld && value) {
       const stats = new Stats();
       this.ui.stats = stats;
@@ -114,6 +114,8 @@ export class GgDebuggerUI {
     }
   }
 
+  /** The world the debug panel shows. */
+  private controlsWorld: GgWorld<any, any> | null = null;
   private debugControlsRemoved$: Subject<void> = new Subject<void>();
   private viewUpdated$: Subject<void> = new Subject<void>();
 
@@ -128,13 +130,13 @@ export class GgDebuggerUI {
    */
   public setShowDebugControls(selectedWorld: GgWorld<any, any> | null, value: boolean) {
     if (value === this.showDebugControls) {
-      if (value && this.currentWorld !== selectedWorld) {
-        this.setShowDebugControls(this.currentWorld, false);
+      if (value && this.controlsWorld !== selectedWorld) {
+        this.setShowDebugControls(this.controlsWorld, false);
       } else {
         return;
       }
     }
-    this.currentWorld = selectedWorld;
+    this.controlsWorld = selectedWorld;
     if (value) {
       const debugControlsContainer: HTMLDivElement = document.createElement('div');
       document.body.appendChild(debugControlsContainer);
@@ -187,10 +189,11 @@ export class GgDebuggerUI {
   private performanceStatsSnapshot: PerformanceStatsSnapshot = null;
 
   private makeSnapshot(): RuntimeDataSnapshot {
-    const renderers: IRendererEntity<unknown, unknown>[] = this.currentWorld?.renderers || [];
-    let performanceMeter = (this.currentWorld?.children || []).find(e => e instanceof PerformanceMeterEntity);
+    const renderers: IRendererEntity<unknown, unknown>[] = this.controlsWorld?.renderers || [];
+    let performanceMeter = (this.controlsWorld?.children || []).find(e => e instanceof PerformanceMeterEntity);
     return {
-      timeScale: this.currentWorld?.worldClock.timeScale || NaN,
+      // a paused clock keeps its last non-zero scale: show the 0 the world runs at
+      timeScale: this.controlsWorld?.worldClock.isPaused ? 0 : (this.controlsWorld?.worldClock.timeScale ?? 0),
       renderers: renderers.map(r => ({
         name: r.name,
         entity: r as IRendererEntity<unknown, unknown>,
@@ -203,7 +206,7 @@ export class GgDebuggerUI {
 
   private makePerformanceStatsSnapshot(): PerformanceStatsSnapshot {
     if (!this.snapshot.performanceStatsEnabled) return null;
-    let performanceMeter = (this.currentWorld?.children || []).find(e => e instanceof PerformanceMeterEntity);
+    let performanceMeter = (this.controlsWorld?.children || []).find(e => e instanceof PerformanceMeterEntity);
     if (performanceMeter) {
       if (this.perfStatsMode === 'AVG') {
         return (performanceMeter as PerformanceMeterEntity).avgReport;
@@ -284,7 +287,7 @@ export class GgDebuggerUI {
       .pipe(takeUntil(this.debugControlsRemoved$), takeUntil(this.viewUpdated$))
       .subscribe(e => {
         try {
-          this.currentWorld!.worldClock.timeScale = +(e.target as HTMLInputElement).value;
+          this.controlsWorld!.worldClock.timeScale = +(e.target as HTMLInputElement).value;
         } catch (err) {
           console.error(err);
         }
@@ -292,12 +295,12 @@ export class GgDebuggerUI {
     fromEvent(document.getElementById('perf_stats_checkbox_id')! as HTMLInputElement, 'change')
       .pipe(takeUntil(this.debugControlsRemoved$), takeUntil(this.viewUpdated$))
       .subscribe(e => {
-        const entity = (this.currentWorld?.children || []).find(x => x instanceof PerformanceMeterEntity);
+        const entity = (this.controlsWorld?.children || []).find(x => x instanceof PerformanceMeterEntity);
         if ((e.target as HTMLInputElement).checked == !entity) {
           if (entity) {
-            this.currentWorld!.removeEntity(entity);
-          } else if (this.currentWorld) {
-            this.currentWorld.addEntity(new PerformanceMeterEntity(undefined, undefined, this.perfStatsHierarchy));
+            this.controlsWorld!.removeEntity(entity);
+          } else if (this.controlsWorld) {
+            this.controlsWorld.addEntity(new PerformanceMeterEntity(undefined, undefined, this.perfStatsHierarchy));
           }
         }
       });
@@ -311,7 +314,7 @@ export class GgDebuggerUI {
         .pipe(takeUntil(this.debugControlsRemoved$), takeUntil(this.viewUpdated$))
         .subscribe(e => {
           this.perfStatsHierarchy = (e.target as HTMLInputElement).checked;
-          const entity = (this.currentWorld?.children || []).find(x => x instanceof PerformanceMeterEntity);
+          const entity = (this.controlsWorld?.children || []).find(x => x instanceof PerformanceMeterEntity);
           if (entity) {
             (entity as PerformanceMeterEntity).hierarchy = this.perfStatsHierarchy;
           }
@@ -321,7 +324,7 @@ export class GgDebuggerUI {
         .subscribe(e => {
           // a focused button would take the game's Space and Enter
           (e.currentTarget as HTMLButtonElement).blur();
-          const entity = (this.currentWorld?.children || []).find(x => x instanceof PerformanceMeterEntity);
+          const entity = (this.controlsWorld?.children || []).find(x => x instanceof PerformanceMeterEntity);
           if (entity) {
             (entity as PerformanceMeterEntity).paused = !(entity as PerformanceMeterEntity).paused;
           }

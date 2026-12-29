@@ -21,6 +21,7 @@ import {
 import { BehaviorSubject, lastValueFrom, Observable, Subject, take } from 'rxjs';
 import type { AssetScope } from './assets/asset-cache';
 import type { LoadTaskOptions } from './assets/load-progress';
+import { entityClassName, escapeHtml } from './dev-text';
 import { IVisualScene2dComponent, VisualTypeDocRepo2D } from '../2d';
 
 /**
@@ -1213,7 +1214,8 @@ export abstract class GgWorld<
         if (!isNaN(+args[0])) {
           this.worldClock.timeScale = +args[0];
         }
-        return this.worldClock.timeScale.toString();
+        // a paused clock keeps its last non-zero scale: report the 0 the world runs at
+        return this.worldClock.isPaused ? '0' : this.worldClock.timeScale.toString();
       },
       'args: [ float? ]; Get current time scale of selected world clock or set it.' +
         ' Default value is 1.0 (no time scale applied)',
@@ -1346,7 +1348,9 @@ export abstract class GgWorld<
         }
         return list
           .map(
-            e => `<span style='color:yellow'>${e.name}</span>\t<span style='color:#aaa'>${e.constructor.name}</span>`,
+            e =>
+              `<span style='color:yellow'>${escapeHtml(e.name)}</span>\t` +
+              `<span style='color:#aaa'>${escapeHtml(entityClassName(e))}</span>`,
           )
           .join('\n');
       },
@@ -1363,9 +1367,9 @@ export abstract class GgWorld<
         }
         const entity = this.getEntityByName(name);
         const lines: string[] = [
-          `class: ${entity.constructor.name}`,
+          `class: ${escapeHtml(entityClassName(entity))}`,
           `active: ${entity.active}`,
-          `parent: ${entity.parent ? entity.parent.name : '(none)'}`,
+          `parent: ${entity.parent ? escapeHtml(entity.parent.name) : '(none)'}`,
         ];
         if ('visible' in entity) {
           lines.push(`visible: ${(entity as any).visible}`);
@@ -1417,7 +1421,7 @@ export abstract class GgWorld<
           }
           const entity = this.getEntityByName(name);
           if (!('position' in entity) || !('rotation' in entity)) {
-            throw new Error(`Entity "${name}" (${entity.constructor.name}) is not positionable`);
+            throw new Error(`Entity "${name}" (${entityClassName(entity)}) is not positionable`);
           }
           this.audioScene!.setActiveListener(entity as unknown as IPositionable<D, R>);
           return `listener bound to "${name}"`;
