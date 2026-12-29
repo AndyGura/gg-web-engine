@@ -57,7 +57,6 @@ where one exists.
 - core: the `"Player"` serializer saves the capsule's collision groups whenever they differ from a
   character's default, so a character in every group (`'all'`) reloads that way; it compared the
   entity's options with a default `'all'` and saved nothing for them.
-
 - core: a `PausableClock` read from a handler of its parent's tick that runs before the clock's
   own (a clock from `world.createClock()` read in an entity's `tick`) counts that tick: it reports
   the time its own tick is about to carry. Since 0.0.95 it reported its previous tick's time, and a

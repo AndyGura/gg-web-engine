@@ -1384,7 +1384,7 @@ export abstract class GgWorld<
           lines.push(`rotation: ${JSON.stringify((entity as any).rotation)}`);
         }
         lines.push(
-          `children: ${entity.children.length === 0 ? '(none)' : entity.children.map(c => c.name).join(', ')}`,
+          `children: ${entity.children.length === 0 ? '(none)' : entity.children.map(c => escapeHtml(c.name)).join(', ')}`,
         );
         return lines.join('\n');
       },

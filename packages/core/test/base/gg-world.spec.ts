@@ -786,6 +786,11 @@ describe('GgWorld', () => {
         expect(result).not.toContain('Xq');
         expect(result).toContain('&lt;b&gt;bold&lt;/b&gt;');
         expect(await commands.get('entity')!('<b>bold</b>')).toContain('class: Spinner');
+        const child = new GgEntityMock();
+        child.name = '<i>child</i>';
+        entity.addChildren(child);
+        expect(await commands.get('entity')!('<b>bold</b>')).toContain('children: &lt;i&gt;child&lt;/i&gt;');
+        expect(await commands.get('entity')!('<i>child</i>')).toContain('parent: &lt;b&gt;bold&lt;/b&gt;');
       });
     });
 

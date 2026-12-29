@@ -18,8 +18,6 @@ type RuntimeDataSnapshot = {
 
 type PerformanceStatsSnapshot = PerformanceReport | null;
 
-/** `text` escaped for HTML text and quoted attribute values: an entity name is arbitrary text. */
-
 const snapshotEqual = (a: RuntimeDataSnapshot, b: RuntimeDataSnapshot): boolean => {
   if (a.timeScale !== b.timeScale) return false;
   if (a.performanceStatsEnabled !== b.performanceStatsEnabled) return false;
