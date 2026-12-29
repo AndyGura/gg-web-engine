@@ -439,10 +439,7 @@ the tile, never `Math.random()`, and `markShared` it.
 background is hidden, so the browser stops its frames and the controller hands its entities over
 until it is visible again.
 
-{/* known-bug: NetworkController registers its net_* commands only if the dev tools already exist. Drop "before adding the controller" with the fix: https://trello.com/c/9MJwRMQK */}
-
-Enable the dev console (`GgStatic.instance.devConsoleEnabled = true`) before adding the controller,
-then try:
+Enable the dev console (`GgStatic.instance.devConsoleEnabled = true`), then try:
 
 - `net_status`: session, peers, round trip times and clock offsets;
 - `net_panel`: a live overlay of traffic, snapshot age, loss and replica snaps per peer;
