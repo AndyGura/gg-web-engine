@@ -1013,6 +1013,71 @@ describe('PausableClock', () => {
       expect(c.isPaused).toBe(true);
     });
 
+    for (const call of ['pause', 'stop'] as const) {
+      it(`should not tick after ${call}() there when a handler of the tick it counts restarts the clock`, () => {
+        let c: PausableClock | null = null;
+        let calling = false;
+        before(() => {
+          if (calling) {
+            calling = false;
+            c![call]();
+          }
+        });
+        c = new PausableClock(true, parent);
+        const ticks: number[] = [];
+        c.tick$.subscribe(([elapsed]) => {
+          ticks.push(elapsed);
+          if (elapsed === 32) {
+            c!.stop();
+            c!.start();
+          }
+        });
+        parent.tick(16);
+        calling = true;
+        parent.tick(16);
+        parent.tick(16);
+        parent.tick(16);
+        expect(ticks).toEqual([16, 32]);
+        expect(c.isPaused).toBe(call === 'pause');
+        expect(c.isStopped).toBe(call === 'stop');
+        expect(c.elapsedTime).toBe(0);
+        // it runs on from the restart
+        if (call === 'pause') {
+          c.resume();
+        } else {
+          c.start();
+        }
+        parent.tick(16);
+        expect(ticks).toEqual([16, 32, 16]);
+      });
+    }
+
+    it('should leave the clock stopped and paused when a handler of the tick pause() counts stops it', () => {
+      let c: PausableClock | null = null;
+      let calling = false;
+      before(() => {
+        if (calling) {
+          calling = false;
+          c!.pause();
+        }
+      });
+      c = new PausableClock(true, parent);
+      c.tick$.subscribe(([elapsed]) => elapsed === 32 && c!.stop());
+      parent.tick(16);
+      calling = true;
+      parent.tick(16);
+      expect(c.isStopped).toBe(true);
+      expect(c.isPaused).toBe(true);
+      expect(c.elapsedTime).toBe(32);
+      // as after stop() then pause(): it starts paused, until resumed
+      c.start();
+      parent.tick(16);
+      expect(c.elapsedTime).toBe(0);
+      c.resume();
+      parent.tick(16);
+      expect(c.elapsedTime).toBe(16);
+    });
+
     it('should stay as it is while paused or stopped', () => {
       let c: PausableClock | null = null;
       const reads: number[] = [];

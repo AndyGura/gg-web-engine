@@ -183,7 +183,8 @@ export class PausableClock extends IClock {
   /**
    * Stops the clock. `elapsedTime` keeps the time it stopped at until the next `start()`. Stopped
    * from a handler of the parent's tick that runs before this clock's own, it ticks for that parent
-   * tick first, so the time it keeps is the time it reported there.
+   * tick first, so the time it keeps is the time it reported there. The handlers of that tick run
+   * before the stop, which then stops the clock as they left it.
    */
   stop() {
     this.stopListeningTicksCountingDue();
@@ -194,8 +195,10 @@ export class PausableClock extends IClock {
   /**
    * Pauses the clock: no ticks, and `elapsedTime` frozen at the last tick's time, until `resume()`.
    * The parent's time since its latest tick is dropped. Paused from a handler of the parent's tick
-   * that runs before this clock's own, it ticks for that parent tick first. Works before `start()`
-   * too, and the clock then starts paused. Does nothing on a paused clock, except taking over a
+   * that runs before this clock's own, it ticks for that parent tick first; the handlers of that
+   * tick run before the pause, which then pauses the clock as they left it (stopped by one, it is
+   * stopped and paused, as after `stop()` then `pause()`). Works before `start()` too, and the
+   * clock then starts paused. Does nothing on a paused clock, except taking over a
    * pause made by `timeScale = 0`: a non-zero `timeScale` then doesn't end it.
    */
   pause() {
@@ -355,13 +358,14 @@ export class PausableClock extends IClock {
    * Stops following the parent's ticks, then counts the parent tick this clock was due to count
    * (see `uncountedParentTick`), so `stop()` and `pause()` keep the time `elapsedTime` reported.
    * Unsubscribed first, so that tick never reaches the clock's own handler, and handlers of the tick
-   * it fires read it once.
+   * it fires read it once. Unsubscribed again after it, since a handler may have restarted the clock.
    */
   private stopListeningTicksCountingDue() {
     const parentTick = this.uncountedParentTick();
     this.stopListeningTicks();
     if (parentTick) {
       this.onParentTick(parentTick[0], parentTick[1]);
+      this.stopListeningTicks();
     }
   }
 
