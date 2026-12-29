@@ -1881,6 +1881,16 @@ applies; a finger covers far less distance than a mouse for the same intended tu
 controller reading `delta$` with a "radians per 1000px" sensitivity turns at a comparable speed on a
 phone and on a desktop. Only the primary finger reports movement; a second finger is a gesture
 (`twoTouchGestureDelta$`), not a turn. A mouse pointer keeps reporting `movementX`/`movementY`.
+
+`twoTouchGestureDelta$` pairs consecutive pointer moves of one finger set only. The positions come
+with their pointer ids (the private `_touchPointers$`, emitted with `multiTouchPositions$`),
+`pairwise` sits inside the `switchMap` on `DRAG_TOUCH_TWO_FINGERS`, and a pair whose ids differ is
+dropped. Both parts matter: the subject is a `BehaviorSubject`, so entering two-finger mode replays
+the last list emitted, often the previous gesture's (lifting a finger emits nothing), and a finger
+landing or lifting mid-gesture changes the list without a move. Pairing those made
+`OrbitCameraController` jump at the start of a pinch. The center is each list's own mean, and
+`angleDelta` is the turn of the line from finger 0 to finger 1 (`atan2`, wrapped to (-π, π],
+clockwise positive in page coordinates). Specs: `mouse.input.spec.ts` "twoTouchGestureDelta$".
 `ObjectGrabController` ignores the mouse-button edges on a touch device for the same reason - a
 single finger reads as `DRAG`, which is how the view is turned there - and exposes `keyboard`,
 `options`, `heldObject$`, `throwHeld()`/`dropHeld()` publicly so an on-screen button can do what the

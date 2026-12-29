@@ -42,6 +42,10 @@ where one exists.
   `Trigger2dEntity` start at their component's pose instead of the origin, so `position`,
   `Light3dEntity.lookAt` and `serializeEntity` see where the object really is (a trigger placed by
   `createTrigger`'s transform, say).
+- core: `MouseInput.twoTouchGestureDelta$` measures `angleDelta` as the turn of the line between
+  the fingers (it was the change of the angle between their page-position vectors), and no longer
+  jumps when a finger is added or lifted or a new two-finger gesture starts (`OrbitCameraController`
+  panned and zoomed by a jump at the start of a pinch).
 
 ## [0.0.95] - 2026-12-29
 

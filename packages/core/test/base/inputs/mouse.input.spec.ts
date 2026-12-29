@@ -116,4 +116,119 @@ describe('MouseInput touch movement', () => {
     canvas.dispatchEvent(mouseMove);
     expect(deltas).toEqual([{ x: 7, y: 0 }]);
   });
+
+  describe('twoTouchGestureDelta$', () => {
+    type Gesture = { centerPointDelta: { x: number; y: number }; angleDelta: number; distanceDelta: number };
+    let gestures: Gesture[];
+
+    const startGestures = () => {
+      start();
+      canvas.setPointerCapture = () => {};
+      canvas.releasePointerCapture = () => {};
+      gestures = [];
+      input.twoTouchGestureDelta$.subscribe(g => gestures.push(g));
+    };
+    const down = (pointerId: number, x: number, y: number) =>
+      canvas.dispatchEvent(pointerEvent('pointerdown', { x, y, pointerId, isPrimary: pointerId === 1 }));
+    const move = (pointerId: number, x: number, y: number) =>
+      canvas.dispatchEvent(pointerEvent('pointermove', { x, y, pointerId, isPrimary: pointerId === 1 }));
+    const up = (pointerId: number, x: number, y: number) =>
+      canvas.dispatchEvent(pointerEvent('pointerup', { x, y, pointerId }));
+    const sum = (list: Gesture[]) =>
+      list.reduce(
+        (total, g) => ({
+          x: total.x + g.centerPointDelta.x,
+          y: total.y + g.centerPointDelta.y,
+          angle: total.angle + g.angleDelta,
+          distance: total.distance + g.distanceDelta,
+        }),
+        { x: 0, y: 0, angle: 0, distance: 0 },
+      );
+
+    it('reports a 90° turn about the midpoint as the turn of the line between the fingers', () => {
+      startGestures();
+      const fingers = (deg: number) => {
+        const a = (deg * Math.PI) / 180;
+        return [
+          { x: 500 - 100 * Math.cos(a), y: 300 - 100 * Math.sin(a) },
+          { x: 500 + 100 * Math.cos(a), y: 300 + 100 * Math.sin(a) },
+        ];
+      };
+      down(1, 400, 300);
+      down(2, 600, 300);
+      move(1, 400, 300);
+      for (let deg = 10; deg <= 90; deg += 10) {
+        const [a, b] = fingers(deg);
+        move(1, a.x, a.y);
+        move(2, b.x, b.y);
+      }
+      const total = sum(gestures);
+      // clockwise on screen, page y pointing down
+      expect(total.angle).toBeCloseTo(Math.PI / 2, 9);
+      expect(total.x).toBeCloseTo(0, 9);
+      expect(total.y).toBeCloseTo(0, 9);
+      expect(total.distance).toBeCloseTo(0, 9);
+    });
+
+    it('wraps angleDelta to (-π, π] when the line crosses the negative x axis', () => {
+      startGestures();
+      down(1, 600, 301);
+      down(2, 400, 300);
+      move(1, 600, 301);
+      move(1, 600, 299);
+      expect(gestures).toHaveLength(1);
+      expect(gestures[0].angleDelta).toBeCloseTo(-0.01, 4);
+    });
+
+    it('reports no jump when a third finger lands, then moves its center by a third', () => {
+      startGestures();
+      down(1, 400, 300);
+      down(2, 600, 300);
+      move(1, 400, 300);
+      move(1, 410, 300);
+      expect(gestures.map(g => g.centerPointDelta)).toEqual([{ x: 5, y: 0 }]);
+      down(3, 800, 300);
+      move(3, 801, 300);
+      expect(gestures).toHaveLength(1);
+      move(3, 802, 300);
+      expect(gestures).toHaveLength(2);
+      expect(gestures[1].centerPointDelta.x).toBeCloseTo(1 / 3, 9);
+      expect(gestures[1].centerPointDelta.y).toBeCloseTo(0, 9);
+      expect(gestures[1].distanceDelta).toBe(0);
+    });
+
+    it('starts a second pinch from zero when its fingers land before either moves', () => {
+      startGestures();
+      down(1, 100, 100);
+      down(2, 200, 100);
+      move(1, 100, 100);
+      move(1, 90, 100);
+      up(1, 90, 100);
+      up(2, 200, 100);
+      gestures.length = 0;
+      down(3, 800, 400);
+      down(4, 900, 400);
+      move(3, 799, 400);
+      move(4, 901, 400);
+      expect(gestures).toHaveLength(1);
+      expect(gestures[0].centerPointDelta).toEqual({ x: 0.5, y: 0 });
+      expect(gestures[0].distanceDelta).toBe(1);
+    });
+
+    it('reports no jump when a finger is lifted and put back without the other moving', () => {
+      startGestures();
+      down(1, 100, 100);
+      down(2, 200, 100);
+      move(1, 100, 100);
+      move(2, 202, 100);
+      expect(gestures).toHaveLength(1);
+      up(2, 202, 100);
+      down(5, 500, 500);
+      move(1, 100, 100);
+      expect(gestures).toHaveLength(1);
+      move(5, 501, 500);
+      expect(gestures).toHaveLength(2);
+      expect(gestures[1].centerPointDelta).toEqual({ x: 0.5, y: 0 });
+    });
+  });
 });
