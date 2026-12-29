@@ -185,7 +185,8 @@ sky, materials, render layers - is in [Rendering](/learn/building/rendering/).
 Time comes from a tree of clocks, all in milliseconds:
 
 - <Api name="GgGlobalClock" /> is the root: one per page, ticking once per `requestAnimationFrame`
-  for as long as the page runs. It never pauses.
+  for as long as the page runs. It never pauses. Its time is `performance.now()`, except while the
+  handlers of a frame run: then it is that frame's time, the same for every handler.
 - `world.worldClock` (a <Api name="PausableClock" />) follows it. It is created stopped and
   `world.start()` starts it. Every entity tick, physics step and rendered frame of the world comes
   from it.
@@ -247,6 +248,12 @@ scale and advances on `step`; it has a pause, time scale and rate limit of its o
 over `setInterval` for anything that belongs to the game. Its own tick comes after the entities'
 ticks, but an entity reading it already gets the current tick's time, and a clock stopped and
 started again there (a lap timer) loses nothing between the two runs.
+
+A clock under the global clock (`new PausableClock()`) doesn't pause with a world and ignores the
+world's time scale and `maxTickDelta`: it counts real time, one frame at a time, for a time that has
+to go on while the world is paused (a network race, where the other players keep driving). A hidden
+tab gets no frames, so it stands still while the tab is hidden, and its first frame back counts the
+time hidden: all of it with `maxTickDelta = 0`, at most `maxTickDelta` otherwise.
 
 `world.visibility$` reports every change of the tab's visibility (`true` = visible), whether or not
 `pauseWhenHidden` is on, for muting audio or pausing network updates yourself.

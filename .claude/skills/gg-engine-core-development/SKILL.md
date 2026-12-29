@@ -1143,9 +1143,13 @@ started. Extend that test when a screen or a world gains something that needs re
 **A `PausableClock`'s time moves in ticks.** A started clock's `elapsedTime` is the elapsed value of
 its last emitted tick (`lastFiredTickElapsed`): the sum of every delta `tick$` emitted since
 `start()`. It is 0 until the first tick and frozen while paused. It never reads the parent live, so
-a tick handler sees exactly the time its tick carries and the clock stands still between ticks. In a
-browser, a live `performance.now()` read would run ahead of the tick by however long the earlier
-handlers took.
+a tick handler sees exactly the time its tick carries and the clock stands still between ticks. A
+clock has one time on purpose: a getter computed from the parent's live time is a second time, and
+it disagrees with the ticks (what physics and every handler advance by). It runs ahead by however
+long the earlier handlers of the frame took, it drops back to about 0 under a parent clock that is
+stopped and started again while the child's ticks go on, and any slip in counting the ticks (a first
+tick that counted time from before `start()` once put them seconds apart after a long synchronous
+load) shows up as a permanent gap between the two.
 
 **A read doesn't depend on the order of the parent's subscribers.** A clock subscribes to its
 parent's `tick$` at `start()`/`resume()`, so a clock from `world.createClock()` started after

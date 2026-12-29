@@ -126,8 +126,11 @@ where one exists.
   freed object. Build that shape in the app and pass it in instead.
 - core: a `PausableClock`'s `elapsedTime` (so also `world.worldTime`) is the time of its last tick,
   the sum of the deltas `tick$` emitted since `start()`: it equals the `elapsed` a tick carries and
-  stands still between ticks. It ran live from the parent's time, ahead of the tick by the time
-  spent in earlier handlers. `pause()` keeps the last tick's time.
+  stands still between ticks. It was computed from the parent's live time, a second time that
+  disagreed with the ticks physics and handlers advance by: ahead by the time spent in earlier
+  handlers, back to about 0 under a parent clock that was stopped and started again, and seconds
+  apart after a long load before `start()` (the first-tick fix below). `pause()` keeps the last
+  tick's time.
 - core: `Trigger3dEntity.onEntityEntered`/`Trigger2dEntity.onEntityEntered` are typed `entity | null`,
   as `onEntityLeft` already was: they emit `null` for a body that belongs to no entity, which the
   type didn't say. Migration: with `strictNullChecks`, check the entity before using it

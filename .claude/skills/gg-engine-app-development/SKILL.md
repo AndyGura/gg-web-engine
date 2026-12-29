@@ -152,7 +152,11 @@ genuinely needs unbounded ticks. World time moves in ticks: `world.worldTime` (a
 `start()`, so it equals the `elapsed` a `tick$` handler receives and stands still between ticks; the
 first tick after `start()`/`resumeWorld()` counts only from that call. A clock from
 `world.createClock()` ticks after the entities, yet an entity's `tick` reading it gets the current
-tick's time, and `stop(); start()` there (a lap timer) loses no time between the runs.
+tick's time, and `stop(); start()` there (a lap timer) loses no time between the runs. A clock that
+must go on while the world is paused (a network race) goes under the global clock instead
+(`new PausableClock()`): it counts real time frame by frame, ignoring the world's pause, time scale
+and cap. A hidden tab has no frames, so it stands still until the tab is back, and then its first
+frame counts the time hidden (all of it with `maxTickDelta = 0`).
 
 ## Opt-in fixed physics timestep
 
