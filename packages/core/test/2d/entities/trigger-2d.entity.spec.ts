@@ -18,6 +18,14 @@ const mockTrigger = () => {
 };
 
 describe('Trigger2dEntity', () => {
+  it("starts at its trigger's pose, as the factory placed it", () => {
+    const { component } = mockTrigger();
+    Object.assign(component, { position: { x: 5, y: 6 }, rotation: 0.25 });
+    const entity = new Trigger2dEntity(component);
+    expect(entity.position).toEqual({ x: 5, y: 6 });
+    expect(entity.rotation).toBe(0.25);
+  });
+
   describe('onEntityLeft', () => {
     it('emits null when the adapter could not tell which body left', () => {
       const { component, left } = mockTrigger();

@@ -1,5 +1,5 @@
 import { Subject } from 'rxjs';
-import { Entity3d, IBodyComponent, ITrigger3dComponent, Trigger3dEntity } from '../../../src';
+import { Entity3d, IBodyComponent, ITrigger3dComponent, Qtrn, Trigger3dEntity } from '../../../src';
 import { mock3DBody } from '../../mocks/body.mock';
 
 const mockTrigger = () => {
@@ -18,6 +18,15 @@ const mockTrigger = () => {
 };
 
 describe('Trigger3dEntity', () => {
+  it("starts at its trigger's pose, as the factory placed it", () => {
+    const { component } = mockTrigger();
+    const rotation = Qtrn.fromEuler({ x: 0, y: 0, z: 1 });
+    Object.assign(component, { position: { x: 5, y: 6, z: 7 }, rotation });
+    const entity = new Trigger3dEntity(component);
+    expect(entity.position).toEqual({ x: 5, y: 6, z: 7 });
+    expect(entity.rotation).toEqual(rotation);
+  });
+
   describe('onEntityLeft', () => {
     it('emits null when the adapter could not tell which body left', () => {
       const { component, left } = mockTrigger();

@@ -1173,6 +1173,17 @@ describe('Gg3dLevelLoader', () => {
       });
     });
 
+    it('serializes the pose of a trigger the factory placed, with no pose set on the entity', () => {
+      const body = mock3DBody({ shape: 'SPHERE', radius: 2 });
+      body.position = { x: 5, y: 6, z: 7 };
+      const trigger = new Trigger3dEntity(body as any);
+      expect(levelLoader.serializeEntity(trigger)).toMatchObject({
+        class: 'Trigger',
+        position: { x: 5, y: 6, z: 7 },
+        rotation: { x: 0, y: 0, z: 0, w: 1 },
+      });
+    });
+
     it('round-trips a COMPOUND trigger through serializeEntity and createEntity', async () => {
       (world.physicsWorld!.factory.createTrigger as jest.Mock).mockImplementation((shape: any) => mock3DBody(shape));
       const yaw90 = { x: 0, y: 0, z: Math.SQRT1_2, w: Math.SQRT1_2 };

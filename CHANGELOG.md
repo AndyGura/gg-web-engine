@@ -38,6 +38,10 @@ where one exists.
   every lap one frame short. A clock stopped or paused there now ticks for that tick first. During
   the global clock's frame, `GgGlobalClock.elapsedTime` is the frame's time, so a clock restarted in
   a frame counts from it. `IClock.tickCount` and `IClock.lastTick` report a clock's latest tick.
+- core: `Camera3dEntity`, `Light3dEntity`, `Trigger3dEntity`, `Camera2dEntity` and
+  `Trigger2dEntity` start at their component's pose instead of the origin, so `position`,
+  `Light3dEntity.lookAt` and `serializeEntity` see where the object really is (a trigger placed by
+  `createTrigger`'s transform, say).
 
 ## [0.0.95] - 2026-12-29
 
