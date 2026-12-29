@@ -185,7 +185,7 @@ for pid in "${template_pids[@]}"; do
   fi
 done
 # the gallery's StackBlitz links open the examples at the release tag
-sedi 's/"version": "[0-9.]*",/"version": "'$1'",/' ./examples/examples.json
+sedi 's/"version": "[^"]*",/"version": "'$1'",/' ./examples/examples.json
 
 echo "Reminder: "
 echo "1) double-check readme code example"

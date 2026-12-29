@@ -99,7 +99,8 @@ BSD/GNU-portable — plain `grep`/`awk`, no `sed -i`).
    lockfile again (templates commit no lockfile). A template that no longer compiles or installs
    fails the job here, before the release commit.
 7. Rewrites the top-level `version` of `examples/examples.json` to the new version - the git tag the
-   gallery's "Edit in StackBlitz" links open the examples at.
+   gallery's "Edit in StackBlitz" links open the examples at. It replaces whatever is there, a commit
+   hash too (see `gg-engine-examples` for when the examples are pinned to a commit between releases).
 
 After the script, the workflow rewrites the README's bundle-size table (`npm run bundle-sizes --
 --write`, i.e. `etc/bundle_sizes.mjs`: esbuild-minified, gzipped sizes of every package, the

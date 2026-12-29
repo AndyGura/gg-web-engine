@@ -145,8 +145,11 @@ Add an entry to `examples/examples.json`, the single registry of examples:
   `node documentation/scripts/capture-banners.mjs <dir>`), look at it, and commit
   `documentation/public/examples/<dir with / as ->.jpg`. The `gg-engine-docs` skill has the
   details.
-- The file's top-level `version` is the git tag the gallery's "Edit in StackBlitz" links open; the
-  release script bumps it (`etc/publish_new_version.sh`), never edit it by hand.
+- The file's top-level `version` is the git revision the gallery's "Edit in StackBlitz" links open:
+  the release tag, which the release script sets (`etc/publish_new_version.sh`). When the examples
+  are fixed between releases and the gallery redeployed without a new engine version, it is set by
+  hand to the full hash of the fixing commit on `main` (the squash-merge commit), so StackBlitz opens
+  the fixed examples; the next release replaces it with its tag.
 
 Everything else reads this file: the gallery page (`fetch('./examples.json')` at runtime - it is a
 static page, no build), `examples/build_examples.sh` and `examples/deploy.sh` (which publishes each

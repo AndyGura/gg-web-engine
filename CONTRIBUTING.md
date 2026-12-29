@@ -311,7 +311,12 @@ the add-on actually changed.
      documentation/scripts/capture-banners.mjs --check` loads every built example in headless
      Chromium and fails on one that throws or draws nothing; it writes nothing (`--force` instead
      re-captures the docs gallery screenshots, hand-picked ones included: commit only the ones that
-     improved);
+     improved). If an example fails it but passes against the deployed gallery (`--check --base
+     https://gg-web-demos.guraklgames.com <dirs>`), the new build broke it (a newly released webpack
+     is the usual suspect): don't deploy. Fix the examples in a PR, set `examples/examples.json`'s
+     `version` to the full hash of its squash-merge commit on `main` (so StackBlitz opens the fixed
+     examples), then build, check and deploy from there. No new engine version is needed; the next
+     release puts its tag back;
    - spot-check that the gallery's StackBlitz links open at the new tag.
 
 ### If a release fails partway
