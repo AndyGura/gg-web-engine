@@ -9,6 +9,8 @@
 // are therefore loose, and every assertion is about the API contract, not simulation quality.
 import {
   BodyShape3DDescriptor,
+  Entity3d,
+  Gg3dWorld,
   ICharacterController3dComponent,
   IPhysicsWorld3dComponent,
   IRaycastVehicleComponent,
@@ -21,6 +23,7 @@ import {
   RaycastVehicleLanding,
   RVEntityTractionBias,
   Shape3DDescriptor,
+  SurfaceFollowingEntity,
 } from '@gg-web-engine/core';
 
 export type Physics3dContractOptions = {
@@ -1273,6 +1276,41 @@ export function describePhysics3dContract(
         }
         // wall's near face is at x = 1.75; the capsule's centre stays a radius away from it
         expect(character.position.x).toBeLessThan(1.75);
+      });
+    });
+
+    describe('SurfaceFollowingEntity', () => {
+      it('leaves a collider hitting a body that is only in a group the collider interacts with', async () => {
+        // a world of its own: the entity needs a GgWorld, and GgWorld.init() initializes its physics
+        const physics = createWorld();
+        const gg = new Gg3dWorld({ physicsWorld: physics });
+        await gg.init();
+        gg.worldClock.start();
+        gg.worldClock.pause();
+        physics.gravity = Pnt3.O;
+        const props = physics.registerCollisionGroup();
+        const sphere = (x: number, own: number[], interact: number[]) => {
+          const body = physics.factory.createRigidBody(
+            {
+              shape: { shape: 'SPHERE', radius: 0.5 },
+              body: { mass: 1, canSleep: false, ownCollisionGroups: own, interactWithCollisionGroups: interact },
+            },
+            { position: { x, y: 0, z: 0 } },
+          );
+          gg.addEntity(new Entity3d({ objectBody: body }));
+          return body;
+        };
+        const car = sphere(-2, [physics.mainCollisionGroup], [physics.mainCollisionGroup, props]);
+        const prop = sphere(2, [props], [physics.mainCollisionGroup]);
+        // a road far below: with no gravity the car never reaches it
+        const road = new SurfaceFollowingEntity(p => ({ position: { x: p.x, y: p.y, z: -50 }, normal: Pnt3.Z }));
+        gg.addEntity(road);
+        road.addCollider(car);
+        car.linearVelocity = { x: 2, y: 0, z: 0 };
+        prop.linearVelocity = { x: -2, y: 0, z: 0 };
+        for (let i = 0; i < 120; i++) gg.worldClock.step(STEP_MS);
+        expect(car.position.x).toBeLessThan(prop.position.x);
+        gg.dispose();
       });
     });
   });

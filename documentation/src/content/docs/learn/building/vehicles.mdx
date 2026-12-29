@@ -400,7 +400,10 @@ surface.addCollider(car.raycastVehicle.vehicleComponent);
 
 Each collider gets a collision group of its own (one of the world's 15), and its plane is in that
 group only. Another body meets the plane only if it is in that group too: a body without groups is
-in the main group, on every backend, and doesn't, while a body given `'all'` does.
+in the main group, on every backend, and doesn't, while a body given `'all'` does. The collider
+keeps its own groups and the groups it interacts with, and gains the new group in both lists, so it
+still hits everything it hit before. `removeCollider`, the collider leaving the world or the
+entity being removed takes the group out of both lists again.
 
 ## Touch controls
 

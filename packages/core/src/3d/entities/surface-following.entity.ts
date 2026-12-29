@@ -17,7 +17,8 @@ export type SurfaceFollowFunc = (p: Point3) => { position: Point3; normal: Point
  *
  * Every collider added gets its own infinite plane, in a collision group only that collider and
  * the plane share, moved under the collider every tick to `followFunc`'s position and normal. The
- * planes are `static` bodies: a road surface doesn't move, so a plane must have zero velocity even
+ * collider keeps its own and interaction groups and gains that group in both, until it is removed.
+ * The planes are `static` bodies: a road surface doesn't move, so a plane must have zero velocity even
  * though it is teleported every tick. A kinematic plane would get a velocity derived from each
  * teleport (the collider's own speed, plus a spin whenever the orientation changes), and the solver
  * would push that velocity into the collider's chassis on every contact. A plane's orientation is
@@ -117,7 +118,7 @@ export class SurfaceFollowingEntity<PTypeDoc extends PhysicsTypeDocRepo3D = Phys
 
     let cg = this.world.physicsWorld!.registerCollisionGroup();
     collider.ownCollisionGroups = [...collider.ownCollisionGroups, cg];
-    collider.interactWithCollisionGroups = [...collider.ownCollisionGroups, cg];
+    collider.interactWithCollisionGroups = [...collider.interactWithCollisionGroups, cg];
     const { position, normal } = this.followFunc(collider.position);
     let plane = this.world.physicsWorld!.factory.createRigidBody(
       {

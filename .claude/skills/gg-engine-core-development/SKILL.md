@@ -1341,6 +1341,14 @@ contact (landing, bottoming out, a tilted car). Raycast wheels never noticed, si
 ground object is always a fixed body - only the chassis contacts did. Moving a static body every
 tick is fine on both Ammo and Rapier (a teleport, no velocity).
 
+Each collider gets a registered group of its own: the plane is in that group only and interacts
+with it only, and the group is appended to *each* of the collider's two lists, own to own and
+interact to interact, then filtered out of both by `removeCollider`, the collider's `removed$` and
+`onRemoved`. Building one list from the other loses what the collider interacted with, and since
+filtering is two-sided it then stops hitting bodies outside its own groups.
+`test/3d/entities/surface-following.entity.spec.ts` checks the lists; the 3D contract suite's
+`SurfaceFollowingEntity` case checks a collider still hits a body only in a group it interacts with.
+
 ## Particle systems: simulation in core, the adapter only draws (`base/particles/`)
 
 `ParticleSimulation<D, T>` (`base/particles/particle-simulation.ts`) is the whole particle
