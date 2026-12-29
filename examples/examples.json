@@ -1,6 +1,6 @@
 {
   "$comment": "Registry of every example: the gallery (index.html) renders it, build_examples.sh / deploy.sh / etc/publish_new_version.sh iterate it. `version` is the git revision the StackBlitz links open: the release tag, set by the release script, or a commit on main when the examples were fixed between releases. Order within a dimension is the order the gallery lists; the first entry of `physics` / `visual` is the default backend. `tags` is the topic vocabulary of the docs site's examples gallery: an example's own `tags` must come from it (the dimension and the add-on packages it depends on are tagged automatically), and the docs build fails on any other. `banner` (optional) tells documentation/scripts/capture-banners.mjs how to capture the example's gallery image: `waitMs` before the shot, a CSS selector to `click` first (a Play button), keys to `hold` (`{ key, ms }`), selectors to `hide`.",
-  "version": "0c0845936f93bef844abc33bf01646cedad43054",
+  "version": "0.0.96",
   "repository": "AndyGura/gg-web-engine",
   "tags": {
     "physics": "Physics",

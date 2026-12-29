@@ -1,0 +1,114 @@
+{
+ "version": "0.0.96",
+ "previous": "0.0.95",
+ "added": [
+  {
+   "key": "core:Graph.static linkGrid",
+   "pkg": "core",
+   "name": "Graph.static linkGrid",
+   "kind": "method",
+   "member": true,
+   "from": "Graph"
+  },
+  {
+   "key": "core:IClock.lastTick",
+   "pkg": "core",
+   "name": "IClock.lastTick",
+   "kind": "accessor",
+   "member": true,
+   "from": "IClock"
+  },
+  {
+   "key": "core:IClock.tickCount",
+   "pkg": "core",
+   "name": "IClock.tickCount",
+   "kind": "accessor",
+   "member": true,
+   "from": "IClock"
+  },
+  {
+   "key": "core:PhysicsTypeDocRepo.characterController",
+   "pkg": "core",
+   "name": "PhysicsTypeDocRepo.characterController",
+   "kind": "property",
+   "member": true,
+   "from": "PhysicsTypeDocRepo"
+  }
+ ],
+ "removed": [],
+ "changed": [
+  {
+   "key": "ammo:AmmoWorldComponent.raycast",
+   "pkg": "ammo",
+   "name": "AmmoWorldComponent.raycast",
+   "kind": "method",
+   "member": true,
+   "from": "AmmoWorldComponent"
+  },
+  {
+   "key": "core:CharacterController2dEntity.options",
+   "pkg": "core",
+   "name": "CharacterController2dEntity.options",
+   "kind": "property",
+   "member": true,
+   "from": "CharacterController2dEntity"
+  },
+  {
+   "key": "core:CharacterController3dEntity.options",
+   "pkg": "core",
+   "name": "CharacterController3dEntity.options",
+   "kind": "property",
+   "member": true,
+   "from": "CharacterController3dEntity"
+  },
+  {
+   "key": "core:IPhysicsWorldComponent.raycast",
+   "pkg": "core",
+   "name": "IPhysicsWorldComponent.raycast",
+   "kind": "method",
+   "member": true,
+   "from": "IPhysicsWorldComponent"
+  },
+  {
+   "key": "core:VERSION",
+   "pkg": "core",
+   "name": "VERSION",
+   "kind": "variable",
+   "member": false,
+   "from": ""
+  },
+  {
+   "key": "matter:MatterWorldComponent.raycast",
+   "pkg": "matter",
+   "name": "MatterWorldComponent.raycast",
+   "kind": "method",
+   "member": true,
+   "from": "MatterWorldComponent"
+  },
+  {
+   "key": "rapier2d:Rapier2dWorldComponent.raycast",
+   "pkg": "rapier2d",
+   "name": "Rapier2dWorldComponent.raycast",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier2dWorldComponent"
+  },
+  {
+   "key": "rapier3d:Rapier3dWorldComponent.raycast",
+   "pkg": "rapier3d",
+   "name": "Rapier3dWorldComponent.raycast",
+   "kind": "method",
+   "member": true,
+   "from": "Rapier3dWorldComponent"
+  }
+ ],
+ "moved": [],
+ "counts": {
+  "added": 4,
+  "removed": 0,
+  "changed": 8,
+  "moved": 0,
+  "newSymbols": 0,
+  "newMembers": 4
+ }
+}

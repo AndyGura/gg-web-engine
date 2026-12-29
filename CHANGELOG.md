@@ -29,6 +29,8 @@ where one exists.
 
 ## [Unreleased]
 
+## [0.0.96] - 2026-12-29
+
 ### Changed
 
 - Physics: a body or trigger created without collision groups belongs to and collides with the main
@@ -2317,7 +2319,8 @@ tuning)`. `NetworkApplyContext.sinceReceivedMs` (optional): how long ago the sta
 
 First published version: `@gg-web-engine/core`, `three`, `pixi`, `ammo`, and `matter`.
 
-[Unreleased]: https://github.com/AndyGura/gg-web-engine/compare/0.0.95...HEAD
+[Unreleased]: https://github.com/AndyGura/gg-web-engine/compare/0.0.96...HEAD
+[0.0.96]: https://github.com/AndyGura/gg-web-engine/compare/0.0.95...0.0.96
 [0.0.95]: https://github.com/AndyGura/gg-web-engine/compare/0.0.94...0.0.95
 [0.0.94]: https://github.com/AndyGura/gg-web-engine/compare/0.0.93...0.0.94
 [0.0.93]: https://github.com/AndyGura/gg-web-engine/compare/0.0.92...0.0.93
