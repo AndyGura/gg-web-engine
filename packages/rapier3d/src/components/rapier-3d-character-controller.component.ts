@@ -52,12 +52,8 @@ import { Rapier3dGgWorld, Rapier3dPhysicsTypeDocRepo } from '../types';
  * ordinary `Rapier3dRigidBodyComponent`/`Rapier3dTriggerComponent` handles - this is what lets a
  * `Trigger3dEntity`'s `onEntityEntered`/`onEntityLeft` fire for a player walking through it, not just
  * for ordinary rigid bodies/vehicle chassis (`Rapier3dWorldComponent.collectCollisionEvents` resolves
- * a sensor-overlap pair's components through this same map). `world.raycast()` deliberately still does
- * *not* resolve a hit against a character controller back to this component (filtered out in
- * `raycast()` itself) - widening that too would mean widening the public `raycast()` return-type
- * generic repo-wide for a case outside `IPhysicsWorldComponent.raycast`'s own documented contract
- * (`PTypeDoc['rigidBody'] | PTypeDoc['trigger']`), so it's left resolving to `hitBody: undefined`
- * there, same as before.
+ * a sensor-overlap pair's components through this same map), and what lets `world.raycast()` report
+ * this component as `hitBody` for a ray reaching the capsule.
  */
 export class Rapier3dCharacterControllerComponent implements ICharacterController3dComponent<Rapier3dPhysicsTypeDocRepo> {
   public entity: IEntity | null = null;

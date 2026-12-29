@@ -153,7 +153,13 @@ delta can ever be, so returning to a long-backgrounded tab (if you didn't opt in
 genuinely needs unbounded ticks. World time moves in ticks: `world.worldTime` (and any
 `PausableClock`'s `elapsedTime`) is the time of the last tick, the sum of every tick delta since
 `start()`, so it equals the `elapsed` a `tick$` handler receives and stands still between ticks; the
-first tick after `start()`/`resumeWorld()` counts only from that call.
+first tick after `start()`/`resumeWorld()` counts only from that call. A clock from
+`world.createClock()` ticks after the entities, yet an entity's `tick` reading it gets the current
+tick's time, and `stop(); start()` there (a lap timer) loses no time between the runs. A clock that
+must go on while the world is paused (a network race) goes under the global clock instead
+(`new PausableClock()`): it counts real time frame by frame, ignoring the world's pause, time scale
+and cap. A hidden tab has no frames, so it stands still until the tab is back, and then its first
+frame counts the time hidden (all of it with `maxTickDelta = 0`).
 
 ## Opt-in fixed physics timestep
 
@@ -812,6 +818,9 @@ following; a path fixed in space is written in global coordinates and mapped wit
   `'equalpower'` panning on a touch device (`MOBILE_AUDIO_DEFAULTS`) and does nothing elsewhere;
   pass `true`/`false` as its second argument to use your own detection or a player setting.
 - **Raycasting**: `world.physicsWorld.raycast({ from, to, collisionFilterGroups?, collisionFilterMask? })`.
+  Without filters it hits bodies of every group. Triggers are never hit; a character's capsule is,
+  and `hitBody` is then the character controller, so narrow it before calling rigid-body members
+  (`linearVelocity`, `applyImpulse`).
 - **Collision groups**: `world.physicsWorld.registerCollisionGroup()` /
   `deregisterCollisionGroup(group)`; every body has `mainCollisionGroup` set by default (both
   `ownCollisionGroups` and `interactWithCollisionGroups` start as `[mainCollisionGroup]`, not

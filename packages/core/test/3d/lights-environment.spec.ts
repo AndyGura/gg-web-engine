@@ -59,6 +59,29 @@ describe('lights', () => {
     expect(entity.name).toMatch(/^Light3dEntity_/);
   });
 
+  it("Light3dEntity starts at its light's pose, and lookAt aims from there", () => {
+    const light = mockLight({ type: 'SPOT' });
+    const rotation = Qtrn.fromEuler({ x: 0, y: 0, z: Math.PI / 2 });
+    light.position = { x: 0, y: 0, z: 10 };
+    light.rotation = rotation;
+    const entity = new Light3dEntity(light);
+    expect(entity.position).toEqual({ x: 0, y: 0, z: 10 });
+    expect(entity.rotation).toEqual(rotation);
+    entity.lookAt(Pnt3.O);
+    expect(entity.rotation).toEqual(Qtrn.lookAt({ x: 0, y: 0, z: 10 }, Pnt3.O));
+  });
+
+  it('"Light" serializer saves the pose of a light placed before it was wrapped', () => {
+    const world = { visualScene: mockScene() } as unknown as Gg3dWorld;
+    const light = mockLight({ type: 'POINT' });
+    light.position = { x: 3, y: 4, z: 5 };
+    const entity = new Light3dEntity(light);
+    expect(new Gg3dLevelLoader(world).serializeEntity(entity)).toMatchObject({
+      class: 'Light',
+      position: { x: 3, y: 4, z: 5 },
+    });
+  });
+
   it('"Light" level class creates a light and serializes it back from its live settings', async () => {
     const visualScene = mockScene();
     const world = { visualScene, addEntity: jest.fn(), removeEntity: jest.fn() } as unknown as Gg3dWorld;

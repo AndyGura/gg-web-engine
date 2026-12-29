@@ -406,11 +406,9 @@ export class ObjectGrabController<TypeDoc extends Gg3dWorldTypeDocRepo = Gg3dWor
   /**
    * A first-person camera sits inside (or right at the surface of) `holder`'s own capsule, so the
    * very first thing a raycast from `camera.position` finds along almost any forward direction is
-   * that capsule itself, not whatever's actually being aimed at - `holder.characterController`
-   * isn't reliably resolvable back to `holder` from a `RaycastResult` on every adapter either (e.g.
-   * `Rapier3dCharacterControllerComponent`'s own doc - its collider is never registered for that),
-   * so this can't be told apart from "some other real obstacle" by identity, and `RaycastResult`
-   * gives no distance-through-the-shape either: a ray whose origin is already inside a shape reports
+   * that capsule itself, not whatever's actually being aimed at. `RaycastResult` reports it with the
+   * holder's character controller as `hitBody`, but gives no distance-through-the-shape: a ray whose
+   * origin is already inside a shape reports
    * that shape as hit at distance `0` (Rapier's `castRay(..., solid: true, ...)`, and Ammo's own
    * `rayTest` finding nothing at all for the containing shape and falling back to a distance-`0`
    * overlap probe) rather than the point where it would actually exit - so "retry from where the

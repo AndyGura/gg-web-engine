@@ -13,7 +13,9 @@ export interface RaycastResult<D, B> {
   hasHit: boolean;
 
   /**
-   * The hit body, if any.
+   * The body hit: a rigid body or a character controller (narrow it before using rigid-body
+   * members such as `linearVelocity`). Absent when nothing was hit, or for a native body no
+   * component of this engine owns.
    */
   hitBody?: B;
 
@@ -50,12 +52,14 @@ export interface RaycastOptions<D> {
   to: D;
 
   /**
-   * Optional collision filter groups for the ray.
+   * The groups the ray counts as belonging to: it hits only bodies that interact with one of them.
+   * Leave both this and `collisionFilterMask` out to hit every body.
    */
   collisionFilterGroups?: CollisionGroup[];
 
   /**
-   * Optional collision filter mask for the ray.
+   * The groups the ray interacts with: it hits only bodies in one of them. Leave both this and
+   * `collisionFilterGroups` out to hit every body.
    */
   collisionFilterMask?: CollisionGroup[];
 }

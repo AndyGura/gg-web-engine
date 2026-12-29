@@ -29,6 +29,65 @@ where one exists.
 
 ## [Unreleased]
 
+### Changed
+
+- Physics: a body or trigger created without collision groups belongs to and collides with the main
+  group only, on every backend (matter-js put it in every group), and a level JSON body gets the
+  same default (it was in every group on Rapier and matter-js). Migration: a body in a group of its
+  own that should still meet default bodies lists the main group in `interactWithCollisionGroups`
+  (and the default bodies need it in theirs, or give them `'all'`).
+- Physics: a raycast with no filter hits bodies of every group on Ammo too (it counted as the main
+  group there), and a ray reaching a character's capsule reports that character controller as
+  `hitBody` on every backend (Rapier reported no body, matter-js missed the capsule).
+  `IPhysicsWorldComponent.raycast` is typed `RaycastResult<D, PTypeDoc['rigidBody'] |
+  PTypeDoc['characterController']>` (it named triggers, which are never hit), and
+  `PhysicsTypeDocRepo` has a `characterController` entry. Migration: narrow `hitBody` before
+  calling rigid-body members on it (`linearVelocity`, `applyImpulse`); a ray that should skip bodies
+  outside the main group passes `collisionFilterMask: [physicsWorld.mainCollisionGroup]`; an app's
+  own physics type doc repo declares `characterController`.
+- core: `CharacterController3dEntity.options`/`CharacterController2dEntity.options` hold
+  `ownCollisionGroups`/`interactWithCollisionGroups` only when given (they read `'all'`, which the
+  capsule never used; its groups are on `characterController`), and the crouch headroom check only
+  counts bodies the capsule collides with.
+
+### Fixed
+
+- ammo: `ownCollisionGroups: 'all'`/`interactWithCollisionGroups: 'all'` put a body in every group;
+  they were ignored.
+- core: the `"Player"` serializer saves the capsule's collision groups whenever they differ from a
+  character's default, so a character in every group (`'all'`) reloads that way; it compared the
+  entity's options with a default `'all'` and saved nothing for them.
+- core: a `PausableClock` read from a handler of its parent's tick that runs before the clock's
+  own (a clock from `world.createClock()` read in an entity's `tick`) counts that tick: it reports
+  the time its own tick is about to carry. Since 0.0.95 it reported its previous tick's time, and a
+  clock stopped or paused there lost that tick: a lap timer read and restarted at each lap counted
+  every lap one frame short. A clock stopped or paused there now ticks for that tick first. During
+  the global clock's frame, `GgGlobalClock.elapsedTime` is the frame's time, so a clock restarted in
+  a frame counts from it. `IClock.tickCount` and `IClock.lastTick` report a clock's latest tick.
+- core: `Camera3dEntity`, `Light3dEntity`, `Trigger3dEntity`, `Camera2dEntity` and
+  `Trigger2dEntity` start at their component's pose instead of the origin, so `position`,
+  `Light3dEntity.lookAt` and `serializeEntity` see where the object really is (a trigger placed by
+  `createTrigger`'s transform, say).
+- core: `MouseInput.twoTouchGestureDelta$` measures `angleDelta` as the turn of the line between
+  the fingers (it was the change of the angle between their page-position vectors), and no longer
+  jumps when a finger is added or lifted or a new two-finger gesture starts (`OrbitCameraController`
+  panned and zoomed by a jump at the start of a pinch).
+- core: calling `world.dispose()` a second time does nothing; it disposed the scenes again (Ammo's
+  threw) and removed another world from `GgWorld.documentWorlds`.
+- core: `Graph.fromSquareGrid`, `MapGraph.fromMapSquareGrid` and the `"MapGraph"` level class's
+  `grid` link every node of a non-square grid; columns past the row count were left unlinked (their
+  chunks never loaded) and extra rows threw. Rows may differ in length; an empty row throws a clear
+  error.
+- core: an inactive `OrbitCameraController` (its own `active` or a parent's) no longer zooms, pans
+  or dollies; the camera jumped by all of it once the controller was active again. Made active
+  again through a parent (also one its camera is under), it re-reads the orbit from the camera's
+  pose, as it does when made active itself; it moved the camera back to where it had left it.
+- core: `SurfaceFollowingEntity.addCollider` keeps the collider's `interactWithCollisionGroups` and
+  adds the plane's group to it. It replaced that list with the collider's own groups, so a car on a
+  height function stopped hitting bodies outside its own groups, and still didn't after
+  `removeCollider`. A collider in every group (`'all'`) also stays in every group after
+  `removeCollider`; it lost the plane's group.
+
 ## [0.0.95] - 2026-12-29
 
 ### Added
@@ -69,8 +128,11 @@ where one exists.
   freed object. Build that shape in the app and pass it in instead.
 - core: a `PausableClock`'s `elapsedTime` (so also `world.worldTime`) is the time of its last tick,
   the sum of the deltas `tick$` emitted since `start()`: it equals the `elapsed` a tick carries and
-  stands still between ticks. It ran live from the parent's time, ahead of the tick by the time
-  spent in earlier handlers. `pause()` keeps the last tick's time.
+  stands still between ticks. It was computed from the parent's live time, a second time that
+  disagreed with the ticks physics and handlers advance by: ahead by the time spent in earlier
+  handlers, back to about 0 under a parent clock that was stopped and started again, and seconds
+  apart after a long load before `start()` (the first-tick fix below). `pause()` keeps the last
+  tick's time.
 - core: `Trigger3dEntity.onEntityEntered`/`Trigger2dEntity.onEntityEntered` are typed `entity | null`,
   as `onEntityLeft` already was: they emit `null` for a body that belongs to no entity, which the
   type didn't say. Migration: with `strictNullChecks`, check the entity before using it

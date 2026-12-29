@@ -196,8 +196,9 @@ export class MatterRigidBodyComponent implements IRigidBody2dComponent<MatterPhy
     };
   }
 
-  protected _interactWithCGsMask = BitMask.full(16);
-  protected _ownCGsMask = BitMask.full(16);
+  // the main group (`MatterWorldComponent.mainCollisionGroup`, 0) until set, as on every backend
+  protected _interactWithCGsMask = BitMask.pack([0], 16);
+  protected _ownCGsMask = BitMask.pack([0], 16);
 
   get onCollisionStart(): Observable<CollisionEvent<Point2, MatterRigidBodyComponent>> {
     return this.onCollisionStart$.asObservable();

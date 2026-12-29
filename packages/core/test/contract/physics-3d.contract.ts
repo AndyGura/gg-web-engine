@@ -9,6 +9,8 @@
 // are therefore loose, and every assertion is about the API contract, not simulation quality.
 import {
   BodyShape3DDescriptor,
+  Entity3d,
+  Gg3dWorld,
   ICharacterController3dComponent,
   IPhysicsWorld3dComponent,
   IRaycastVehicleComponent,
@@ -21,6 +23,7 @@ import {
   RaycastVehicleLanding,
   RVEntityTractionBias,
   Shape3DDescriptor,
+  SurfaceFollowingEntity,
 } from '@gg-web-engine/core';
 
 export type Physics3dContractOptions = {
@@ -474,9 +477,47 @@ export function describePhysics3dContract(
         expect(a.position.x).toBeGreaterThan(1);
         expect(b.position.x).toBeLessThan(-1);
       });
+
+      it("puts a body made without groups in the main group, and one made with 'all' in all 16", () => {
+        const plain = world.factory.createRigidBody({ shape: { shape: 'SPHERE', radius: 0.5 }, body: { mass: 1 } });
+        expect(plain.ownCollisionGroups).toEqual([world.mainCollisionGroup]);
+        expect(plain.interactWithCollisionGroups).toEqual([world.mainCollisionGroup]);
+        const all = world.factory.createRigidBody({
+          shape: { shape: 'SPHERE', radius: 0.5 },
+          body: { mass: 1, ownCollisionGroups: 'all', interactWithCollisionGroups: 'all' },
+        });
+        expect(all.ownCollisionGroups).toHaveLength(16);
+        expect(all.interactWithCollisionGroups).toHaveLength(16);
+      });
+
+      it('lets a body made without groups pass through a body only in a registered group', () => {
+        world.gravity = { x: 0, y: 0, z: 0 };
+        const g = world.registerCollisionGroup();
+        const a = ball({ x: -2, y: 0, z: 0 });
+        const b = add(
+          world.factory.createRigidBody(
+            {
+              shape: { shape: 'SPHERE', radius: 0.5 },
+              body: { mass: 1, canSleep: false, ownCollisionGroups: [g], interactWithCollisionGroups: [g] },
+            },
+            { position: { x: 2, y: 0, z: 0 } },
+          ),
+        );
+        a.linearVelocity = { x: 2, y: 0, z: 0 };
+        b.linearVelocity = { x: -2, y: 0, z: 0 };
+        simulate(2);
+        expect(a.position.x).toBeGreaterThan(1);
+        expect(b.position.x).toBeLessThan(-1);
+      });
     });
 
     describe('triggers', () => {
+      it('puts a trigger made without groups in the main group', () => {
+        const trigger = world.factory.createTrigger({ shape: 'BOX', dimensions: { x: 1, y: 1, z: 1 } });
+        expect(trigger.ownCollisionGroups).toEqual([world.mainCollisionGroup]);
+        expect(trigger.interactWithCollisionGroups).toEqual([world.mainCollisionGroup]);
+      });
+
       it('fires onEntityEntered and onEntityLeft as a body passes through', () => {
         world.gravity = { x: 0, y: 0, z: 0 };
         const trigger = add(
@@ -570,6 +611,31 @@ export function describePhysics3dContract(
         simulate(1 / 60);
         const result = world.raycast({ from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: -10 } });
         expect(result.hasHit).toBe(false);
+      });
+
+      it('hits a body outside the main group when no filter is given', () => {
+        const g = world.registerCollisionGroup();
+        const box = staticBox({ x: 0, y: 0, z: -5 }, { x: 2, y: 2, z: 2 });
+        box.ownCollisionGroups = box.interactWithCollisionGroups = [g];
+        simulate(1 / 60);
+        const ray = { from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: -10 } };
+        expect(world.raycast(ray).hitBody).toBe(box);
+        expect(world.raycast({ ...ray, collisionFilterMask: [g] }).hitBody).toBe(box);
+        expect(world.raycast({ ...ray, collisionFilterMask: [world.mainCollisionGroup] }).hasHit).toBe(false);
+      });
+
+      it('reports a character controller as hitBody when the ray reaches its capsule', () => {
+        const character = add(
+          world.factory.createCharacterController(
+            { radius: 0.3, centersDistance: 1 },
+            { position: { x: 0, y: 0, z: -5 } },
+          ),
+        );
+        simulate(1 / 60);
+        const result = world.raycast({ from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: -10 } });
+        expect(result.hasHit).toBe(true);
+        expect(result.hitBody).toBe(character);
+        expect(result.hitDistance).toBeCloseTo(5 - 0.5 - 0.3, 1);
       });
     });
 
@@ -1210,6 +1276,63 @@ export function describePhysics3dContract(
         }
         // wall's near face is at x = 1.75; the capsule's centre stays a radius away from it
         expect(character.position.x).toBeLessThan(1.75);
+      });
+    });
+
+    describe('SurfaceFollowingEntity', () => {
+      it('leaves a collider hitting a body that is only in a group the collider interacts with', async () => {
+        // a world of its own: the entity needs a GgWorld, and GgWorld.init() initializes its physics
+        const physics = createWorld();
+        const gg = new Gg3dWorld({ physicsWorld: physics });
+        await gg.init();
+        gg.worldClock.start();
+        gg.worldClock.pause();
+        physics.gravity = Pnt3.O;
+        const props = physics.registerCollisionGroup();
+        const sphere = (x: number, own: number[], interact: number[]) => {
+          const body = physics.factory.createRigidBody(
+            {
+              shape: { shape: 'SPHERE', radius: 0.5 },
+              body: { mass: 1, canSleep: false, ownCollisionGroups: own, interactWithCollisionGroups: interact },
+            },
+            { position: { x, y: 0, z: 0 } },
+          );
+          gg.addEntity(new Entity3d({ objectBody: body }));
+          return body;
+        };
+        const car = sphere(-2, [physics.mainCollisionGroup], [physics.mainCollisionGroup, props]);
+        const prop = sphere(2, [props], [physics.mainCollisionGroup]);
+        // a road far below: with no gravity the car never reaches it
+        const road = new SurfaceFollowingEntity(p => ({ position: { x: p.x, y: p.y, z: -50 }, normal: Pnt3.Z }));
+        gg.addEntity(road);
+        road.addCollider(car);
+        car.linearVelocity = { x: 2, y: 0, z: 0 };
+        prop.linearVelocity = { x: -2, y: 0, z: 0 };
+        for (let i = 0; i < 120; i++) gg.worldClock.step(STEP_MS);
+        expect(car.position.x).toBeLessThan(prop.position.x);
+        gg.dispose();
+      });
+
+      it("keeps a collider in every group ('all') in all of them after removeCollider", async () => {
+        const physics = createWorld();
+        const gg = new Gg3dWorld({ physicsWorld: physics });
+        await gg.init();
+        const body = physics.factory.createRigidBody(
+          {
+            shape: { shape: 'SPHERE', radius: 0.5 },
+            body: { mass: 1, ownCollisionGroups: 'all', interactWithCollisionGroups: 'all' },
+          },
+          { position: Pnt3.O },
+        );
+        gg.addEntity(new Entity3d({ objectBody: body }));
+        const every = [...body.ownCollisionGroups];
+        const road = new SurfaceFollowingEntity(p => ({ position: { x: p.x, y: p.y, z: -50 }, normal: Pnt3.Z }));
+        gg.addEntity(road);
+        road.addCollider(body);
+        road.removeCollider(body);
+        expect(body.ownCollisionGroups).toEqual(every);
+        expect(body.interactWithCollisionGroups).toEqual(every);
+        gg.dispose();
       });
     });
   });

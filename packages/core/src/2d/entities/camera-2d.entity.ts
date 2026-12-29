@@ -41,11 +41,14 @@ export class Camera2dEntity<VTypeDoc extends VisualTypeDocRepo2D = VisualTypeDoc
   }
 
   /**
+   * Wraps `camera` in an entity. The entity's `position`/`rotation` start at the camera's pose.
    * @param camera - The wrapped camera component, e.g. from `visualScene.factory.createCamera()`:
    * added to the world and disposed with this entity, and moved by its `position`/`rotation`
    */
   constructor(public readonly camera: VTypeDoc['camera']) {
     super();
     this.addComponents(this.camera);
+    this._position = this.camera.position;
+    this._rotation = this.camera.rotation;
   }
 }

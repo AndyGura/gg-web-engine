@@ -254,7 +254,7 @@ world's default/main group (`mainCollisionGroup`, always group `0`) never reache
 JS callback at all, no matter what `options` asks for - an unusual configuration in practice (most
 bodies keep interacting with the default group even after adding custom ones), and not one the
 reported bug hits (`tryGrab()` passes no filter at all, against a body left at the engine-wide
-default `ownCollisionGroups`/`interactWithCollisionGroups: 'all'`). The fallback's own JS-side
+default, the main group). The fallback's own JS-side
 group/mask check (reading each candidate's public `ownCollisionGroups`/`interactWithCollisionGroups`
 getters) still meaningfully narrows *down* from whatever Bullet's fixed default let through - it
 just can't rescue a candidate Bullet's own default already excluded upstream.

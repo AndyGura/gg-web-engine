@@ -27,8 +27,6 @@ const defaultBody = {
   mass: 1,
   restitution: 0.2,
   friction: 0.5,
-  ownCollisionGroups: 'all',
-  interactWithCollisionGroups: 'all',
   ccd: false,
   canSleep: true,
 };
@@ -77,6 +75,17 @@ describe('Gg3dLevelLoader', () => {
   });
 
   describe('loadLevel', () => {
+    it('leaves collision groups out of a Primitive that sets none, so the factory puts it in the main group', async () => {
+      await levelLoader.loadLevel(
+        { entities: [{ class: 'Primitive', shape: 'SPHERE', config: { radius: 1, body: { mass: 3 } } }] },
+        'TestLevel',
+      );
+      const body = (world.addPrimitiveRigidBody as jest.Mock).mock.calls[0][0].body;
+      expect(body.mass).toBe(3);
+      expect('ownCollisionGroups' in body).toBe(false);
+      expect('interactWithCollisionGroups' in body).toBe(false);
+    });
+
     it('should load a level with box primitives', async () => {
       // Create a level JSON with a box primitive
       const levelJson: LevelJson = {
@@ -930,6 +939,27 @@ describe('Gg3dLevelLoader', () => {
       expect(mapGraph.mapGraph.nodes()).toHaveLength(4);
     });
 
+    it('should link every chunk of a MapGraph grid with more columns than rows', async () => {
+      const node = (row: number, col: number) => ({
+        path: `tiles/${row}${col}`,
+        position: { x: col * 10, y: row * 10, z: 0 },
+      });
+      const level = await levelLoader.loadLevel(
+        {
+          entities: [
+            {
+              class: 'MapGraph',
+              name: 'WideGrid',
+              config: { graph: { type: 'grid', grid: [0, 1].map(row => [0, 1, 2].map(col => node(row, col))) } },
+            },
+          ],
+        },
+        'TestLevel',
+      );
+      const mapGraph = level.getChildEntityByName<MapGraph3dEntity>('WideGrid');
+      expect(mapGraph.mapGraph.nodes()).toHaveLength(6);
+    });
+
     it('should throw when MapGraph "graph" is missing', async () => {
       const levelJson: LevelJson = { entities: [{ class: 'MapGraph', config: {} }] };
       await expect(levelLoader.loadLevel(levelJson, 'TestLevel')).rejects.toThrow(
@@ -1170,6 +1200,17 @@ describe('Gg3dLevelLoader', () => {
         position: { x: 1, y: 2, z: 3 },
         rotation: { x: 0, y: 0, z: 0, w: 1 },
         config: { dimensions: { x: 4, y: 5, z: 6 } },
+      });
+    });
+
+    it('serializes the pose of a trigger the factory placed, with no pose set on the entity', () => {
+      const body = mock3DBody({ shape: 'SPHERE', radius: 2 });
+      body.position = { x: 5, y: 6, z: 7 };
+      const trigger = new Trigger3dEntity(body as any);
+      expect(levelLoader.serializeEntity(trigger)).toMatchObject({
+        class: 'Trigger',
+        position: { x: 5, y: 6, z: 7 },
+        rotation: { x: 0, y: 0, z: 0, w: 1 },
       });
     });
 

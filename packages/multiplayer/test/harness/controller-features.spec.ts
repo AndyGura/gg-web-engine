@@ -44,6 +44,24 @@ describe('NetworkController features', () => {
     expect(await ggstatic.runConsoleCommand('remove', ['ground', '0'])).toContain('removed');
   });
 
+  it('registers net_* commands when the dev tools start after the controller', async () => {
+    h = new Harness(adapter);
+    const a = await h.addPeer('a');
+    expect((window as any).ggstatic).toBeUndefined();
+    const ggstatic = GgStatic.instance;
+    (ggstatic as any)._selectedWorld$.next(a.world);
+    expect(await ggstatic.runConsoleCommand('net_status', [])).toContain('session: joined');
+  });
+
+  it('registers nothing when the dev tools start after the controller was removed', async () => {
+    h = new Harness(adapter);
+    const a = await h.addPeer('a');
+    a.world.removeEntity(a.net);
+    const ggstatic = GgStatic.instance;
+    (ggstatic as any)._selectedWorld$.next(a.world);
+    expect(await ggstatic.runConsoleCommand('net_status', [])).not.toContain('session');
+  });
+
   it('waitForPeers resolves once links to the peers are open, false on timeout or leave', async () => {
     h = new Harness(adapter);
     const a = await h.addPeer('a');

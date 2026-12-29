@@ -54,6 +54,7 @@ import { ReflectionProbe3dEntity, ReflectionProbe3dPlacement } from './entities/
 import { Backdrop3dEntity } from './entities/backdrop-3d.entity';
 import { Backdrop3dOpts } from './models/backdrop';
 import { findSceneOwner } from './interfaces/i-scene-owner';
+import { entityClassName } from '../base/dev-text';
 
 /**
  * The types a 3D visual adapter supplies, by role. Every 3D visual interface is generic over this
@@ -881,7 +882,7 @@ export class Gg3dWorld<
         }
         const entity = this.getEntityByName(name);
         if (!('position' in entity)) {
-          throw new Error(`Entity "${name}" (${entity.constructor.name}) has no position`);
+          throw new Error(`Entity "${name}" (${entityClassName(entity)}) has no position`);
         }
         if ([x, y, z].some(v => v === undefined || isNaN(+v))) {
           throw new Error('usage: set_position NAME X Y Z');
@@ -903,7 +904,7 @@ export class Gg3dWorld<
         }
         const entity = this.getEntityByName(name);
         if (!('rotation' in entity)) {
-          throw new Error(`Entity "${name}" (${entity.constructor.name}) has no rotation`);
+          throw new Error(`Entity "${name}" (${entityClassName(entity)}) has no rotation`);
         }
         const nums = rest.map(Number);
         if (nums.length !== 3 && nums.length !== 4) {

@@ -1,5 +1,6 @@
 import { GgWorld, IEntity, TickOrder } from '../base';
 import { takeUntil } from 'rxjs';
+import { entityClassName } from '../base/dev-text';
 
 /**
  * One row of a {@link PerformanceReport}: label, time in ms and, in the hierarchy view, the row's
@@ -248,7 +249,7 @@ export class PerformanceMeterEntity extends IEntity {
 
 const label = (e: MeasuredKey): string => {
   if (e instanceof IEntity) {
-    return e.name === '' ? e.constructor.name : e.name;
+    return e.name === '' ? entityClassName(e) : e.name;
   } else if (e === 'PHYSICS_WORLD') {
     return 'Physics simulation';
   } else {

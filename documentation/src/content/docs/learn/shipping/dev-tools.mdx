@@ -12,7 +12,7 @@ sources:
   - packages/core/src/base/clock/pausable-clock.ts
   - packages/multiplayer/src/sync/network-controller.ts
   - packages/core/package.json
-verified: '03f3f872'
+verified: 'ba5f10aa'
 ---
 import Api from '../../../../components/guides/Api.astro';
 import ApiCards from '../../../../components/guides/ApiCards.astro';
@@ -39,13 +39,10 @@ if (import.meta.env.DEV) {
 }
 ```
 
-{/* known-bug: NetworkController registers its net_* commands only if the dev tools already exist. Rewrite this paragraph with the fix: https://trello.com/c/9MJwRMQK */}
-
 The first access to <Api name="GgStatic.instance" /> creates the page's one instance, publishes it as
-`window.ggstatic` and announces it with a `ggstatic_added` window event. Worlds and screen managers
-register their commands on that event, so it doesn't matter whether you enable the tools before or
-after creating them. The multiplayer `NetworkController` is the exception: it adds its `net_*`
-commands only if the tools already exist when it is added to a world, so enable them first.
+`window.ggstatic` and announces it with a `ggstatic_added` window event. Worlds, screen managers and
+the multiplayer `NetworkController` register their commands on that event, so it doesn't matter
+whether you enable the tools before or after creating them.
 
 <Api name="GgStatic.devConsoleEnabled" /> makes the backquote key open and close the console window.
 The two panels have switches of their own, <Api name="GgStatic.showStats" /> and
@@ -161,7 +158,8 @@ if (import.meta.env.DEV) {
 - **No `<...>` placeholders.** Help text and error messages are shown as HTML, so `<item>` would be
   swallowed as an unknown tag. Write `ITEM_ID`, `X Y Z`, or a choice list like `on|off`.
 - **Pick a name that isn't an existing command plus a suffix.** Completion picks the shortest match,
-  so a `spawn_enemy` next to the built-in `spawn` is hard to reach.
+  so a `spawn_enemy` next to the built-in `spawn` is hard to reach. A world command with the name of
+  a global one takes its place while that world is selected.
 - **Mark commands that change the game** (the fifth argument). The selected world's
   <Api name="GgWorld.commandGuard" /> may then reject them; `@gg-web-engine/multiplayer` uses it to
   refuse local-only edits while a session is joined.

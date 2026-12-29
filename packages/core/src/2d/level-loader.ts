@@ -29,13 +29,12 @@ import {
   CharacterState2d,
 } from './entities/character-controller-2d.entity';
 
-const defaultBodyOptions: Body2DOptions = {
+// collision groups are left to the factory: the main group, as for a body created in code
+const defaultBodyOptions: Omit<Body2DOptions, 'ownCollisionGroups' | 'interactWithCollisionGroups'> = {
   bodyType: 'dynamic',
   mass: 1,
   restitution: 0.2,
   friction: 0.5,
-  ownCollisionGroups: 'all',
-  interactWithCollisionGroups: 'all',
   ccd: false,
   canSleep: true,
 };

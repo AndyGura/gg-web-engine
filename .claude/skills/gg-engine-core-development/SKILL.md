@@ -348,9 +348,17 @@ it, so the app's own reference is the only thing that can pull it into a build. 
   its loader, or an adapter; a console command is a second way to reach it. An app that never touches
   `GgStatic` must lose nothing but the console.
 
+Inside `src/dev`: `GgDebuggerUI` keeps one world per panel (`statsWorld`, `controlsWorld`); one shared
+field let `setShowDebugControls(B)` mark the stats panel as already on B, so `setShowStats(B)`
+returned early and the stats kept measuring the old (or a disposed) world. A world command wins over
+a global one of the same name in `runConsoleCommand` as in `availableCommands`. Class names printed
+by console commands and console errors go through `entityClassName` (`base/dev-text.ts`, internal:
+`entityTypeName`, else the JS class name, which a minifier mangles), and the `entities`/`entity`
+commands escape the entity names they print, since the console writes output with `innerHTML`.
+
 The debugger panel (`gg-debugger.ui.ts`) builds its markup as template strings assigned to
 `innerHTML`. App data put into them - an entity's name, from level JSON or anywhere - goes through
-the file's `escapeHtml`, attribute values included: a name with an apostrophe ends a single-quoted
+`escapeHtml` (`base/dev-text.ts`), attribute values included: a name with an apostrophe ends a single-quoted
 attribute early, and one with markup in it is markup.
 
 What keeps `dev/` out of an app's bundle is `"sideEffects": ["./dist/index.js"]` in
@@ -1135,8 +1143,35 @@ started. Extend that test when a screen or a world gains something that needs re
 **A `PausableClock`'s time moves in ticks.** A started clock's `elapsedTime` is the elapsed value of
 its last emitted tick (`lastFiredTickElapsed`): the sum of every delta `tick$` emitted since
 `start()`. It is 0 until the first tick and frozen while paused. It never reads the parent live, so
-a tick handler sees exactly the time its tick carries. In a browser, a live `performance.now()` read
-would run ahead of the tick by however long the earlier handlers took.
+a tick handler sees exactly the time its tick carries and the clock stands still between ticks. A
+clock has one time on purpose: a getter computed from the parent's live time is a second time, and
+it disagrees with the ticks (what physics and every handler advance by). It runs ahead by however
+long the earlier handlers of the frame took, it drops back to about 0 under a parent clock that is
+stopped and started again while the child's ticks go on, and any slip in counting the ticks (a first
+tick that counted time from before `start()` once put them seconds apart after a long synchronous
+load) shows up as a permanent gap between the two.
+
+**A read doesn't depend on the order of the parent's subscribers.** A clock subscribes to its
+parent's `tick$` at `start()`/`resume()`, so a clock from `world.createClock()` started after
+`world.init()` ticks after every entity (the world's tick loop subscribed first, and rxjs delivers in
+subscription order). Read from an entity's `tick`, `elapsedTime` would be one tick behind, and a lap
+timer read and restarted there (`stop(); start()`) would lose that tick from both runs. So every
+`IClock` records its latest tick (`tickCount`, `lastTick`) in a subscription its constructor makes
+first, before any other handler of the tick runs. A running clock whose `seenParentTicks` differs
+from the parent's `tickCount` has a parent tick due (`uncountedParentTick`), and `elapsedTime`
+returns what its tick for it will carry (`upcomingTick`: `deltaOf` plus the `firesAt` rate-limit
+check, the same two helpers `onParentTick` uses), or the last tick's time when `tickRateLimit` will
+hold it back. When the parent is itself a `PausableClock` that hasn't counted its own parent's tick
+yet, its `upcomingTick` is the due tick, recursively: a world clock's child read from a handler of
+the global clock's frame that runs before the world clock's. `stop()` and `pause()`
+(`stopListeningTicksCountingDue`) unsubscribe and then count the due tick through `onParentTick`,
+firing it, so the time they keep is the time a read just before returned. Unsubscribing first keeps
+that tick from reaching the clock's own handler later in the frame, and keeps a handler of the
+fired tick from reading it twice. `GgGlobalClock.elapsedTime` is the frame's time while its `tick$`
+handlers run (`frameTime`) and `performance.now()` otherwise, so a clock restarted inside a frame
+counts from that frame, not from however far into it the restart came. Specs: `pausable-clock.spec.ts`
+"read from an earlier handler of the parent's tick" and the restart cases under "on the global
+clock".
 
 Each tick's delta is the delta the parent emitted, times `timeScale`, so every clock on one parent
 advances by the same amount. Two worlds on the global clock both count the frame time; reading
@@ -1154,7 +1189,7 @@ range the parent restarted after the call, and the parent's delta is used whole.
 same for negative deltas (a parent with a negative time scale).
 
 `pause()` rolls `countedElapsed` back to the last emitted tick and drops the time since then (part of
-a frame, or what `tickRateLimit` held back). That keeps `step()` and the first tick after `resume()`
+a frame, or what `tickRateLimit` held back), after counting a due parent tick as above. That keeps `step()` and the first tick after `resume()`
 consistent with the sum of deltas. A child of another `PausableClock` reads its parent's tick time,
 so a child started inside a parent tick counts from that tick exactly. The specs
 (`test/base/clock/pausable-clock.spec.ts`) drive a parent mock whose frames come at fixed times, and
@@ -1309,6 +1344,17 @@ first step "moved" it from the world origin. The chassis box got every bit of th
 contact (landing, bottoming out, a tilted car). Raycast wheels never noticed, since Bullet's wheel
 ground object is always a fixed body - only the chassis contacts did. Moving a static body every
 tick is fine on both Ammo and Rapier (a teleport, no velocity).
+
+Each collider gets a registered group of its own: the plane is in that group only and interacts
+with it only, and the group is appended to *each* of the collider's two lists, own to own and
+interact to interact, then filtered out by `releaseCollider` (from `removeCollider`, the collider's
+`removed$` and `onRemoved`). Building one list from the other loses what the collider interacted
+with, and since filtering is two-sided it then stops hitting bodies outside its own groups. A list
+that already holds the group is left alone both ways (the setup records which lists it was added
+to): every backend's getter reads `'all'` as all 16 groups, the new one among them, and filtering
+it out on removal would leave the collider in 15. `test/3d/entities/surface-following.entity.spec.ts`
+checks the lists; the 3D contract suite's `SurfaceFollowingEntity` cases check a collider still hits
+a body only in a group it interacts with, and a collider in every group stays in every group.
 
 ## Particle systems: simulation in core, the adapter only draws (`base/particles/`)
 
@@ -1672,16 +1718,12 @@ that first hit is closer than `holderClearance()` could ever put a genuinely dif
 plausibly the holder's own capsule) - this is what lets a prop close enough to be found before any
 self-hit would even occur get grabbed directly, without ever needing the skip at all.
 
-This can't be replaced with checking `result.hitBody?.entity === holder` instead (a more "obviously
-correct"-looking identity check) - self-hit resolution isn't reliable across every adapter in the
-first place: `Rapier3dWorldComponent.raycast()` deliberately still filters a character controller back
-out of `hitBody` even though `handleIdEntityMap` itself now also tracks character controllers (for
-`Trigger3dEntity`'s sake - see `gg-engine-physics-adapter-rapier`), since widening `raycast()`'s own
-public return-type generic is separate, not-yet-done work outside `IPhysicsWorldComponent.raycast`'s
-documented `PTypeDoc['rigidBody'] | PTypeDoc['trigger']` contract - so a self-hit there still always
-resolves to `hitBody: undefined`, indistinguishable by identity from any other untracked hit. The
-distance-based heuristic works identically regardless of whether a given adapter can resolve the
-self-hit's identity at all.
+Every adapter reports a ray reaching a character's capsule with that character as `hitBody`, so a
+self-hit can be told apart by identity (`result.hitBody === holder.characterController`), but that
+alone doesn't replace the geometric skip: it says the first hit was the holder, not where a retry
+can start. A ray from inside the capsule reports it at distance 0 on Rapier, and Ammo's `rayTest`
+can't see the shape containing its own origin at all, so no hit tells where the ray leaves the
+capsule; `characterControllerSelfHitSkip()` computes that from the capsule's geometry.
 
 Regression coverage: `character-controller-self-hit-skip.spec.ts` covers the helper directly (default
 skin, custom skin, the pitched-above-midsection case, the `maxDistance * 0.9` clamp).
@@ -1858,6 +1900,29 @@ applies; a finger covers far less distance than a mouse for the same intended tu
 controller reading `delta$` with a "radians per 1000px" sensitivity turns at a comparable speed on a
 phone and on a desktop. Only the primary finger reports movement; a second finger is a gesture
 (`twoTouchGestureDelta$`), not a turn. A mouse pointer keeps reporting `movementX`/`movementY`.
+
+`twoTouchGestureDelta$` pairs consecutive pointer moves of one finger set only. The positions come
+with their pointer ids (the private `_touchPointers$`, emitted with `multiTouchPositions$`),
+`pairwise` sits inside the `switchMap` on `DRAG_TOUCH_TWO_FINGERS`, and a pair whose ids differ is
+dropped. Both parts matter: the subject is a `BehaviorSubject`, so entering two-finger mode replays
+the last list emitted, often the previous gesture's (lifting a finger emits nothing), and a finger
+landing or lifting mid-gesture changes the list without a move. Pairing those made
+`OrbitCameraController` jump at the start of a pinch. The center is each list's own mean, and
+`angleDelta` is the turn of the line from finger 0 to finger 1 (`atan2`, wrapped to (-π, π],
+clockwise positive in page coordinates). Specs: `mouse.input.spec.ts` "twoTouchGestureDelta$".
+
+`OrbitCameraController` checks `active` in every input subscription (orbit, wheel, right-drag pan,
+middle-drag dolly, two-finger gesture), not only where it places the camera: an inactive controller
+that kept zooming and panning changed `spherical` and `target` behind the app's back, and the camera
+jumped by all of it when it was active again. Activation calls `reset()`, so the orbit is re-read
+from wherever something else moved the camera meanwhile. The setter resets at once, but a parent's
+`active` never reaches it, and tracking the flag from the camera's ticks misses a parent the camera
+shares (`forwardTick` skips inactive entities, so the camera doesn't tick either). So the
+camera-tick subscription compares the world clock's `tickCount` with `syncedTick` (set by `reset()`,
+`onSpawned` and every placement) and resets when it skipped a tick. Comparing the camera's pose with
+the last one written would also catch it, but would reset on anything moving the camera while the
+controller is active (a shake added after its write, a frame switch) and drift the orbit. Spec:
+`orbit-camera.controller.spec.ts`, which steps a real world clock.
 `ObjectGrabController` ignores the mouse-button edges on a touch device for the same reason - a
 single finger reads as `DRAG`, which is how the view is turned there - and exposes `keyboard`,
 `options`, `heldObject$`, `throwHeld()`/`dropHeld()` publicly so an on-screen button can do what the

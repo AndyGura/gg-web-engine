@@ -391,14 +391,17 @@ export class MatterWorldComponent implements IPhysicsWorld2dComponent<MatterPhys
    * directly against a synthetic filter built from `options.collisionFilterGroups`/
    * `collisionFilterMask`. Sensor bodies (triggers) are excluded from candidates entirely, mirroring
    * `collectObstacles`'s own exclusion - a trigger never physically blocks anything, so it shouldn't
-   * register as a raycast hit either.
+   * register as a raycast hit either. A character controller's capsule, kept out of the matter
+   * world, is a candidate too, and a hit on it reports the character as `hitBody`.
    *
    * `hitNormal` is derived from whichever polygon edge the closest intersection landed on (rotated
    * 90°, sign chosen to point back towards `options.from`) - not from a matter-js collision object at
    * all, sidestepping the sign-convention pitfall `handleCollisionStart`'s own doc describes for
    * `pair.collision.normal`.
    */
-  raycast(options: RaycastOptions<Point2>): RaycastResult<Point2, MatterRigidBodyComponent> {
+  raycast(
+    options: RaycastOptions<Point2>,
+  ): RaycastResult<Point2, MatterRigidBodyComponent | MatterCharacterControllerComponent> {
     const matterWorld = this.matterWorld;
     // the segment is intersected against native-unit vertices; the hit converts back to meters
     const from = toMatterPoint(options.from);
@@ -414,9 +417,12 @@ export class MatterWorldComponent implements IPhysicsWorld2dComponent<MatterPhys
       : BitMask.full(16);
     const maskMask = options.collisionFilterMask ? BitMask.pack(options.collisionFilterMask, 16) : BitMask.full(16);
     const rayFilter = { category: groupsMask, mask: maskMask, group: 0 };
-    const candidates = Composite.allBodies(matterWorld).filter(
-      b => !b.isSensor && Detector.canCollide(rayFilter, b.collisionFilter),
-    );
+    // a character's capsule is never in the matter world (see `MatterCharacterControllerComponent`),
+    // so the characters in the world are added by hand, through the same group filter
+    const candidates = [
+      ...Composite.allBodies(matterWorld),
+      ...this.children.filter(c => c instanceof MatterCharacterControllerComponent).map(c => c.nativeBody),
+    ].filter(b => !b.isSensor && Detector.canCollide(rayFilter, b.collisionFilter));
 
     let closestT = Infinity;
     let closestPoint: Point2 | null = null;
@@ -451,7 +457,7 @@ export class MatterWorldComponent implements IPhysicsWorld2dComponent<MatterPhys
     const resolved = this.handleIdEntityMap.get(parentBody.id);
     return {
       hasHit: true,
-      hitBody: resolved instanceof MatterRigidBodyComponent ? resolved : undefined,
+      hitBody: resolved instanceof MatterTriggerComponent ? undefined : resolved,
       hitDistance: fromMatterLength(closestT * rayLength),
       hitPoint: fromMatterPoint(closestPoint!),
       hitNormal: closestNormal!,

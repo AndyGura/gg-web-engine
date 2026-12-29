@@ -135,6 +135,11 @@ export class MouseInput extends IInput<[], [unlockPointer?: boolean]> {
   private _delta$: Subject<Point2> = new Subject<Point2>();
   private _position$: BehaviorSubject<Point2> = new BehaviorSubject<Point2>(Pnt2.O);
   private _multiTouchPositions$: BehaviorSubject<Point2[]> = new BehaviorSubject<Point2[]>([]);
+  /** `multiTouchPositions$` with the pointer id of each position, for `twoTouchGestureDelta$`. */
+  private _touchPointers$: BehaviorSubject<{ ids: string[]; positions: Point2[] }> = new BehaviorSubject<{
+    ids: string[];
+    positions: Point2[];
+  }>({ ids: [], positions: [] });
   private stopped$: Subject<void> = new Subject();
 
   private _state$: BehaviorSubject<MouseInputState> = new BehaviorSubject<MouseInputState>(MouseInputState.NONE);
@@ -164,36 +169,43 @@ export class MouseInput extends IInput<[], [unlockPointer?: boolean]> {
    * How a two-finger gesture changed since the previous pointer move, emitted while `state` is
    * `DRAG_TOUCH_TWO_FINGERS`, in page pixels: `centerPointDelta` is the movement of the fingers'
    * center (a pan), `distanceDelta` the change of the distance between the first two fingers (a
-   * pinch, positive when spreading). `angleDelta` is the change, in radians, of the unsigned angle
-   * between the first two fingers' page-position vectors (measured from the page's top-left
-   * corner) - not the rotation of the line between the fingers.
+   * pinch, positive when spreading), and `angleDelta` the turn, in radians within (-π, π], of the
+   * line from the first finger to the second (a rotate gesture; page coordinates have y down, so
+   * positive is clockwise on screen). A change of fingers (one added or lifted, or a new gesture)
+   * starts over: the first move after it reports nothing, so the gesture never jumps.
    */
   public get twoTouchGestureDelta$(): Observable<{
     centerPointDelta: Point2;
     angleDelta: number;
     distanceDelta: number;
   }> {
+    const center = (points: Point2[]) =>
+      Pnt2.scalarMult(
+        points.reduce((p, c) => Pnt2.add(p, c), Pnt2.O),
+        1 / points.length,
+      );
+    const lineAngle = (points: Point2[]) => Math.atan2(points[1].y - points[0].y, points[1].x - points[0].x);
     return this.state$.pipe(
       switchMap((s: MouseInputState) =>
-        s == MouseInputState.DRAG_TOUCH_TWO_FINGERS ? this.multiTouchPositions$ : NEVER,
+        s == MouseInputState.DRAG_TOUCH_TWO_FINGERS ? this._touchPointers$.pipe(pairwise()) : NEVER,
       ),
-      map((p: Point2[]) => p.map(v => ({ x: v.x, y: v.y }))),
-      pairwise(),
-      filter(([prev, cur]) => prev.length > 1 && cur.length > 1),
-      map(([prev, cur]) => ({
-        centerPointDelta: Pnt2.sub(
-          Pnt2.scalarMult(
-            cur.reduce((p, c) => Pnt2.add(p, c), Pnt2.O),
-            1 / cur.length,
-          ),
-          Pnt2.scalarMult(
-            prev.reduce((p, c) => Pnt2.add(p, c), Pnt2.O),
-            1 / cur.length,
-          ),
-        ),
-        angleDelta: Pnt2.angle(cur[1], cur[0]) - Pnt2.angle(prev[1], prev[0]),
-        distanceDelta: Pnt2.dist(cur[1], cur[0]) - Pnt2.dist(prev[1], prev[0]),
-      })),
+      filter(
+        ([prev, cur]) =>
+          cur.ids.length > 1 && prev.ids.length === cur.ids.length && prev.ids.every((id, i) => id === cur.ids[i]),
+      ),
+      map(([{ positions: prev }, { positions: cur }]) => {
+        let angleDelta = lineAngle(cur) - lineAngle(prev);
+        if (angleDelta > Math.PI) {
+          angleDelta -= 2 * Math.PI;
+        } else if (angleDelta <= -Math.PI) {
+          angleDelta += 2 * Math.PI;
+        }
+        return {
+          centerPointDelta: Pnt2.sub(center(cur), center(prev)),
+          angleDelta,
+          distanceDelta: Pnt2.dist(cur[1], cur[0]) - Pnt2.dist(prev[1], prev[0]),
+        };
+      }),
     );
   }
 
@@ -240,7 +252,12 @@ export class MouseInput extends IInput<[], [unlockPointer?: boolean]> {
     const pointerLengthsStateMap = [MouseInputState.NONE, MouseInputState.DRAG, MouseInputState.DRAG_TOUCH_TWO_FINGERS];
 
     const pointers: any[] = [];
-    const pointerPositions: any = {};
+    const pointerPositions: { [pointerId: string]: Point2 } = {};
+    const emitTouchPositions = () => {
+      const positions = Object.values(pointerPositions);
+      this._multiTouchPositions$.next(positions);
+      this._touchPointers$.next({ ids: Object.keys(pointerPositions), positions });
+    };
 
     // `pointermove` alone: a mouse fires it and `mousemove` for the same motion, so listening to both
     // would report every movement twice
@@ -255,7 +272,7 @@ export class MouseInput extends IInput<[], [unlockPointer?: boolean]> {
             const previous = pointerPositions[event.pointerId];
             pointerPositions[event.pointerId] = newPosition;
             this._position$.next(newPosition);
-            this._multiTouchPositions$.next(Object.values(pointerPositions));
+            emitTouchPositions();
             // only the first finger turns the view; a second one is a gesture, not a movement
             if (previous && event.isPrimary) {
               const k = this.options.touchSensitivity;
@@ -264,7 +281,7 @@ export class MouseInput extends IInput<[], [unlockPointer?: boolean]> {
             return;
           }
           this._position$.next(newPosition);
-          this._multiTouchPositions$.next(Object.values(pointerPositions));
+          emitTouchPositions();
         } else {
           this._position$.next({ x: event.clientX, y: event.clientY });
         }

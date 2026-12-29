@@ -1,4 +1,5 @@
-import { GgGlobalClock, IClock, PausableClock } from '../../../src';
+import { GgGlobalClock, IClock, IEntity, PausableClock, TickOrder } from '../../../src';
+import { MockWorld } from '../../mocks/world.mock';
 
 describe('PausableClock', () => {
   /**
@@ -894,6 +895,309 @@ describe('PausableClock', () => {
     });
   });
 
+  describe("read from an earlier handler of the parent's tick", () => {
+    /**
+     * Subscribes `handler` to the parent's ticks now, before the clock it reads starts: the way a
+     * world's tick loop, subscribed at `init()`, runs before a clock made later with
+     * `world.createClock()`.
+     */
+    function before(handler: (parentTime: number) => void) {
+      parent.tick$.subscribe(([parentTime]) => handler(parentTime));
+    }
+
+    for (const timeScale of [1, 2, 0.5]) {
+      it(`should count the parent's current tick, with time scale ${timeScale}`, () => {
+        let c: PausableClock | null = null;
+        let startedAt = 0;
+        const reads: [number, number][] = [];
+        before(parentTime => c && reads.push([c.elapsedTime, (parentTime - startedAt) * timeScale]));
+        parent.tick(16);
+        parent.advance(5);
+        c = new PausableClock(false, parent);
+        c.timeScale = timeScale;
+        const w = watch(c);
+        c.start();
+        startedAt = parent.now;
+        for (const ms of [11, 16, 7, 33, 16]) {
+          parent.tick(ms);
+        }
+        expect(reads).toHaveLength(5);
+        reads.forEach(([read, expected]) => expect(read).toBe(expected));
+        expect(w.mismatches).toEqual([]);
+      });
+    }
+
+    for (const every of [1, 3]) {
+      for (const timeScale of [1, 2]) {
+        it(`should lose no time when restarted there every ${every} tick(s), with time scale ${timeScale}`, () => {
+          let c: PausableClock | null = null;
+          let w: ReturnType<typeof watch> | null = null;
+          let n = 0;
+          let runStart = 0;
+          const runs: number[] = [];
+          const expected: number[] = [];
+          before(parentTime => {
+            if (c && ++n % every === 0) {
+              runs.push(c.elapsedTime);
+              expected.push((parentTime - runStart) * timeScale);
+              runStart = parentTime;
+              c.stop();
+              c.start();
+              w!.restart();
+            }
+          });
+          parent.tick(16);
+          parent.advance(5);
+          c = new PausableClock(false, parent);
+          c.timeScale = timeScale;
+          w = watch(c);
+          c.start();
+          runStart = parent.now;
+          for (let i = 0; i < 30; i++) {
+            parent.tick([16, 7, 33][i % 3]);
+          }
+          expect(runs).toHaveLength(30 / every);
+          expect(runs).toEqual(expected);
+          expect(w!.mismatches).toEqual([]);
+        });
+      }
+    }
+
+    it('should lose no time when paused and resumed there', () => {
+      let c: PausableClock | null = null;
+      let n = 0;
+      before(() => {
+        if (c && ++n % 4 === 0) {
+          c.pause();
+          c.resume();
+        }
+      });
+      c = new PausableClock(true, parent);
+      const w = watch(c);
+      for (let i = 0; i < 20; i++) {
+        parent.tick(16);
+      }
+      expect(c.elapsedTime).toBe(320);
+      expect(w.ticks).toHaveLength(20);
+      expect(w.mismatches).toEqual([]);
+    });
+
+    it('should tick for that parent tick when stopped or paused there, before the call returns', () => {
+      let c: PausableClock | null = null;
+      const log: string[] = [];
+      before(parentTime => {
+        if (parentTime === 1032) {
+          c!.stop();
+          log.push(`stopped at ${c!.elapsedTime}`);
+        }
+      });
+      c = new PausableClock(true, parent);
+      c.tick$.subscribe(([elapsed]) => log.push(`tick ${elapsed}`));
+      parent.tick(16);
+      parent.tick(16);
+      parent.tick(16);
+      expect(log).toEqual(['tick 16', 'tick 32', 'stopped at 32']);
+
+      log.length = 0;
+      before(parentTime => {
+        if (parentTime === 1080) {
+          c!.pause();
+          log.push(`paused at ${c!.elapsedTime}`);
+        }
+      });
+      c.start();
+      parent.tick(16);
+      parent.tick(16);
+      parent.tick(16);
+      expect(log).toEqual(['tick 16', 'tick 32', 'paused at 32']);
+      expect(c.isPaused).toBe(true);
+    });
+
+    for (const call of ['pause', 'stop'] as const) {
+      it(`should not tick after ${call}() there when a handler of the tick it counts restarts the clock`, () => {
+        let c: PausableClock | null = null;
+        let calling = false;
+        before(() => {
+          if (calling) {
+            calling = false;
+            c![call]();
+          }
+        });
+        c = new PausableClock(true, parent);
+        const ticks: number[] = [];
+        c.tick$.subscribe(([elapsed]) => {
+          ticks.push(elapsed);
+          if (elapsed === 32) {
+            c!.stop();
+            c!.start();
+          }
+        });
+        parent.tick(16);
+        calling = true;
+        parent.tick(16);
+        parent.tick(16);
+        parent.tick(16);
+        expect(ticks).toEqual([16, 32]);
+        expect(c.isPaused).toBe(call === 'pause');
+        expect(c.isStopped).toBe(call === 'stop');
+        expect(c.elapsedTime).toBe(0);
+        // it runs on from the restart
+        if (call === 'pause') {
+          c.resume();
+        } else {
+          c.start();
+        }
+        parent.tick(16);
+        expect(ticks).toEqual([16, 32, 16]);
+      });
+    }
+
+    it('should leave the clock stopped and paused when a handler of the tick pause() counts stops it', () => {
+      let c: PausableClock | null = null;
+      let calling = false;
+      before(() => {
+        if (calling) {
+          calling = false;
+          c!.pause();
+        }
+      });
+      c = new PausableClock(true, parent);
+      c.tick$.subscribe(([elapsed]) => elapsed === 32 && c!.stop());
+      parent.tick(16);
+      calling = true;
+      parent.tick(16);
+      expect(c.isStopped).toBe(true);
+      expect(c.isPaused).toBe(true);
+      expect(c.elapsedTime).toBe(32);
+      // as after stop() then pause(): it starts paused, until resumed
+      c.start();
+      parent.tick(16);
+      expect(c.elapsedTime).toBe(0);
+      c.resume();
+      parent.tick(16);
+      expect(c.elapsedTime).toBe(16);
+    });
+
+    it('should stay as it is while paused or stopped', () => {
+      let c: PausableClock | null = null;
+      const reads: number[] = [];
+      before(() => c && reads.push(c.elapsedTime));
+      c = new PausableClock(true, parent);
+      parent.tick(16);
+      parent.tick(16);
+      c.pause();
+      parent.tick(16);
+      parent.tick(16);
+      c.resume();
+      parent.tick(16);
+      c.stop();
+      parent.tick(16);
+      expect(reads).toEqual([16, 32, 32, 32, 48, 48]);
+    });
+
+    it('should clamp and scale the tick it counts as its own tick does', () => {
+      let c: PausableClock | null = null;
+      const reads: number[] = [];
+      before(() => c && reads.push(c.elapsedTime));
+      c = new PausableClock(true, parent);
+      c.maxTickDelta = 100;
+      c.timeScale = 2;
+      const w = watch(c);
+      for (const ms of [30, 80, 16, 400]) {
+        parent.tick(ms);
+      }
+      expect(reads).toEqual([60, 160, 192, 292]);
+      expect(reads).toEqual(w.ticks.map(([elapsed]) => elapsed));
+      expect(w.mismatches).toEqual([]);
+    });
+
+    it('should count the tick at the old scale when the time scale changes there', () => {
+      let c: PausableClock | null = null;
+      const reads: number[] = [];
+      before(parentTime => {
+        if (!c) return;
+        reads.push(c.elapsedTime);
+        if (parentTime === 1032) {
+          c.timeScale = 3;
+          reads.push(c.elapsedTime);
+        }
+      });
+      c = new PausableClock(true, parent);
+      const w = watch(c);
+      parent.tick(16);
+      parent.tick(16);
+      parent.tick(16);
+      expect(reads).toEqual([16, 32, 32, 80]);
+      expect(w.ticks).toEqual([
+        [16, 16],
+        [32, 16],
+        [80, 48],
+      ]);
+      expect(w.mismatches).toEqual([]);
+    });
+
+    it('should read the time tickRateLimit leaves it at for that tick', () => {
+      let c: PausableClock | null = null;
+      const reads: number[] = [];
+      const after: number[] = [];
+      before(() => c && reads.push(c.elapsedTime));
+      c = new PausableClock(true, parent);
+      c.tickRateLimit = 10;
+      const w = watch(c);
+      for (let i = 0; i < 9; i++) {
+        parent.tick(25);
+        after.push(c.elapsedTime);
+      }
+      expect(reads).toEqual(after);
+      expect(after).toEqual([0, 0, 0, 100, 100, 100, 100, 200, 200]);
+      expect(w.mismatches).toEqual([]);
+    });
+
+    it("should count a tick its parent clock hasn't emitted yet, read from the grandparent's earlier handler", () => {
+      let c: PausableClock | null = null;
+      let w: ReturnType<typeof watch> | null = null;
+      let runStart = 0;
+      const runs: number[] = [];
+      const expected: number[] = [];
+      // before the world clock: another world's tick, or a clock on the global clock started first
+      before(parentTime => {
+        if (!c) return;
+        runs.push(c.elapsedTime);
+        expected.push(parentTime - runStart);
+        runStart = parentTime;
+        c.stop();
+        c.start();
+        w!.restart();
+      });
+      const worldClock = new PausableClock(true, parent);
+      parent.tick(16);
+      c = new PausableClock(true, worldClock);
+      runStart = parent.now;
+      w = watch(c);
+      for (const ms of [16, 7, 33, 16]) {
+        parent.tick(ms);
+      }
+      expect(runs).toEqual(expected);
+      expect(w!.mismatches).toEqual([]);
+    });
+
+    it('should not count a tick its parent clock holds back with tickRateLimit', () => {
+      let c: PausableClock | null = null;
+      const reads: number[] = [];
+      const after: number[] = [];
+      before(() => c && reads.push(c.elapsedTime));
+      const worldClock = new PausableClock(true, parent);
+      worldClock.tickRateLimit = 10;
+      c = new PausableClock(true, worldClock);
+      for (let i = 0; i < 9; i++) {
+        parent.tick(25);
+        after.push(c.elapsedTime);
+      }
+      expect(reads).toEqual(after);
+      expect(after).toEqual([0, 0, 0, 100, 100, 100, 100, 200, 200]);
+    });
+  });
+
   describe('on the global clock', () => {
     beforeEach(() => {
       jest.useFakeTimers({ now: new Date('2024/04/14 00:00:00.000Z') });
@@ -917,6 +1221,67 @@ describe('PausableClock', () => {
       jest.advanceTimersByTime(16 * 4);
       expect(c.elapsedTime).toBe(11 + 16 * 4);
       expect(w.mismatches).toEqual([]);
+    });
+
+    it("should lose no time when read and restarted in a world clock's tick, while the frame takes time", () => {
+      const global: GgGlobalClock = new (GgGlobalClock as any)();
+      // subscribed to the global clock before the lap clock, as a started world's clock is
+      const worldClock = new PausableClock(true, global);
+      jest.advanceTimersByTime(16);
+      const lapClock = new PausableClock(true, global);
+      lapClock.maxTickDelta = 0;
+      let runStart = global.elapsedTime;
+      const runs: number[] = [];
+      const expected: number[] = [];
+      let frame = 0;
+      worldClock.tick$.subscribe(() => {
+        // physics and the entities before the race director take time
+        jest.advanceTimersByTime(3);
+        if (++frame % 5 === 0) {
+          const [frameTime] = global.lastTick;
+          runs.push(lapClock.elapsedTime);
+          expected.push(frameTime - runStart);
+          runStart = frameTime;
+          lapClock.stop();
+          lapClock.start();
+        }
+      });
+      jest.advanceTimersByTime(16 * 30);
+      expect(runs.length).toBeGreaterThanOrEqual(5);
+      expect(runs).toEqual(expected);
+    });
+
+    it('should lose no time when a clock from world.createClock() is read and restarted in an entity tick', async () => {
+      const world = new MockWorld();
+      await world.init();
+      world.start();
+      const lapClock = world.createClock(true);
+      const runs: number[] = [];
+      let runStart = world.worldTime;
+      const expected: number[] = [];
+      let n = 0;
+      class RaceDirector extends IEntity {
+        static readonly entityTypeName: string = 'RaceDirector';
+        readonly tickOrder = TickOrder.OBJECTS_BINDING;
+        constructor() {
+          super();
+          this.tick$.subscribe(([elapsed]) => {
+            if (++n % 10 === 0) {
+              runs.push(lapClock.elapsedTime);
+              expected.push(elapsed - runStart);
+              runStart = elapsed;
+              lapClock.stop();
+              lapClock.start();
+            }
+          });
+        }
+      }
+      world.addEntity(new RaceDirector());
+      jest.advanceTimersByTime(16 * 60);
+      expect(runs).toHaveLength(6);
+      expect(runs).toEqual(expected);
+      expect(runs.reduce((sum, run) => sum + run, 0)).toBe(runStart);
+      world.dispose();
     });
   });
 });

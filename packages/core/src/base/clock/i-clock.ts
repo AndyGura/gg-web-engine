@@ -19,6 +19,26 @@ export abstract class IClock {
   /** Current time of this clock, in milliseconds. What it counts from depends on the clock. */
   abstract get elapsedTime(): number;
 
+  private _tickCount: number = 0;
+  private _lastTick: readonly [number, number] = [0, 0];
+
+  /**
+   * How many ticks `tick$` has emitted. It counts a tick before any subscriber of that tick runs,
+   * so a child clock read from an earlier handler of its parent's tick can tell that tick hasn't
+   * reached it yet.
+   */
+  public get tickCount(): number {
+    return this._tickCount;
+  }
+
+  /**
+   * The latest tick `tick$` emitted, as `[elapsed, delta]`; `[0, 0]` before the first. Like
+   * `tickCount`, it is updated before any subscriber of the tick runs.
+   */
+  public get lastTick(): readonly [number, number] {
+    return this._lastTick;
+  }
+
   protected _children: IClock[] = [];
 
   /** The clocks whose parent this clock is, as a copy of the internal list. */
@@ -31,6 +51,11 @@ export abstract class IClock {
    * clock is added to its `children`.
    */
   protected constructor(public readonly parent: IClock | null) {
+    // the first subscriber, so it runs before every other handler of a tick
+    this._tick$.subscribe(tick => {
+      this._tickCount++;
+      this._lastTick = tick;
+    });
     if (parent) {
       parent.addChild(this);
     }

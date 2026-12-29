@@ -119,9 +119,13 @@ export type <Lib>PhysicsTypeDocRepo = {
   respect any hard limit the engine imposes (Ammo's bitmask caps at 16 groups — see
   `AmmoWorldComponent.registerCollisionGroup`, which throws once exhausted) and throw a clear error
   on exhaustion rather than silently reusing IDs.
-- `raycast(options: RaycastOptions<D>): RaycastResult<D, ...>` — run the native raycast, then
-  resolve the native hit handle back to your `rigidBody`/`trigger` component via a reverse map
-  (native pointer/handle → component instance), and populate `hitPoint`/`hitNormal`/`hitDistance`.
+- `raycast(options: RaycastOptions<D>): RaycastResult<D, PTypeDoc['rigidBody'] | PTypeDoc['characterController']>`
+  — run the native raycast, skip triggers, resolve the native hit handle back to your rigid body or
+  character controller component via a reverse map (native pointer/handle → component instance),
+  and populate `hitPoint`/`hitNormal`/`hitDistance`. With neither filter given the ray hits bodies of
+  every group (Bullet's default ray filter is group 0 only, so Ammo sets the full mask itself).
+  Bodies and triggers created without groups own and interact with the main group only, and
+  `'all'` means all 16 groups; the shared contract suite checks all of this.
   Return `{ hasHit: false }` cleanly if the world isn't initialized or nothing was hit.
   `RaycastOptions` only ever supports **group/mask filtering** (`collisionFilterGroups`/
   `collisionFilterMask`, both `CollisionGroup[]` - plain numeric bit-indices, no `'all'` sentinel
@@ -507,10 +511,10 @@ synchronous contract like this (see `Rapier3dCharacterControllerComponent`):
   the existing `rigidBody`, so keeping "children stays in sync" (see the World component section
   above) requires widening those three members' element type to a union including the new component
   class — safe to do (see the circular-import note two sections up: rigid body ↔ world component
-  already import each other by class for the same reason). Registering the character's native handle
-  in the raycast reverse-map (so `world.raycast()` can resolve a hit back to it) is optional scope —
-  reasonable to skip and document as a limitation, since it would otherwise force widening that map's
-  and `raycast()`'s return-type generics for a corner case outside the interface's actual contract.
+  already import each other by class for the same reason). Register the character's native handle
+  in the raycast reverse-map too: `world.raycast()` must report a ray reaching the capsule with the
+  character as `hitBody` (the contract suite checks it). An engine that keeps the capsule out of its
+  world, as `packages/matter` does, adds the world's characters to the ray's candidates by hand.
 - **`ignoredBodies: Set<PTypeDoc['rigidBody']>`** — a mutable set of rigid bodies this character's own
   `move()` must treat as genuinely absent from the world (not merely non-colliding) for the duration
   of its own sweeps/overlap-recovery, consulted fresh every call since membership changes between

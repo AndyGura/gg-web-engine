@@ -19,7 +19,7 @@ sources:
   - examples/3d/raycast-vehicle
   - examples/3d/fly-city
   - examples/3d/car-race
-verified: 'bc7cef52'
+verified: '9e453dad'
 ---
 import Api from '../../../../components/guides/Api.astro';
 import ApiCards from '../../../../components/guides/ApiCards.astro';
@@ -399,10 +399,12 @@ surface.addCollider(car.raycastVehicle.vehicleComponent);
 ```
 
 Each collider gets a collision group of its own (one of the world's 15), and its plane is in that
-group only. Another body meets the plane only if it is in that group too: on Rapier a body created
-without groups is in the main group and doesn't, while on Ammo it is in every group and does. On
-Ammo, give the bodies that must not ride on these planes, other cars included, explicit groups
-(`[mainCollisionGroup]`).
+group only. Another body meets the plane only if it is in that group too: a body without groups is
+in the main group, on every backend, and doesn't, while a body given `'all'` does. The collider
+keeps its own groups and the groups it interacts with, and gains the new group in both lists, so it
+still hits everything it hit before. `removeCollider`, the collider leaving the world or the
+entity being removed takes the group out of both lists again. A collider in every group (`'all'`)
+has the group already and stays in every group.
 
 ## Touch controls
 

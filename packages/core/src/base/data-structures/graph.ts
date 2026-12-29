@@ -28,22 +28,37 @@ export class Graph<T> {
   }
 
   /**
-   * Creates a new Graph instance from a two-dimensional square grid of elements, where each element in the grid is a node in the graph.
-   * The top-left element of the grid is used as the root node of the graph.
-   * The nodes in the graph are created in the same order as the elements in the grid, from left to right and then from top to bottom.
-   * @param grid The two-dimensional square grid of elements to create the graph from.
-   * @returns A new Graph instance created from the square grid.
-   * @typeParam T The type of elements in the square grid and nodes in the graph.
+   * Creates a graph from a two-dimensional grid of elements, one node per element, each linked to
+   * the nodes beside it in its row and column: left and right, above and below. The grid may be
+   * rectangular (as many rows as you like, of any length), and rows may even differ in length: a
+   * node links to the one above or below it where there is one.
+   * @param grid The rows of elements, top to bottom. Neither the grid nor any row may be empty.
+   * @returns The node of the top-left element.
+   * @typeParam T The type of elements in the grid and nodes in the graph.
+   * @throws Error for an empty grid or an empty row (which would cut the rows below it off)
    */
   static fromSquareGrid<T>(grid: T[][]): Graph<T> {
-    const nodes = grid.map(sgrid => sgrid.map(item => new Graph<T>(item)));
-    // bind them
+    return Graph.linkGrid(grid.map(row => row.map(item => new Graph<T>(item))));
+  }
+
+  /**
+   * Links a grid of nodes as {@link fromSquareGrid} describes and returns its top-left node; the
+   * shared part of `fromSquareGrid` and the subclasses' grid builders.
+   * @throws Error for an empty grid or an empty row
+   */
+  protected static linkGrid<N extends Graph<any>>(nodes: N[][]): N {
+    if (!nodes.length) {
+      throw new Error('A grid graph needs at least one row');
+    }
     for (let j = 0; j < nodes.length; j++) {
-      for (let i = 0; i < nodes.length; i++) {
+      if (!nodes[j].length) {
+        throw new Error(`Row ${j} of the grid is empty: every row needs at least one node`);
+      }
+      for (let i = 0; i < nodes[j].length; i++) {
         if (i > 0) {
           nodes[j][i].addAdjacent(nodes[j][i - 1]);
         }
-        if (j > 0) {
+        if (j > 0 && i < nodes[j - 1].length) {
           nodes[j][i].addAdjacent(nodes[j - 1][i]);
         }
       }

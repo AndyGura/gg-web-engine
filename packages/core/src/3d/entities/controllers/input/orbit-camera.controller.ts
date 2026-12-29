@@ -16,7 +16,6 @@ import {
   TickOrder,
 } from '../../../../base';
 import { BehaviorSubject, filter, Subject, takeUntil } from 'rxjs';
-import { map } from 'rxjs/operators';
 import { Renderer3dEntity } from '../../renderer-3d.entity';
 import { IFrameSwitchable } from '../../../interfaces/i-frame-switchable';
 import { Frame3d } from '../../../models/frame-3d';
@@ -99,19 +98,31 @@ export class OrbitCameraController extends IEntity implements IFrameSwitchable {
 
   /**
    * Whether the controller moves the camera; inherited from the parent like any entity's `active`.
-   * Activating it again re-reads the orbit from the camera's current pose (`reset()`), so the view
-   * doesn't jump back to where this controller left it.
+   * While inactive it ignores every input (orbit, zoom, pan, dolly, two-finger gestures), so its
+   * orbit and `target` stay as they were. Its mouse input keeps running while the world's input is
+   * enabled, so the wheel over its element still doesn't scroll the page. Activating it again
+   * re-reads the orbit from the camera's current pose (`reset()`), so the view doesn't jump back to
+   * where this controller left it: at once when set here, and on the camera's next tick after any
+   * world tick it didn't place the camera on (a parent, or the camera itself, was inactive).
    */
   get active(): boolean {
     return super.active;
   }
 
   set active(value: boolean) {
-    if (!super.active && value) {
+    const wasActive = super.active;
+    super.active = value;
+    if (!wasActive && super.active) {
       this.reset();
     }
-    super.active = value;
   }
+
+  /**
+   * The world clock's `tickCount` when the controller last placed the camera or read the orbit from
+   * it. A camera tick more than one tick later means it skipped some, and something else may have
+   * moved the camera meanwhile.
+   */
+  private syncedTick: number = -1;
 
   /**
    * The camera's offset from `target` in spherical coordinates (`Pnt3.toSpherical`: `radius` in
@@ -173,6 +184,7 @@ export class OrbitCameraController extends IEntity implements IFrameSwitchable {
     this.target = Pnt3.add(this.camera.position, Pnt3.rot({ x: 0, y: 0, z: -targetDistance }, this.camera.rotation));
     this._spherical = Pnt3.toSpherical(Pnt3.sub(this.camera.position, this.target));
     this.resetMotion$.next();
+    this.syncedTick = this.world?.worldClock.tickCount ?? -1;
   }
 
   /**
@@ -183,6 +195,7 @@ export class OrbitCameraController extends IEntity implements IFrameSwitchable {
   async onSpawned(world: GgWorld<any, any>): Promise<void> {
     await super.onSpawned(world);
     this._spherical = Pnt3.toSpherical(Pnt3.sub(this.camera.position, this.target));
+    this.syncedTick = world.worldClock.tickCount;
     if (this.options.orbiting) {
       let mouseDelta$ = this.mouseInput.delta$.pipe(
         takeUntil(this._onRemoved$),
@@ -231,11 +244,16 @@ export class OrbitCameraController extends IEntity implements IFrameSwitchable {
       }
     }
     if (this.options.zooming) {
-      this.mouseInput.wheel$.pipe(takeUntil(this._onRemoved$)).subscribe(delta => {
-        if (delta != 0) {
-          this._spherical.radius *= Math.pow(0.95, (this.options.zooming as any).sensitivity * (delta > 0 ? -1 : 1));
-        }
-      });
+      this.mouseInput.wheel$
+        .pipe(
+          takeUntil(this._onRemoved$),
+          filter(() => this.active),
+        )
+        .subscribe(delta => {
+          if (delta != 0) {
+            this._spherical.radius *= Math.pow(0.95, (this.options.zooming as any).sensitivity * (delta > 0 ? -1 : 1));
+          }
+        });
     }
 
     const performPan = (delta: Point2) => {
@@ -262,7 +280,7 @@ export class OrbitCameraController extends IEntity implements IFrameSwitchable {
       this.mouseInput.delta$
         .pipe(
           takeUntil(this._onRemoved$),
-          filter(() => this.mouseInput.state == MouseInputState.DRAG_RIGHT_BUTTON),
+          filter(() => this.active && this.mouseInput.state == MouseInputState.DRAG_RIGHT_BUTTON),
         )
         .subscribe(delta => {
           performPan(delta);
@@ -272,26 +290,31 @@ export class OrbitCameraController extends IEntity implements IFrameSwitchable {
       this.mouseInput.delta$
         .pipe(
           takeUntil(this._onRemoved$),
-          filter(() => this.mouseInput.state == MouseInputState.DRAG_MIDDLE_BUTTON),
+          filter(() => this.active && this.mouseInput.state == MouseInputState.DRAG_MIDDLE_BUTTON),
         )
         .subscribe(delta => {
           this._spherical.radius *= Math.pow(0.95, (-(this.options.dollying as any).sensitivity * delta.y) / 10);
         });
     }
     if (MouseInput.isTouchDevice() && (this.options.dollying || this.options.panning)) {
-      this.mouseInput.twoTouchGestureDelta$.pipe(takeUntil(this._onRemoved$)).subscribe(delta => {
-        // dolly on fingers pitch
-        if (this.options.dollying) {
-          this._spherical.radius *= Math.pow(
-            0.95,
-            ((this.options.dollying as any).sensitivity * delta.distanceDelta) / 10,
-          );
-        }
-        // pan on fingers move
-        if (this.options.panning) {
-          performPan(delta.centerPointDelta);
-        }
-      });
+      this.mouseInput.twoTouchGestureDelta$
+        .pipe(
+          takeUntil(this._onRemoved$),
+          filter(() => this.active),
+        )
+        .subscribe(delta => {
+          // dolly on fingers pitch
+          if (this.options.dollying) {
+            this._spherical.radius *= Math.pow(
+              0.95,
+              ((this.options.dollying as any).sensitivity * delta.distanceDelta) / 10,
+            );
+          }
+          // pan on fingers move
+          if (this.options.panning) {
+            performPan(delta.centerPointDelta);
+          }
+        });
     }
 
     // Setup updating camera position and rotation based on input
@@ -299,10 +322,16 @@ export class OrbitCameraController extends IEntity implements IFrameSwitchable {
       .pipe(
         takeUntil(this._onRemoved$),
         filter(() => this.active),
-        map(() => this._spherical),
       )
-      .subscribe(spherical => {
-        this.camera.position = Pnt3.add(this.target, Pnt3.fromSpherical(spherical));
+      .subscribe(() => {
+        const tick = world.worldClock.tickCount;
+        // ticks skipped while inactive (through a parent too, which bypasses the `active` setter, or
+        // the camera's, which stops its ticks): the camera may have been moved by something else
+        if (tick - this.syncedTick > 1) {
+          this.reset();
+        }
+        this.syncedTick = tick;
+        this.camera.position = Pnt3.add(this.target, Pnt3.fromSpherical(this._spherical));
         this.camera.rotation = Qtrn.lookAt(this.camera.position, this.target);
       });
 

@@ -235,7 +235,7 @@
                             "const": "all"
                           }
                         ],
-                        "description": "Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
+                        "description": "Collision groups the body belongs to, or `'all'` (every one of the 16). Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`. Default: the physics world's main group, on every backend."
                       },
                       "interactWithCollisionGroups": {
                         "anyOf": [
@@ -250,7 +250,7 @@
                             "const": "all"
                           }
                         ],
-                        "description": "Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
+                        "description": "Collision groups the body collides with, or `'all'` (every one of the 16). Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`. Default: the physics world's main group, on every backend."
                       },
                       "ccd": {
                         "type": "boolean",
@@ -373,7 +373,7 @@
                             "const": "all"
                           }
                         ],
-                        "description": "Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
+                        "description": "Collision groups the body belongs to, or `'all'` (every one of the 16). Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`. Default: the physics world's main group, on every backend."
                       },
                       "interactWithCollisionGroups": {
                         "anyOf": [
@@ -388,7 +388,7 @@
                             "const": "all"
                           }
                         ],
-                        "description": "Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
+                        "description": "Collision groups the body collides with, or `'all'` (every one of the 16). Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`. Default: the physics world's main group, on every backend."
                       },
                       "ccd": {
                         "type": "boolean",
@@ -515,7 +515,7 @@
                             "const": "all"
                           }
                         ],
-                        "description": "Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
+                        "description": "Collision groups the body belongs to, or `'all'` (every one of the 16). Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`. Default: the physics world's main group, on every backend."
                       },
                       "interactWithCollisionGroups": {
                         "anyOf": [
@@ -530,7 +530,7 @@
                             "const": "all"
                           }
                         ],
-                        "description": "Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
+                        "description": "Collision groups the body collides with, or `'all'` (every one of the 16). Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`. Default: the physics world's main group, on every backend."
                       },
                       "ccd": {
                         "type": "boolean",
@@ -657,7 +657,7 @@
                             "const": "all"
                           }
                         ],
-                        "description": "Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
+                        "description": "Collision groups the body belongs to, or `'all'` (every one of the 16). Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`. Default: the physics world's main group, on every backend."
                       },
                       "interactWithCollisionGroups": {
                         "anyOf": [
@@ -672,7 +672,7 @@
                             "const": "all"
                           }
                         ],
-                        "description": "Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
+                        "description": "Collision groups the body collides with, or `'all'` (every one of the 16). Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`. Default: the physics world's main group, on every backend."
                       },
                       "ccd": {
                         "type": "boolean",
@@ -798,7 +798,7 @@
                             "const": "all"
                           }
                         ],
-                        "description": "Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
+                        "description": "Collision groups the body belongs to, or `'all'` (every one of the 16). Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`. Default: the physics world's main group, on every backend."
                       },
                       "interactWithCollisionGroups": {
                         "anyOf": [
@@ -813,7 +813,7 @@
                             "const": "all"
                           }
                         ],
-                        "description": "Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
+                        "description": "Collision groups the body collides with, or `'all'` (every one of the 16). Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`. Default: the physics world's main group, on every backend."
                       },
                       "ccd": {
                         "type": "boolean",
@@ -939,7 +939,7 @@
                             "const": "all"
                           }
                         ],
-                        "description": "Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
+                        "description": "Collision groups the body belongs to, or `'all'` (every one of the 16). Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`. Default: the physics world's main group, on every backend."
                       },
                       "interactWithCollisionGroups": {
                         "anyOf": [
@@ -954,7 +954,7 @@
                             "const": "all"
                           }
                         ],
-                        "description": "Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`."
+                        "description": "Collision groups the body collides with, or `'all'` (every one of the 16). Two bodies collide only when each one's own groups intersect the other's `interactWithCollisionGroups`. Default: the physics world's main group, on every backend."
                       },
                       "ccd": {
                         "type": "boolean",

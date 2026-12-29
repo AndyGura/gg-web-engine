@@ -31,6 +31,7 @@ import {
   ParticleSystem2dRenderOptions,
 } from './components/rendering/i-particle-system-2d.component';
 import { ParticleSystem2dEntity, ParticleSystem2dOptions } from './entities/particle-system-2d.entity';
+import { entityClassName } from '../base/dev-text';
 
 /**
  * The types a 2D visual adapter supplies, by role: what `world.visualScene.factory` returns, what a
@@ -409,7 +410,7 @@ export class Gg2dWorld<
         }
         const entity = this.getEntityByName(name);
         if (!('position' in entity)) {
-          throw new Error(`Entity "${name}" (${entity.constructor.name}) has no position`);
+          throw new Error(`Entity "${name}" (${entityClassName(entity)}) has no position`);
         }
         if ([x, y].some(v => v === undefined || isNaN(+v))) {
           throw new Error('usage: set_position NAME X Y');
@@ -431,7 +432,7 @@ export class Gg2dWorld<
         }
         const entity = this.getEntityByName(name);
         if (!('rotation' in entity)) {
-          throw new Error(`Entity "${name}" (${entity.constructor.name}) has no rotation`);
+          throw new Error(`Entity "${name}" (${entityClassName(entity)}) has no rotation`);
         }
         if (angle === undefined || isNaN(+angle)) {
           throw new Error('usage: set_rotation NAME ANGLE_RADIANS');

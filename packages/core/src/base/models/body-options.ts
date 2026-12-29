@@ -42,13 +42,15 @@ export interface BodyOptions {
   /** Sliding friction coefficient of the surface; 0 is frictionless. */
   friction: number;
   /**
-   * Collision groups the body belongs to, or `'all'`. Two bodies collide only when each one's own
-   * groups intersect the other's `interactWithCollisionGroups`.
+   * Collision groups the body belongs to, or `'all'` (every one of the 16). Two bodies collide only
+   * when each one's own groups intersect the other's `interactWithCollisionGroups`. Default: the
+   * physics world's main group, on every backend.
    */
   ownCollisionGroups: ReadonlyArray<CollisionGroup> | 'all';
   /**
-   * Collision groups the body collides with, or `'all'`. Two bodies collide only when each one's own
-   * groups intersect the other's `interactWithCollisionGroups`.
+   * Collision groups the body collides with, or `'all'` (every one of the 16). Two bodies collide
+   * only when each one's own groups intersect the other's `interactWithCollisionGroups`. Default:
+   * the physics world's main group, on every backend.
    */
   interactWithCollisionGroups: ReadonlyArray<CollisionGroup> | 'all';
   /**

@@ -617,9 +617,12 @@ export class Rapier3dWorldComponent implements IPhysicsWorld3dComponent<Rapier3d
    * `castRay`'s own default (no `filterFlags`) treats a sensor collider as a solid obstacle, exactly
    * like any real one - `QueryFilterFlags.EXCLUDE_SENSORS` is required so a raycast never reports a
    * hit against a `Trigger`'s own collider, matching what "trigger" means everywhere else in this
-   * engine (a sensor with no collision response, see `ITrigger3dComponent`).
+   * engine (a sensor with no collision response, see `ITrigger3dComponent`). A character
+   * controller's capsule is hit like a body and reported as `hitBody`.
    */
-  raycast(options: RaycastOptions<Point3>): RaycastResult<Point3, Rapier3dRigidBodyComponent> {
+  raycast(
+    options: RaycastOptions<Point3>,
+  ): RaycastResult<Point3, Rapier3dRigidBodyComponent | Rapier3dCharacterControllerComponent> {
     if (!this._nativeWorld) {
       return { hasHit: false };
     }
@@ -647,7 +650,7 @@ export class Rapier3dWorldComponent implements IPhysicsWorld3dComponent<Rapier3d
     if (!hit) {
       return { hasHit: false };
     }
-    const result: RaycastResult<Point3, Rapier3dRigidBodyComponent> = {
+    const result: RaycastResult<Point3, Rapier3dRigidBodyComponent | Rapier3dCharacterControllerComponent> = {
       hasHit: true,
     };
     const collider = hit.collider;
@@ -656,14 +659,10 @@ export class Rapier3dWorldComponent implements IPhysicsWorld3dComponent<Rapier3d
       if (!rigidBody) {
         return { hasHit: false };
       }
-      // `handleIdEntityMap` also holds character controllers now (see its own doc) - raycast's
-      // contract only promises `PTypeDoc['rigidBody'] | PTypeDoc['trigger']`, so a hit against one is
-      // filtered out here rather than surfaced as `hitBody`, unlike a trigger's sensor-overlap
-      // resolution which does report it. `ObjectGrabController`'s character-controller self-hit skip
-      // (see `gg-engine-core-development`) is unaffected either way - it never relied on `hitBody`
-      // resolving at all.
+      // `handleIdEntityMap` holds character controllers too (see its own doc), so a capsule hit
+      // reports the character; sensors are excluded from the cast, so a trigger never comes back
       const resolvedHitBody = this.handleIdEntityMap.get(rigidBody.handle);
-      result.hitBody = resolvedHitBody instanceof Rapier3dRigidBodyComponent ? resolvedHitBody : undefined;
+      result.hitBody = resolvedHitBody instanceof Rapier3dTriggerComponent ? undefined : resolvedHitBody;
       result.hitDistance = hit.timeOfImpact;
       result.hitPoint = Pnt3.add(origin, Pnt3.scalarMult(direction, hit.timeOfImpact));
 

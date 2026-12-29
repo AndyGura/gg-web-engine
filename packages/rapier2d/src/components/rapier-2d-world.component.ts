@@ -390,9 +390,10 @@ export class Rapier2dWorldComponent implements IPhysicsWorld2dComponent<Rapier2d
    * `castRay`'s own default (no `filterFlags`) treats a sensor collider as a solid obstacle, exactly
    * like any real one - `QueryFilterFlags.EXCLUDE_SENSORS` is required so a raycast never reports a
    * hit against a `Trigger`'s own collider, matching what "trigger" means everywhere else in this
-   * engine (a sensor with no collision response, see `ITrigger2dComponent`).
+   * engine (a sensor with no collision response, see `ITrigger2dComponent`). A character
+   * controller's capsule is hit like a body and reported as `hitBody`.
    */
-  raycast(options: RaycastOptions<Point2>): RaycastResult<Point2, Rapier2dRigidBodyComponent> {
+  raycast(options: RaycastOptions<Point2>): RaycastResult<Point2, Rapier2dWorldChild> {
     if (!this._nativeWorld) {
       return { hasHit: false };
     }
@@ -420,7 +421,7 @@ export class Rapier2dWorldComponent implements IPhysicsWorld2dComponent<Rapier2d
     if (!hit) {
       return { hasHit: false };
     }
-    const result: RaycastResult<Point2, Rapier2dRigidBodyComponent> = {
+    const result: RaycastResult<Point2, Rapier2dWorldChild> = {
       hasHit: true,
     };
     const collider = hit.collider;
@@ -429,12 +430,10 @@ export class Rapier2dWorldComponent implements IPhysicsWorld2dComponent<Rapier2d
       if (!rigidBody) {
         return { hasHit: false };
       }
-      // `handleIdEntityMap` also holds character controllers (see its own doc) - `raycast`'s
-      // contract only promises `PTypeDoc['rigidBody'] | PTypeDoc['trigger']`, so a hit against one
-      // is filtered out here rather than surfaced as `hitBody`, mirroring
-      // `Rapier3dWorldComponent.raycast`'s identical filter.
+      // `handleIdEntityMap` holds character controllers too (see its own doc), so a capsule hit
+      // reports the character; sensors are excluded from the cast, so a trigger never comes back
       const resolvedHitBody = this.handleIdEntityMap.get(rigidBody.handle);
-      result.hitBody = resolvedHitBody instanceof Rapier2dRigidBodyComponent ? resolvedHitBody : undefined;
+      result.hitBody = resolvedHitBody instanceof Rapier2dTriggerComponent ? undefined : resolvedHitBody;
       result.hitDistance = hit.timeOfImpact;
       result.hitPoint = Pnt2.add(origin, Pnt2.scalarMult(direction, hit.timeOfImpact));
 

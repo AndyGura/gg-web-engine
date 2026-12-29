@@ -784,12 +784,8 @@ different symptom:
    `notifyCollisionStart`/`notifyCollisionEnd` - a character controller has no such API (its physical
    response comes from its own sweep-based `move()`, not Rapier's contact solver), so without the
    narrowing, a real (non-sensor) contact between a character and an ordinary body throws.
-   `world.raycast()` deliberately still filters a resolved character controller back out before
-   setting `hitBody` (`instanceof Rapier3dRigidBodyComponent` check there too) - widening its return
-   type is a separate, still-not-done piece of work outside `IPhysicsWorldComponent.raycast`'s own
-   documented `PTypeDoc['rigidBody'] | PTypeDoc['trigger']` contract; the self-hit-skip mechanism in
-   `packages/core` (see `gg-engine-core-development`'s own note on this) never depended on this
-   resolving anyway, so leaving raycast alone costs nothing there.
+   `world.raycast()` reports a resolved character controller as `hitBody` (it skips only a trigger,
+   which `QueryFilterFlags.EXCLUDE_SENSORS` keeps out of the cast anyway).
 2. **Even with (1) fixed, no event ever fired**, because the pair simply never reached narrow-phase at
    all: Rapier's `ActiveCollisionTypes` gates collider pairs by *rigid-body type* combination, and its
    default (`ActiveCollisionTypes.DEFAULT = DYNAMIC_DYNAMIC | DYNAMIC_FIXED | DYNAMIC_KINEMATIC`)

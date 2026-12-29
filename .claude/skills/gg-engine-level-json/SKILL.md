@@ -482,8 +482,9 @@ cylinder-only - `"CONE"` and the 2D shapes have no elliptical counterpart.
 
 Common `config` fields for both: `material` (`DisplayObject2dOpts`/`DisplayObject3dOpts`, e.g.
 `{ "color": ... }`; see the 3D material note below), `body` (`Partial<Body2DOptions>`/`Partial<Body3DOptions>`, merged over a
-default dynamic body: `{ bodyType: 'dynamic', mass: 1, restitution: 0.2, friction: 0.5,
-ownCollisionGroups: 'all', interactWithCollisionGroups: 'all' }`), and optional `linearVelocity`/
+default dynamic body: `{ bodyType: 'dynamic', mass: 1, restitution: 0.2, friction: 0.5 }`; with no
+`ownCollisionGroups`/`interactWithCollisionGroups` the factory puts it in the main group, as for a
+body created in code), and optional `linearVelocity`/
 `angularVelocity` (2D: `Point2`/a radians-per-second number; 3D: `Point3`/`Point3`) applied once
 right after the body is created, e.g. to spawn something already moving. Missing a shape-required
 field, or using an unrecognized `shape` value, throws (and fails the whole `loadLevel` call - see
@@ -1061,13 +1062,14 @@ built through a level JSON and for one built directly (`new GgCarEntity(...)`) a
 `MapGraph`'s own factory methods take, since both are already plain-data-in: a flat (optionally
 `closed`-into-a-loop) path via `graph: { nodes: [...], closed? }` (`nodes`/`grid` entries are
 `MapGraphNodeType` - `path`, `position`, optional `rotation`, optional `loadOptions` defaulting to
-`{}`), or a rectangular grid via `graph: { type: "grid", grid: [[...], [...]] }`. `loadDepth`/
+`{}`), or a grid via `graph: { type: "grid", grid: [[...], [...]] }` (any number of rows of any
+length; each chunk links to the ones beside it in its row and column, where there are any). `loadDepth`/
 `inertia`/`maxNodesLoadingPerTick`/`retryNetworkFailures`/`retryDelay`/`maxRetryDelay` map straight
 onto `Gg3dMapGraphEntityOptions` (the last three: a chunk that failed to download for want of a
 connection is retried after `retryDelay` ms, doubling up to `maxRetryDelay`, while it stays within
 `loadDepth`; see `MapGraph3dEntity`'s own doc comments for what each controls); `loadRateLimit` sets
-`MapGraph3dEntity.loadRateLimit` after construction. Missing `graph`, an empty `graph.nodes`, or an
-empty `graph.grid` throws.
+`MapGraph3dEntity.loadRateLimit` after construction. Missing `graph`, an empty `graph.nodes`, an
+empty `graph.grid` or an empty row of it throws.
 
 The returned `MapGraph3dEntity` doesn't implement `IPositionable3d` (every node already carries its
 own absolute `position`/`rotation`), so there's no `position`/`rotation` field on the `"MapGraph"`

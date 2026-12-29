@@ -34,4 +34,29 @@ describe('GgGlobalClock', () => {
     expect(seen).toHaveLength(2);
     seen.forEach(([emitted, read]) => expect(emitted).toBe(read));
   });
+
+  it("should report the frame's time while its handlers run, however long they take, and live time between frames", () => {
+    const clock: GgGlobalClock = new (GgGlobalClock as any)();
+    const seen: [number, number][] = [];
+    clock.tick$.subscribe(() => jest.advanceTimersByTime(5));
+    clock.tick$.subscribe(([elapsed]) => seen.push([elapsed, clock.elapsedTime]));
+    jest.advanceTimersByTime(16 * 2);
+    expect(seen).toHaveLength(2);
+    seen.forEach(([emitted, read]) => expect(read).toBe(emitted));
+    const between = performance.now();
+    expect(clock.elapsedTime).toBe(between);
+    jest.advanceTimersByTime(4);
+    expect(clock.elapsedTime).toBe(between + 4);
+  });
+
+  it('should count its ticks and record the latest before any subscriber runs', () => {
+    const clock: GgGlobalClock = new (GgGlobalClock as any)();
+    expect(clock.tickCount).toBe(0);
+    expect(clock.lastTick).toEqual([0, 0]);
+    const seen: [number, readonly [number, number], [number, number]][] = [];
+    clock.tick$.subscribe(tick => seen.push([clock.tickCount, clock.lastTick, tick]));
+    jest.advanceTimersByTime(16 * 2);
+    expect(seen.map(([count]) => count)).toEqual([1, 2]);
+    seen.forEach(([, lastTick, tick]) => expect(lastTick).toEqual(tick));
+  });
 });

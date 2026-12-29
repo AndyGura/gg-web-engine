@@ -26,7 +26,7 @@ sources:
   - examples/3d/tower-climb
   - examples/2d/player-character
   - examples/2d/platformer
-verified: 'bc7cef52'
+verified: '9e453dad'
 ---
 import Api from '../../../../components/guides/Api.astro';
 import ApiCards from '../../../../components/guides/ApiCards.astro';
@@ -354,9 +354,10 @@ everywhere, the contact resolution is not.
   and resolves overlaps after each one.
 - Pushing dynamic bodies is the adapters' own code on all four, with the same `pushMass` formula;
   the bodies then react with each engine's friction and solver.
-- A raycast reaching a character's capsule reports the character's component as `hitBody` on Ammo,
-  a hit without `hitBody` on Rapier, and nothing on matter-js, whose capsule isn't part of the
-  matter world. Test hits on characters in your own code when they matter. {/* known-bug: rays at character capsules differ by backend. Rewrite this item with the fix (a hit with the character as `hitBody` everywhere): https://trello.com/c/46G2ea7S */}
+- Raycasts treat a character the same on all four: a ray reaching its capsule reports the
+  character controller as `hitBody`, though matter-js keeps the capsule out of its own world. Like
+  any body, the capsule is hit by a ray cast from inside it, so start a character's own rays
+  outside its capsule.
 
 <ExampleCards dirs={['3d/player-character', '3d/portal-room', '3d/tower-climb', '2d/player-character', '2d/platformer']} />
 

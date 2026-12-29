@@ -88,8 +88,6 @@ describe('Gg2dLevelLoader', () => {
             mass: 1,
             restitution: 0.2,
             friction: 0.5,
-            ownCollisionGroups: 'all',
-            interactWithCollisionGroups: 'all',
             ccd: false,
             canSleep: true,
           },
@@ -151,8 +149,6 @@ describe('Gg2dLevelLoader', () => {
             mass: 1,
             restitution: 0.2,
             friction: 0.5,
-            ownCollisionGroups: 'all',
-            interactWithCollisionGroups: 'all',
             ccd: false,
             canSleep: true,
           },
@@ -184,8 +180,6 @@ describe('Gg2dLevelLoader', () => {
             mass: 1,
             restitution: 0.2,
             friction: 0.5,
-            ownCollisionGroups: 'all',
-            interactWithCollisionGroups: 'all',
             ccd: false,
             canSleep: true,
           },
@@ -336,8 +330,6 @@ describe('Gg2dLevelLoader', () => {
             mass: 5,
             restitution: 0.2,
             friction: 0.5,
-            ownCollisionGroups: 'all',
-            interactWithCollisionGroups: 'all',
             ccd: false,
             canSleep: true,
           },
@@ -725,6 +717,18 @@ describe('Gg2dLevelLoader', () => {
         position: { x: 1, y: 2 },
         rotation: 0.3,
         config: { dimensions: { x: 4, y: 5 } },
+      });
+    });
+
+    it('serializes the pose of a trigger the factory placed, with no pose set on the entity', () => {
+      const body = mock2DBody({ shape: 'CIRCLE', radius: 2 });
+      body.position = { x: 5, y: 6 };
+      body.rotation = 0.4;
+      const trigger = new Trigger2dEntity(body as any);
+      expect(levelLoader.serializeEntity(trigger)).toMatchObject({
+        class: 'Trigger',
+        position: { x: 5, y: 6 },
+        rotation: 0.4,
       });
     });
 

@@ -98,6 +98,8 @@ export class Trigger2dEntity<PTypeDoc extends PhysicsTypeDocRepo2D = PhysicsType
   }
 
   /**
+   * Wraps `objectBody` in an entity. The entity's `position`/`rotation` start at the trigger's pose
+   * (a transform given to `createTrigger`, say).
    * @param objectBody - The wrapped trigger component: added to the world and disposed with this
    * entity, and moved by its `position`/`rotation`
    */
@@ -107,5 +109,7 @@ export class Trigger2dEntity<PTypeDoc extends PhysicsTypeDocRepo2D = PhysicsType
       this.objectBody.checkOverlaps();
     });
     this.addComponents(this.objectBody);
+    this._position = this.objectBody.position;
+    this._rotation = this.objectBody.rotation;
   }
 }

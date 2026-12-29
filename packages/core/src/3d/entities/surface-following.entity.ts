@@ -6,6 +6,17 @@ import { Frame3d } from '../models/frame-3d';
 import { IFrameSwitchable, switchBodyFrame } from '../interfaces/i-frame-switchable';
 
 /**
+ * What a `SurfaceFollowingEntity` keeps for a collider in a world: its group, its plane, the debug
+ * mesh cache, and which of the collider's lists the group was added to.
+ */
+type ColliderSetup<B> = [
+  CollisionGroup,
+  B,
+  { lastDebugStartPos?: Point3; lastDebugSettingsRev?: number },
+  { own: boolean; interact: boolean },
+];
+
+/**
  * Represents a function that calculates the surface position and normal
  * for a given point in 3D space.
  */
@@ -17,7 +28,9 @@ export type SurfaceFollowFunc = (p: Point3) => { position: Point3; normal: Point
  *
  * Every collider added gets its own infinite plane, in a collision group only that collider and
  * the plane share, moved under the collider every tick to `followFunc`'s position and normal. The
- * planes are `static` bodies: a road surface doesn't move, so a plane must have zero velocity even
+ * collider keeps its own and interaction groups and gains that group in both, until it is removed;
+ * a collider in every group (`'all'`) already has it and stays in every group.
+ * The planes are `static` bodies: a road surface doesn't move, so a plane must have zero velocity even
  * though it is teleported every tick. A kinematic plane would get a velocity derived from each
  * teleport (the collider's own speed, plus a spin whenever the orientation changes), and the solver
  * would push that velocity into the collider's chassis on every contact. A plane's orientation is
@@ -98,12 +111,9 @@ export class SurfaceFollowingEntity<PTypeDoc extends PhysicsTypeDocRepo3D = Phys
   }
 
   /**
-   * Stores colliders and their associated metadata.
+   * Stores colliders and their setup, `null` until the entity is in a world.
    */
-  private colliders: Map<
-    PTypeDoc['rigidBody'],
-    [CollisionGroup, PTypeDoc['rigidBody'], { lastDebugStartPos?: Point3; lastDebugSettingsRev?: number }] | null
-  > = new Map<PTypeDoc['rigidBody'], [CollisionGroup, PTypeDoc['rigidBody'], { lastDebugStartPos?: Point3 }] | null>();
+  private colliders: Map<PTypeDoc['rigidBody'], ColliderSetup<PTypeDoc['rigidBody']> | null> = new Map();
 
   /**
    * Sets up a collider by assigning it a collision group and a dynamic plane.
@@ -116,8 +126,17 @@ export class SurfaceFollowingEntity<PTypeDoc extends PhysicsTypeDocRepo3D = Phys
     }
 
     let cg = this.world.physicsWorld!.registerCollisionGroup();
-    collider.ownCollisionGroups = [...collider.ownCollisionGroups, cg];
-    collider.interactWithCollisionGroups = [...collider.ownCollisionGroups, cg];
+    // a collider in every group ('all') has it already, and keeps it on removal
+    const added = {
+      own: !collider.ownCollisionGroups.includes(cg),
+      interact: !collider.interactWithCollisionGroups.includes(cg),
+    };
+    if (added.own) {
+      collider.ownCollisionGroups = [...collider.ownCollisionGroups, cg];
+    }
+    if (added.interact) {
+      collider.interactWithCollisionGroups = [...collider.interactWithCollisionGroups, cg];
+    }
     const { position, normal } = this.followFunc(collider.position);
     let plane = this.world.physicsWorld!.factory.createRigidBody(
       {
@@ -138,7 +157,19 @@ export class SurfaceFollowingEntity<PTypeDoc extends PhysicsTypeDocRepo3D = Phys
       plane.debugBodySettings.ignoreTransform = true;
     }
     this.addComponents(plane);
-    this.colliders.set(collider, [cg, plane, {}]);
+    this.colliders.set(collider, [cg, plane, {}, added]);
+  }
+
+  /** Removes the collider's plane, takes its group out of the collider's lists it was added to, and frees it. */
+  private releaseCollider(collider: PTypeDoc['rigidBody'], [cg, plane, , added]: ColliderSetup<PTypeDoc['rigidBody']>) {
+    this.removeComponents([plane], true);
+    if (added.own) {
+      collider.ownCollisionGroups = collider.ownCollisionGroups.filter(g => g !== cg);
+    }
+    if (added.interact) {
+      collider.interactWithCollisionGroups = collider.interactWithCollisionGroups.filter(g => g !== cg);
+    }
+    this.world!.physicsWorld!.deregisterCollisionGroup(cg);
   }
 
   /**
@@ -166,11 +197,7 @@ export class SurfaceFollowingEntity<PTypeDoc extends PhysicsTypeDocRepo3D = Phys
     }
     const item = this.colliders.get(collider);
     if (item) {
-      const [cg, plane] = item;
-      this.removeComponents([plane], true);
-      collider.ownCollisionGroups = collider.ownCollisionGroups.filter(g => g !== cg);
-      collider.interactWithCollisionGroups = collider.interactWithCollisionGroups.filter(g => g !== cg);
-      this.world!.physicsWorld!.deregisterCollisionGroup(cg);
+      this.releaseCollider(collider, item);
     }
     this.colliders.delete(collider);
   }
@@ -285,11 +312,7 @@ export class SurfaceFollowingEntity<PTypeDoc extends PhysicsTypeDocRepo3D = Phys
   onRemoved() {
     for (const [collider, item] of this.colliders) {
       if (item) {
-        const [cg, plane] = item;
-        this.removeComponents([plane], true);
-        collider.ownCollisionGroups = collider.ownCollisionGroups.filter(g => g !== cg);
-        collider.interactWithCollisionGroups = collider.interactWithCollisionGroups.filter(g => g !== cg);
-        this.world!.physicsWorld!.deregisterCollisionGroup(cg);
+        this.releaseCollider(collider, item);
       }
     }
     this.colliders.clear();

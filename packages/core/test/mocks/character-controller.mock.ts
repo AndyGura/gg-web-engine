@@ -27,8 +27,9 @@ export const mockCharacterController = (
     rotation: { x: 0, y: 0, z: 0, w: 1 },
     isGrounded: initialGrounded,
     groundNormal: Pnt3.Z,
-    ownCollisionGroups: 'all',
-    interactWithCollisionGroups: 'all',
+    // a character's defaults: the main group (0 here), interacting with all 16
+    ownCollisionGroups: [0],
+    interactWithCollisionGroups: Array.from({ length: 16 }, (_, i) => i),
     ignoredBodies: new Set(),
     debugBodySettings: {},
     move(this: any, desiredTranslation: Point3) {

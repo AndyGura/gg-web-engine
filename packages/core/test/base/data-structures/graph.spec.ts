@@ -1,6 +1,55 @@
 import { Graph } from '../../../src/base/data-structures/graph';
 
 describe(`Graph<T>`, () => {
+  describe('fromSquareGrid', () => {
+    const grid = (rows: number[]) => rows.map((length, row) => Array.from({ length }, (_, col) => `${row}${col}`));
+    /** Each node's value mapped to how many neighbours it has. */
+    const neighbours = (root: Graph<string>) =>
+      Object.fromEntries(root.nodes().map(node => [node.data, node.walkRead(1).size - 1]));
+
+    it('links every node of a grid with more columns than rows', () => {
+      expect(neighbours(Graph.fromSquareGrid(grid([3, 3])))).toEqual({
+        '00': 2,
+        '01': 3,
+        '02': 2,
+        '10': 2,
+        '11': 3,
+        '12': 2,
+      });
+    });
+
+    it('links every node of a grid with more rows than columns', () => {
+      expect(neighbours(Graph.fromSquareGrid(grid([2, 2, 2])))).toEqual({
+        '00': 2,
+        '01': 2,
+        '10': 3,
+        '11': 3,
+        '20': 2,
+        '21': 2,
+      });
+    });
+
+    it('gives an inner node four neighbours', () => {
+      expect(neighbours(Graph.fromSquareGrid(grid([3, 3, 3])))['11']).toBe(4);
+    });
+
+    it('links rows of different lengths where a node has one above or below it', () => {
+      expect(neighbours(Graph.fromSquareGrid(grid([3, 1, 2])))).toEqual({
+        '00': 2,
+        '01': 2,
+        '02': 1,
+        '10': 2,
+        '20': 2,
+        '21': 1,
+      });
+    });
+
+    it('throws for an empty grid or an empty row', () => {
+      expect(() => Graph.fromSquareGrid([])).toThrow(/at least one row/);
+      expect(() => Graph.fromSquareGrid([['a'], [], ['b']])).toThrow(/Row 1/);
+    });
+  });
+
   const testGrid = Array(150)
     .fill(null)
     .map((_, i) =>

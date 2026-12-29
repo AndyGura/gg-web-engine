@@ -9,6 +9,7 @@ import {
   IRenderableEntity,
   IRendererComponent,
   IRendererEntity,
+  IBodyComponent,
   IRigidBodyComponent,
   ITriggerComponent,
   IVisualSceneComponent,
@@ -21,6 +22,7 @@ import {
 import { BehaviorSubject, lastValueFrom, Observable, Subject, take } from 'rxjs';
 import type { AssetScope } from './assets/asset-cache';
 import type { LoadTaskOptions } from './assets/load-progress';
+import { entityClassName, escapeHtml } from './dev-text';
 import { IVisualScene2dComponent, VisualTypeDocRepo2D } from '../2d';
 
 /**
@@ -57,6 +59,8 @@ export type PhysicsTypeDocRepo<D, R> = {
   rigidBody: IRigidBodyComponent<D, R>;
   /** The adapter's trigger (sensor volume) component. */
   trigger: ITriggerComponent<D, R>;
+  /** The adapter's character controller component (a capsule a `raycast()` can hit). */
+  characterController: IBodyComponent<D, R>;
 };
 
 /**
@@ -826,9 +830,12 @@ export abstract class GgWorld<
   /**
    * Releases everything the world holds: its entities, the loader's cached assets, then the
    * physics, visual and audio scenes. A step that throws doesn't stop the ones after it; the first
-   * error is rethrown once every step has run.
+   * error is rethrown once every step has run. A second call does nothing.
    */
   public dispose(): void {
+    if (this.isDisposed) {
+      return;
+    }
     this.isDisposed = true;
     if ((window as any).ggstatic) {
       (window as any).ggstatic.deregisterWorldCommands(this);
@@ -872,7 +879,10 @@ export abstract class GgWorld<
     step(() => this.physicsWorld?.dispose());
     step(() => this.visualScene?.dispose());
     step(() => this.audioScene?.dispose());
-    GgWorld._documentWorlds.splice(GgWorld._documentWorlds.indexOf(this), 1);
+    const index = GgWorld._documentWorlds.indexOf(this);
+    if (index >= 0) {
+      GgWorld._documentWorlds.splice(index, 1);
+    }
     this.disposed$.next();
     this.disposed$.complete();
     if (errors.length) {
@@ -1207,7 +1217,8 @@ export abstract class GgWorld<
         if (!isNaN(+args[0])) {
           this.worldClock.timeScale = +args[0];
         }
-        return this.worldClock.timeScale.toString();
+        // a paused clock keeps its last non-zero scale: report the 0 the world runs at
+        return this.worldClock.isPaused ? '0' : this.worldClock.timeScale.toString();
       },
       'args: [ float? ]; Get current time scale of selected world clock or set it.' +
         ' Default value is 1.0 (no time scale applied)',
@@ -1340,7 +1351,9 @@ export abstract class GgWorld<
         }
         return list
           .map(
-            e => `<span style='color:yellow'>${e.name}</span>\t<span style='color:#aaa'>${e.constructor.name}</span>`,
+            e =>
+              `<span style='color:yellow'>${escapeHtml(e.name)}</span>\t` +
+              `<span style='color:#aaa'>${escapeHtml(entityClassName(e))}</span>`,
           )
           .join('\n');
       },
@@ -1357,9 +1370,9 @@ export abstract class GgWorld<
         }
         const entity = this.getEntityByName(name);
         const lines: string[] = [
-          `class: ${entity.constructor.name}`,
+          `class: ${escapeHtml(entityClassName(entity))}`,
           `active: ${entity.active}`,
-          `parent: ${entity.parent ? entity.parent.name : '(none)'}`,
+          `parent: ${entity.parent ? escapeHtml(entity.parent.name) : '(none)'}`,
         ];
         if ('visible' in entity) {
           lines.push(`visible: ${(entity as any).visible}`);
@@ -1371,7 +1384,7 @@ export abstract class GgWorld<
           lines.push(`rotation: ${JSON.stringify((entity as any).rotation)}`);
         }
         lines.push(
-          `children: ${entity.children.length === 0 ? '(none)' : entity.children.map(c => c.name).join(', ')}`,
+          `children: ${entity.children.length === 0 ? '(none)' : entity.children.map(c => escapeHtml(c.name)).join(', ')}`,
         );
         return lines.join('\n');
       },
@@ -1411,7 +1424,7 @@ export abstract class GgWorld<
           }
           const entity = this.getEntityByName(name);
           if (!('position' in entity) || !('rotation' in entity)) {
-            throw new Error(`Entity "${name}" (${entity.constructor.name}) is not positionable`);
+            throw new Error(`Entity "${name}" (${entityClassName(entity)}) is not positionable`);
           }
           this.audioScene!.setActiveListener(entity as unknown as IPositionable<D, R>);
           return `listener bound to "${name}"`;

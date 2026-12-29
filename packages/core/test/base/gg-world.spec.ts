@@ -563,6 +563,14 @@ describe('GgWorld', () => {
         expect(world.worldClock.timeScale).toBe(2);
       });
 
+      it('reports 0 while the clock is paused, though it keeps its last scale', async () => {
+        const commands = collectConsoleCommands(world);
+        expect(await commands.get('timescale')!('0.37')).toBe('0.37');
+        expect(await commands.get('timescale')!('0')).toBe('0');
+        expect(await commands.get('timescale')!()).toBe('0');
+        expect(world.worldClock.timeScale).toBe(0.37);
+      });
+
       it('ignores a non-numeric arg and just reports the current value', async () => {
         const commands = collectConsoleCommands(world);
         expect(await commands.get('timescale')!('abc')).toBe('1');
@@ -762,6 +770,27 @@ describe('GgWorld', () => {
       it('reports no entities when the world/filter is empty', async () => {
         const commands = collectConsoleCommands(world);
         expect(await commands.get('entities')!()).toContain('no entities');
+      });
+
+      it("prints the class's entityTypeName, which minification leaves alone, and escapes names", async () => {
+        const commands = collectConsoleCommands(world);
+        class Xq extends IEntity {
+          static readonly entityTypeName: string = 'Spinner';
+          readonly tickOrder = TickOrder.OBJECTS_BINDING;
+        }
+        const entity = new Xq();
+        entity.name = '<b>bold</b>';
+        world.addEntity(entity);
+        const result = await commands.get('entities')!();
+        expect(result).toContain('Spinner');
+        expect(result).not.toContain('Xq');
+        expect(result).toContain('&lt;b&gt;bold&lt;/b&gt;');
+        expect(await commands.get('entity')!('<b>bold</b>')).toContain('class: Spinner');
+        const child = new GgEntityMock();
+        child.name = '<i>child</i>';
+        entity.addChildren(child);
+        expect(await commands.get('entity')!('<b>bold</b>')).toContain('children: &lt;i&gt;child&lt;/i&gt;');
+        expect(await commands.get('entity')!('<i>child</i>')).toContain('parent: &lt;b&gt;bold&lt;/b&gt;');
       });
     });
 
@@ -1338,6 +1367,23 @@ describe('GgWorld', () => {
   });
 
   describe('dispose', () => {
+    it('does nothing on a second call: other worlds stay listed, the scenes are disposed once', () => {
+      const first = new MockWorld();
+      const other = new MockWorld();
+      const physicsDispose = jest.spyOn(first.physicsWorld!, 'dispose');
+      const visualDispose = jest.spyOn(first.visualScene!, 'dispose');
+      const disposed = jest.fn();
+      first.disposed$.subscribe(disposed);
+      first.dispose();
+      expect(() => first.dispose()).not.toThrow();
+      expect(GgWorld.documentWorlds).toContain(other);
+      expect(GgWorld.documentWorlds).not.toContain(first);
+      expect(physicsDispose).toHaveBeenCalledTimes(1);
+      expect(visualDispose).toHaveBeenCalledTimes(1);
+      expect(disposed).toHaveBeenCalledTimes(1);
+      other.dispose();
+    });
+
     it('does not start listening to the keyboard again when input is enabled after dispose', () => {
       const disposedWorld = new MockWorld();
       disposedWorld.inputEnabled = false;

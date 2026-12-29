@@ -101,8 +101,8 @@ export class Trigger3dEntity<PTypeDoc extends PhysicsTypeDocRepo3D = PhysicsType
   }
 
   /**
-   * Wraps `objectBody` in an entity. The entity's `position`/`rotation` start at the origin and
-   * identity, whatever pose the trigger already has; setting them moves the trigger.
+   * Wraps `objectBody` in an entity. The entity's `position`/`rotation` start at the trigger's pose
+   * (a transform given to `createTrigger`, say); setting them moves the trigger.
    * @param objectBody - The trigger component this entity owns, from
    * `physicsWorld.factory.createTrigger`; added as the entity's component, so it joins and leaves
    * the physics world with the entity and is disposed with it
@@ -113,5 +113,7 @@ export class Trigger3dEntity<PTypeDoc extends PhysicsTypeDocRepo3D = PhysicsType
       this.objectBody.checkOverlaps();
     });
     this.addComponents(this.objectBody);
+    this._position = this.objectBody.position;
+    this._rotation = this.objectBody.rotation;
   }
 }

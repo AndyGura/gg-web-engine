@@ -347,10 +347,11 @@ export class AmmoFactory implements IPhysicsBody3dComponentFactory<AmmoPhysicsTy
       !!options.ccd,
       options.canSleep !== false,
     );
-    if (options.ownCollisionGroups && options.ownCollisionGroups !== 'all') {
+    // `'all'` is every group, as on the other backends (the setters map it to the full mask)
+    if (options.ownCollisionGroups) {
       comp.ownCollisionGroups = options.ownCollisionGroups;
     }
-    if (options.interactWithCollisionGroups && options.interactWithCollisionGroups !== 'all') {
+    if (options.interactWithCollisionGroups) {
       comp.interactWithCollisionGroups = options.interactWithCollisionGroups;
     }
     return comp;

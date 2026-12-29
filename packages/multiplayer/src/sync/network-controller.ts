@@ -1037,8 +1037,9 @@ export class NetworkController<D = any, R = any> extends IEntity<D, R> {
   /**
    * Called by the world when the controller is added: installs the peer-id name prefix
    * (`prefixEntityNames`), defaults the level loader to the world's, starts tracking the world's
-   * entities, visibility and ticks, and registers the `net_*` console commands when
-   * `window.ggstatic` exists. Doesn't connect: call {@link connect} after adding it.
+   * entities, visibility and ticks, and registers the `net_*` console commands, now when
+   * `window.ggstatic` exists or when the dev tools start (the `ggstatic_added` window event).
+   * Doesn't connect: call {@link connect} after adding it.
    */
   onSpawned(world: GgWorld<D, R>): void {
     super.onSpawned(world);
@@ -1060,8 +1061,20 @@ export class NetworkController<D = any, R = any> extends IEntity<D, R> {
     };
     scan(world.children);
     this.onTick((_, delta) => this.networkIn(delta));
-    this.registerConsoleCommands(world);
+    if ((window as any).ggstatic) {
+      this.registerConsoleCommands(world);
+    } else {
+      window.addEventListener('ggstatic_added', this.onGgStaticAdded);
+    }
   }
+
+  /** Registers the `net_*` console commands once the dev tools start after this controller did. */
+  private readonly onGgStaticAdded = (): void => {
+    window.removeEventListener('ggstatic_added', this.onGgStaticAdded);
+    if (this.world) {
+      this.registerConsoleCommands(this.world);
+    }
+  };
 
   /**
    * Called by the world when the controller is removed: {@link leave}s the session, stops tracking
@@ -1074,6 +1087,7 @@ export class NetworkController<D = any, R = any> extends IEntity<D, R> {
       s.unsubscribe();
     }
     this.subscriptions.length = 0;
+    window.removeEventListener('ggstatic_added', this.onGgStaticAdded);
     if (world) {
       this.deregisterConsoleCommands(world);
     }
@@ -1086,6 +1100,7 @@ export class NetworkController<D = any, R = any> extends IEntity<D, R> {
     if (this.world) {
       this.world.removeEntity(this);
     }
+    window.removeEventListener('ggstatic_added', this.onGgStaticAdded);
     this.leave();
     this.uninstallNamePrefix();
     for (const rec of [...this.records.values()]) {
@@ -3109,7 +3124,7 @@ export class NetworkController<D = any, R = any> extends IEntity<D, R> {
   }
 
   private registerConsoleCommands(world: GgWorld<any, any>): void {
-    const ggstatic = (globalThis as any).ggstatic;
+    const ggstatic = (window as any).ggstatic;
     if (!ggstatic?.registerConsoleCommand) {
       return;
     }
@@ -3206,7 +3221,7 @@ export class NetworkController<D = any, R = any> extends IEntity<D, R> {
   }
 
   private deregisterConsoleCommands(world: GgWorld<any, any>): void {
-    const ggstatic = (globalThis as any).ggstatic;
+    const ggstatic = (window as any).ggstatic;
     for (const name of this.registeredCommands) {
       ggstatic?.deregisterConsoleCommand?.(world, name);
     }

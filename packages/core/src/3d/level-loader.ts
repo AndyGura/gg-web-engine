@@ -80,18 +80,17 @@ function environmentTextureAssets(texture: unknown): AssetRef[] {
   return [];
 }
 
-const defaultBodyOptions: Body3DOptions = {
+// collision groups are left to the factory: the main group, as for a body created in code
+const defaultBodyOptions: Omit<Body3DOptions, 'ownCollisionGroups' | 'interactWithCollisionGroups'> = {
   bodyType: 'dynamic',
   mass: 1,
   restitution: 0.2,
   friction: 0.5,
-  ownCollisionGroups: 'all',
-  interactWithCollisionGroups: 'all',
   ccd: false,
   canSleep: true,
 };
 
-const defaultCarChassisBodyOptions: Body3DOptions = {
+const defaultCarChassisBodyOptions: Omit<Body3DOptions, 'ownCollisionGroups' | 'interactWithCollisionGroups'> = {
   ...defaultBodyOptions,
   mass: 800,
 };
@@ -717,8 +716,8 @@ export interface MapGraph3DSettings {
   /**
    * The chunks and how they connect. `{ nodes, closed? }` (`type` `'array'`, the default) chains
    * `nodes` in order, the last back to the first when `closed`; `{ type: 'grid', grid }` links
-   * every node of a square grid (as many rows as nodes per row) to the nodes beside it in its row
-   * and column. Each node is a `.glb`/`.meta` pair (`path`) with its absolute `position`/`rotation`
+   * every node of a grid (rows of any number and length) to the nodes beside it in its row and
+   * column. Each node is a `.glb`/`.meta` pair (`path`) with its absolute `position`/`rotation`
    * and optional `loadOptions`. Neither may be empty.
    */
   graph: { type?: 'array'; nodes: MapGraphNodeJson[]; closed?: boolean } | { type: 'grid'; grid: MapGraphNodeJson[][] };

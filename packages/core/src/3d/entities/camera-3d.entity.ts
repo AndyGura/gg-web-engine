@@ -49,13 +49,15 @@ export class Camera3dEntity<VTypeDoc extends VisualTypeDocRepo3D = VisualTypeDoc
   }
 
   /**
-   * Wraps `camera` in an entity. The entity's `position`/`rotation` start at the origin and identity,
-   * whatever pose the camera already has; setting them places the camera.
+   * Wraps `camera` in an entity. The entity's `position`/`rotation` start at the camera's pose;
+   * setting them places the camera.
    * @param camera - The camera component this entity owns, created by the visual scene's factory;
    * added as the entity's component, so it is disposed with the entity
    */
   constructor(public readonly camera: VTypeDoc['camera']) {
     super();
     this.addComponents(this.camera);
+    this._position = this.camera.position;
+    this._rotation = this.camera.rotation;
   }
 }
