@@ -930,6 +930,27 @@ describe('Gg3dLevelLoader', () => {
       expect(mapGraph.mapGraph.nodes()).toHaveLength(4);
     });
 
+    it('should link every chunk of a MapGraph grid with more columns than rows', async () => {
+      const node = (row: number, col: number) => ({
+        path: `tiles/${row}${col}`,
+        position: { x: col * 10, y: row * 10, z: 0 },
+      });
+      const level = await levelLoader.loadLevel(
+        {
+          entities: [
+            {
+              class: 'MapGraph',
+              name: 'WideGrid',
+              config: { graph: { type: 'grid', grid: [0, 1].map(row => [0, 1, 2].map(col => node(row, col))) } },
+            },
+          ],
+        },
+        'TestLevel',
+      );
+      const mapGraph = level.getChildEntityByName<MapGraph3dEntity>('WideGrid');
+      expect(mapGraph.mapGraph.nodes()).toHaveLength(6);
+    });
+
     it('should throw when MapGraph "graph" is missing', async () => {
       const levelJson: LevelJson = { entities: [{ class: 'MapGraph', config: {} }] };
       await expect(levelLoader.loadLevel(levelJson, 'TestLevel')).rejects.toThrow(

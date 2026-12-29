@@ -1061,13 +1061,14 @@ built through a level JSON and for one built directly (`new GgCarEntity(...)`) a
 `MapGraph`'s own factory methods take, since both are already plain-data-in: a flat (optionally
 `closed`-into-a-loop) path via `graph: { nodes: [...], closed? }` (`nodes`/`grid` entries are
 `MapGraphNodeType` - `path`, `position`, optional `rotation`, optional `loadOptions` defaulting to
-`{}`), or a rectangular grid via `graph: { type: "grid", grid: [[...], [...]] }`. `loadDepth`/
+`{}`), or a grid via `graph: { type: "grid", grid: [[...], [...]] }` (any number of rows of any
+length; each chunk links to the ones beside it in its row and column, where there are any). `loadDepth`/
 `inertia`/`maxNodesLoadingPerTick`/`retryNetworkFailures`/`retryDelay`/`maxRetryDelay` map straight
 onto `Gg3dMapGraphEntityOptions` (the last three: a chunk that failed to download for want of a
 connection is retried after `retryDelay` ms, doubling up to `maxRetryDelay`, while it stays within
 `loadDepth`; see `MapGraph3dEntity`'s own doc comments for what each controls); `loadRateLimit` sets
-`MapGraph3dEntity.loadRateLimit` after construction. Missing `graph`, an empty `graph.nodes`, or an
-empty `graph.grid` throws.
+`MapGraph3dEntity.loadRateLimit` after construction. Missing `graph`, an empty `graph.nodes`, an
+empty `graph.grid` or an empty row of it throws.
 
 The returned `MapGraph3dEntity` doesn't implement `IPositionable3d` (every node already carries its
 own absolute `position`/`rotation`), so there's no `position`/`rotation` field on the `"MapGraph"`

@@ -48,6 +48,10 @@ where one exists.
   panned and zoomed by a jump at the start of a pinch).
 - core: calling `world.dispose()` a second time does nothing; it disposed the scenes again (Ammo's
   threw) and removed another world from `GgWorld.documentWorlds`.
+- core: `Graph.fromSquareGrid`, `MapGraph.fromMapSquareGrid` and the `"MapGraph"` level class's
+  `grid` link every node of a non-square grid; columns past the row count were left unlinked (their
+  chunks never loaded) and extra rows threw. Rows may differ in length; an empty row throws a clear
+  error.
 
 ## [0.0.95] - 2026-12-29
 

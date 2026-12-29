@@ -66,26 +66,15 @@ export class MapGraph extends Graph<MapGraphNodeType> {
   }
 
   /**
-   * Creates a new MapGraph instance from a two-dimensional square grid of elements, where each element in the grid is a node in the graph.
-   * The top-left element of the grid is used as the root node of the graph.
-   * The nodes in the graph are created in the same order as the elements in the grid, from left to right and then from top to bottom.
-   * @param grid The two-dimensional square grid of elements to create the graph from.
-   * @returns The node of the grid's top-left element.
+   * Creates a map graph from a two-dimensional grid of chunks, linked as `Graph.fromSquareGrid`
+   * links its nodes: each to the chunks beside it in its row and column. The grid may be
+   * rectangular, and rows may differ in length.
+   * @param grid The rows of chunks, top to bottom. Neither the grid nor any row may be empty.
+   * @returns The node of the grid's top-left chunk.
+   * @throws Error for an empty grid or an empty row
    */
   static fromMapSquareGrid(grid: MapGraphNodeType[][]): MapGraph {
-    const nodes = grid.map(sgrid => sgrid.map(item => new MapGraph(item)));
-    // bind them
-    for (let j = 0; j < nodes.length; j++) {
-      for (let i = 0; i < nodes.length; i++) {
-        if (i > 0) {
-          nodes[j][i].addAdjacent(nodes[j][i - 1]);
-        }
-        if (j > 0) {
-          nodes[j][i].addAdjacent(nodes[j - 1][i]);
-        }
-      }
-    }
-    return nodes[0][0];
+    return Graph.linkGrid(grid.map(row => row.map(item => new MapGraph(item))));
   }
 
   /**
