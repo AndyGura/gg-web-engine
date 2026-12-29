@@ -102,8 +102,8 @@ export class OrbitCameraController extends IEntity implements IFrameSwitchable {
    * orbit and `target` stay as they were. Its mouse input keeps running while the world's input is
    * enabled, so the wheel over its element still doesn't scroll the page. Activating it again
    * re-reads the orbit from the camera's current pose (`reset()`), so the view doesn't jump back to
-   * where this controller left it: at once when set here, on the camera's next tick when the parent
-   * is activated.
+   * where this controller left it: at once when set here, and on the camera's next tick after any
+   * world tick it didn't place the camera on (a parent, or the camera itself, was inactive).
    */
   get active(): boolean {
     return super.active;
@@ -115,11 +115,14 @@ export class OrbitCameraController extends IEntity implements IFrameSwitchable {
     if (!wasActive && super.active) {
       this.reset();
     }
-    this.seenActive = super.active;
   }
 
-  /** `active` as the controller last saw it, to notice a parent activating it. */
-  private seenActive: boolean = true;
+  /**
+   * The world clock's `tickCount` when the controller last placed the camera or read the orbit from
+   * it. A camera tick more than one tick later means it skipped some, and something else may have
+   * moved the camera meanwhile.
+   */
+  private syncedTick: number = -1;
 
   /**
    * The camera's offset from `target` in spherical coordinates (`Pnt3.toSpherical`: `radius` in
@@ -181,6 +184,7 @@ export class OrbitCameraController extends IEntity implements IFrameSwitchable {
     this.target = Pnt3.add(this.camera.position, Pnt3.rot({ x: 0, y: 0, z: -targetDistance }, this.camera.rotation));
     this._spherical = Pnt3.toSpherical(Pnt3.sub(this.camera.position, this.target));
     this.resetMotion$.next();
+    this.syncedTick = this.world?.worldClock.tickCount ?? -1;
   }
 
   /**
@@ -191,6 +195,7 @@ export class OrbitCameraController extends IEntity implements IFrameSwitchable {
   async onSpawned(world: GgWorld<any, any>): Promise<void> {
     await super.onSpawned(world);
     this._spherical = Pnt3.toSpherical(Pnt3.sub(this.camera.position, this.target));
+    this.syncedTick = world.worldClock.tickCount;
     if (this.options.orbiting) {
       let mouseDelta$ = this.mouseInput.delta$.pipe(
         takeUntil(this._onRemoved$),
@@ -313,19 +318,22 @@ export class OrbitCameraController extends IEntity implements IFrameSwitchable {
     }
 
     // Setup updating camera position and rotation based on input
-    this.seenActive = this.active;
-    this.camera.tick$.pipe(takeUntil(this._onRemoved$)).subscribe(() => {
-      const active = this.active;
-      if (active && !this.seenActive) {
-        // activated through the parent, which bypasses this controller's `active` setter
-        this.reset();
-      }
-      this.seenActive = active;
-      if (active) {
+    this.camera.tick$
+      .pipe(
+        takeUntil(this._onRemoved$),
+        filter(() => this.active),
+      )
+      .subscribe(() => {
+        const tick = world.worldClock.tickCount;
+        // ticks skipped while inactive (through a parent too, which bypasses the `active` setter, or
+        // the camera's, which stops its ticks): the camera may have been moved by something else
+        if (tick - this.syncedTick > 1) {
+          this.reset();
+        }
+        this.syncedTick = tick;
         this.camera.position = Pnt3.add(this.target, Pnt3.fromSpherical(this._spherical));
         this.camera.rotation = Qtrn.lookAt(this.camera.position, this.target);
-      }
-    });
+      });
 
     // start input
     runWhileInputEnabled(

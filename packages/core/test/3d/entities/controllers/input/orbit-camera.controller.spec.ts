@@ -99,7 +99,24 @@ describe('OrbitCameraController', () => {
     expect(state()).toEqual(before);
   });
 
-  for (const through of ['itself', 'its parent'] as const) {
+  it('places the camera from its orbit on every tick while active, whatever moved it in between', async () => {
+    const camera = mockRenderer();
+    controller = new OrbitCameraController(camera);
+    world.addEntity(camera);
+    world.addEntity(controller);
+    await world.init();
+    world.worldClock.start();
+    world.worldClock.pause();
+    await flush();
+    for (let i = 0; i < 3; i++) {
+      world.worldClock.step(16);
+      expect(camera.position.x).toBeCloseTo(10, 6);
+      // a shake added after the controller placed the camera doesn't move the orbit
+      camera.position = Pnt3.add(camera.position, { x: 0.3, y: -0.2, z: 0.1 });
+    }
+  });
+
+  for (const through of ['itself', 'its parent', 'a parent of it and the camera'] as const) {
     it(`keeps the camera where something else moved it, when made active again through ${through}`, async () => {
       const camera = mockRenderer();
       controller = new OrbitCameraController(camera);
@@ -108,15 +125,26 @@ describe('OrbitCameraController', () => {
         readonly tickOrder = 0;
       })();
       parent.addChildren(controller);
+      if (through === 'a parent of it and the camera') {
+        parent.addChildren(camera);
+      } else {
+        world.addEntity(camera);
+      }
       world.addEntity(parent);
+      await world.init();
+      world.worldClock.start();
+      world.worldClock.pause();
       await flush();
+      world.worldClock.step(16);
+      expect(camera.position.x).toBeCloseTo(10, 6);
       const toggled = through === 'itself' ? controller : parent;
       toggled.active = false;
+      world.worldClock.step(16);
       camera.position = { x: 0, y: 20, z: 5 };
       camera.rotation = Qtrn.lookAt(camera.position, Pnt3.O);
-      camera.tick$.next([16, 16]);
+      world.worldClock.step(16);
       toggled.active = true;
-      camera.tick$.next([32, 16]);
+      world.worldClock.step(16);
       expect(camera.position.x).toBeCloseTo(0, 6);
       expect(camera.position.y).toBeCloseTo(20, 6);
       expect(camera.position.z).toBeCloseTo(5, 6);

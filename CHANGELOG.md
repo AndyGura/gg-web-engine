@@ -80,8 +80,8 @@ where one exists.
   error.
 - core: an inactive `OrbitCameraController` (its own `active` or a parent's) no longer zooms, pans
   or dollies; the camera jumped by all of it once the controller was active again. Made active
-  again through its parent, it re-reads the orbit from the camera's pose, as it does when made
-  active itself; it moved the camera back to where it had left it.
+  again through a parent (also one its camera is under), it re-reads the orbit from the camera's
+  pose, as it does when made active itself; it moved the camera back to where it had left it.
 - core: `SurfaceFollowingEntity.addCollider` keeps the collider's `interactWithCollisionGroups` and
   adds the plane's group to it. It replaced that list with the collider's own groups, so a car on a
   height function stopped hitting bodies outside its own groups, and still didn't after

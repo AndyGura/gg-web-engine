@@ -1915,10 +1915,14 @@ clockwise positive in page coordinates). Specs: `mouse.input.spec.ts` "twoTouchG
 middle-drag dolly, two-finger gesture), not only where it places the camera: an inactive controller
 that kept zooming and panning changed `spherical` and `target` behind the app's back, and the camera
 jumped by all of it when it was active again. Activation calls `reset()`, so the orbit is re-read
-from wherever something else moved the camera meanwhile. A parent's `active` never reaches the
-controller's setter, so the camera-tick subscription compares `active` with `seenActive` (set by the
-setter, which resets at once, and by every camera tick) and resets on a change to `true`. Spec:
-`orbit-camera.controller.spec.ts`.
+from wherever something else moved the camera meanwhile. The setter resets at once, but a parent's
+`active` never reaches it, and tracking the flag from the camera's ticks misses a parent the camera
+shares (`forwardTick` skips inactive entities, so the camera doesn't tick either). So the
+camera-tick subscription compares the world clock's `tickCount` with `syncedTick` (set by `reset()`,
+`onSpawned` and every placement) and resets when it skipped a tick. Comparing the camera's pose with
+the last one written would also catch it, but would reset on anything moving the camera while the
+controller is active (a shake added after its write, a frame switch) and drift the orbit. Spec:
+`orbit-camera.controller.spec.ts`, which steps a real world clock.
 `ObjectGrabController` ignores the mouse-button edges on a touch device for the same reason - a
 single finger reads as `DRAG`, which is how the view is turned there - and exposes `keyboard`,
 `options`, `heldObject$`, `throwHeld()`/`dropHeld()` publicly so an on-screen button can do what the
