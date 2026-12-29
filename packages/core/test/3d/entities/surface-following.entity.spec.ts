@@ -111,4 +111,19 @@ describe('SurfaceFollowingEntity', () => {
     expect(body.ownCollisionGroups).toEqual([0]);
     expect(body.interactWithCollisionGroups).toEqual([0, 1, 2]);
   });
+
+  it("leaves a collider in every group ('all') in every group, before and after its removal", () => {
+    const surface = flatRoad();
+    world.addEntity(surface);
+    // what a backend's getters return for 'all'
+    const every = Array.from({ length: 16 }, (_, i) => i);
+    const body = collider(every, every);
+    surface.addCollider(body);
+    expect(body.ownCollisionGroups).toEqual(every);
+    expect(body.interactWithCollisionGroups).toEqual(every);
+    surface.removeCollider(body);
+    expect(body.ownCollisionGroups).toEqual(every);
+    expect(body.interactWithCollisionGroups).toEqual(every);
+    expect(physicsWorld.deregisterCollisionGroup).toHaveBeenCalledWith(5);
+  });
 });

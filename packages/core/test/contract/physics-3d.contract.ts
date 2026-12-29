@@ -1312,6 +1312,28 @@ export function describePhysics3dContract(
         expect(car.position.x).toBeLessThan(prop.position.x);
         gg.dispose();
       });
+
+      it("keeps a collider in every group ('all') in all of them after removeCollider", async () => {
+        const physics = createWorld();
+        const gg = new Gg3dWorld({ physicsWorld: physics });
+        await gg.init();
+        const body = physics.factory.createRigidBody(
+          {
+            shape: { shape: 'SPHERE', radius: 0.5 },
+            body: { mass: 1, ownCollisionGroups: 'all', interactWithCollisionGroups: 'all' },
+          },
+          { position: Pnt3.O },
+        );
+        gg.addEntity(new Entity3d({ objectBody: body }));
+        const every = [...body.ownCollisionGroups];
+        const road = new SurfaceFollowingEntity(p => ({ position: { x: p.x, y: p.y, z: -50 }, normal: Pnt3.Z }));
+        gg.addEntity(road);
+        road.addCollider(body);
+        road.removeCollider(body);
+        expect(body.ownCollisionGroups).toEqual(every);
+        expect(body.interactWithCollisionGroups).toEqual(every);
+        gg.dispose();
+      });
     });
   });
 }

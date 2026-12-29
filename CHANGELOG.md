@@ -84,7 +84,8 @@ where one exists.
 - core: `SurfaceFollowingEntity.addCollider` keeps the collider's `interactWithCollisionGroups` and
   adds the plane's group to it. It replaced that list with the collider's own groups, so a car on a
   height function stopped hitting bodies outside its own groups, and still didn't after
-  `removeCollider`.
+  `removeCollider`. A collider in every group (`'all'`) also stays in every group after
+  `removeCollider`; it lost the plane's group.
 
 ## [0.0.95] - 2026-12-29
 

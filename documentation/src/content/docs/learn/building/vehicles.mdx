@@ -403,7 +403,8 @@ group only. Another body meets the plane only if it is in that group too: a body
 in the main group, on every backend, and doesn't, while a body given `'all'` does. The collider
 keeps its own groups and the groups it interacts with, and gains the new group in both lists, so it
 still hits everything it hit before. `removeCollider`, the collider leaving the world or the
-entity being removed takes the group out of both lists again.
+entity being removed takes the group out of both lists again. A collider in every group (`'all'`)
+has the group already and stays in every group.
 
 ## Touch controls
 

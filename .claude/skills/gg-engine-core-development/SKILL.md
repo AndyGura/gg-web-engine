@@ -1347,11 +1347,14 @@ tick is fine on both Ammo and Rapier (a teleport, no velocity).
 
 Each collider gets a registered group of its own: the plane is in that group only and interacts
 with it only, and the group is appended to *each* of the collider's two lists, own to own and
-interact to interact, then filtered out of both by `removeCollider`, the collider's `removed$` and
-`onRemoved`. Building one list from the other loses what the collider interacted with, and since
-filtering is two-sided it then stops hitting bodies outside its own groups.
-`test/3d/entities/surface-following.entity.spec.ts` checks the lists; the 3D contract suite's
-`SurfaceFollowingEntity` case checks a collider still hits a body only in a group it interacts with.
+interact to interact, then filtered out by `releaseCollider` (from `removeCollider`, the collider's
+`removed$` and `onRemoved`). Building one list from the other loses what the collider interacted
+with, and since filtering is two-sided it then stops hitting bodies outside its own groups. A list
+that already holds the group is left alone both ways (the setup records which lists it was added
+to): every backend's getter reads `'all'` as all 16 groups, the new one among them, and filtering
+it out on removal would leave the collider in 15. `test/3d/entities/surface-following.entity.spec.ts`
+checks the lists; the 3D contract suite's `SurfaceFollowingEntity` cases check a collider still hits
+a body only in a group it interacts with, and a collider in every group stays in every group.
 
 ## Particle systems: simulation in core, the adapter only draws (`base/particles/`)
 
