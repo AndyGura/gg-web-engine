@@ -254,7 +254,13 @@ When asked to release, pushing the trigger commit is only the start. Without ask
 4. Smoke-test the builds: `node documentation/scripts/capture-banners.mjs --check` (after
    `npm install` in `documentation/`) loads every built example in headless Chromium and fails on
    one that throws a page error or draws a blank frame - the kind of break a green build hides
-   (webpack 5.114.0-5.114.2's minifier shipped every 2D demo blank). `--check` writes nothing.
+   (webpack 5.114.0-5.114.2's minifier shipped every 2D demo blank, 5.114.5's made every 2D demo
+   and two Ammo ones throw on load). `--check` writes nothing. When an example fails, run the same
+   check against the deployed gallery (`--check --base https://gg-web-demos.guraklgames.com
+   <dirs>`): if it passes there, the new build broke it, and a webpack released since the last
+   deploy is the first suspect (compare `node_modules/webpack` with the previous release's
+   lockfile; `gg-engine-examples` has the known bad versions). Don't deploy; the gallery keeps
+   serving the previous release until the fix is in.
    `--force` instead re-captures the docs gallery's screenshots in
    `documentation/public/examples/`, replacing hand-picked ones too; only use it to refresh them,
    then keep the ones that improved and commit them in a follow-up PR (they reach the site with the

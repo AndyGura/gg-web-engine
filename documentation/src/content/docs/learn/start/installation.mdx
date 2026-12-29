@@ -193,11 +193,14 @@ extra setup: the Rapier packages carry their WebAssembly inlined as base64, and 
 Bullet build is WebAssembly inlined in a JavaScript file inside the package, so there is no `.wasm`
 file to serve and no plugin to add.
 
-**webpack** needs version 5.114.3 or newer for production builds. The minifier in 5.114.0 to
+**webpack** needs version 5.114.3 or 5.114.4 for production builds. The minifier in 5.114.0 to
 5.114.2 drops values while inlining functions, which breaks pixi.js's color parsing (`ReferenceError:
 names_e is not defined`, a blank 2D game) and Firebase Auth (`SyntaxError: Unexpected token ','`).
-The development server doesn't minify, so the bug only shows in the built bundle. The examples use
-`ts-loader` and `"webpack": "^5.114.3"`.
+The one in 5.114.5 turns an optional call such as `renderer.gl?.isContextLost()` into a call on
+another variable (`TypeError: t.isContextLost is not a function` in every pixi.js game, and
+`removeCollisionObject is not a function` on Ammo). The development server doesn't minify, so these
+bugs only show in the built bundle. The examples use `ts-loader` and
+`"webpack": ">=5.114.3 <5.114.5"`.
 
 **Any bundler** has to honor the `browser` field of `package.json`, as Vite, webpack and esbuild do
 for browser builds: ammo.js references Node's `fs` behind a runtime check, and the Ammo package
